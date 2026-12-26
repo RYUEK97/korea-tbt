@@ -1,0 +1,1 @@
+package android.os;public class Handler{public static java.util.List<Runnable> later=new java.util.ArrayList<Runnable>();public Handler(Looper l){}public boolean post(Runnable r){r.run();return true;}public boolean postDelayed(Runnable r,long t){later.add(r);return true;}public void removeCallbacks(Runnable r){later.remove(r);}}

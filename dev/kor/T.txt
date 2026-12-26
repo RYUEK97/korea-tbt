@@ -1,0 +1,48 @@
+exit right 23:
+ 2000m -> 164 streets 0 dir 0.0 bar 0 | hud 164 name 
+ 1100m -> 164 streets 0 dir 0.0 bar 0 | hud 164 name null
+ 1000m -> 17 streets 0 dir 90.0 bar 90 | hud 164 name 보람
+ 395m -> 17 streets 0 dir 90.0 bar 30 | hud 164 name null
+ 60m -> 17 streets 0 dir 90.0 bar 10 | hud 164 name null
+right turn 2, stale first value:
+ 60m -> 67 streets 0 dir 0.0 bar 0 | hud 67 name 
+ 138m -> 13 streets 16 dir 90.0 bar 30 | hud 67 name 하늘IC(서울)
+ 126m -> 13 streets 16 dir 90.0 bar 30 | hud 67 name null
+ 20m -> 13 streets 16 dir 90.0 bar 10 | hud 67 name null
+underpass keep left / straight / right / beside:
+ 300m -> 46 streets 0 dir 270.0 bar 80 | hud 91 name null
+ 290m -> 46 streets 0 dir 270.0 bar 80 | hud 91 name 지하차도 진입
+ 280m -> 46 streets 0 dir 90.0 bar 80 | hud 84 name null
+ 270m -> 45 streets 0 dir 270.0 bar 70 | hud 85 name 지하차도 옆길
+toll / roundabout 270:
+ 900m -> 178 streets 0 dir 0.0 bar 80 | hud 178 name null
+ 200m -> 32 streets 2048 dir 270.0 bar 50 | hud 105 name null
+facilities (near / far):
+ type 13 누리지하차도 -> 46@270.0 / 91
+ type 1 지하차도 진입 -> 46@270.0 / 91
+ type 2 지하차도 진입 -> 45@90.0 / 90
+ type 14 누리지하차도 -> 46@90.0 / 84
+ type 13 지하차도 옆길 -> 45@270.0 / 85
+ type 14 지하차도 옆길 -> 46@90.0 / 84
+ type 3 지하차도 진입 -> 46@270.0 / 91
+ type 1 누리지하차도 -> 13@270.0 / 65
+ type 2 누리지하차도 -> 13@90.0 / 65
+ type 14 고가차도 옆길 -> 44@90.0 / 81
+ type 13 고가차도 옆길 -> 43@270.0 / 82
+ type 3 고가차도 진입 -> 44@270.0 / 88
+ type 2 고가차도 진입 -> 43@90.0 / 87
+ type 13 지하차도 진입 금지 -> 13@337.5 / 71
+side streets 90,180,-90 at a right turn:
+ 100000010001
+search 3/5: 9 9
+toll, then a fee in place of the name:
+ 서울TG 178
+ 2,200원 178
+ 서울TG 178
+distance jumps to the next turn's first:
+ 40 -> 10
+ 12 -> 10
+ 900 -> 10
+ 880 -> 0
+ 300 -> 80
+404880 inputs ok, near 160507

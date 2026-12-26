@@ -1,0 +1,245 @@
+[nemesis]
+version=1.3
+id=korea.tbt
+name=Korea TBT
+favicon=files/icon.png
+type=application,service
+package-version=0.0.2
+short-desc="카플레이와 안드로이드 오토의 길안내를 계기판과 HUD에 보여 줍니다."
+detailed-desc="K7 V039에서만 확인, 다른 차는 시험용입니다.
+- 다음 회전, 거리, 도착 정보, 차로 안내
+- 순정 지도에서 읽은 교차로 모양 (엔진 파일이 같은 차만)
+- 무선 받기 화면(설정, 업데이트, 기록): 관리자에서 실행하면 5분 동안 열립니다
+앱이 맞지 않는 차에서는 이유를 보이고 설치를 멈추며, 아무것도 바꾸지 않습니다. 차로 라이브러리나 지도 엔진만 다르면 그 기능만 빠집니다.
+먼저 지울 것: Turn-by-Turn, K7 TBT, EPP 3.x"
+changelog="설정 3개 추가(거리 보정, 차로 글자, 회전 각도), 도착 깃발과 갈림길 그림 수정. 안드로이드 오토는 확인 전"
+os=any
+models=any
+depends=usb-handler@>=1.18.0,projection.carplay-aa@>=1.0.0,!projection.turn-by-turn,!enhanced.projection@<=3.99,!k7.tbt
+preinstall=scripts/pre.sh
+postinstall=scripts/post.sh
+preuninstall=scripts/preun.sh
+postuninstall=scripts/postun.sh
+
+; Korea TBT, AGPL-3.0. Made from xwtk/projection.turn-by-turn 1.3.3 and the projects named in NOTICE.md, which tells what came from where.
+; The services and the page's launch come first: NEMESIS reads them within the first 16 KB of this file.
+; The drive records, off until tbt_record=1 (svc/record.sh)
+[service.0]
+name=record
+kind=sh
+path=svc/record.sh
+uid=root
+mode=restart
+
+; The page for the phone, opened for 5 minutes by a launch from the Manager (svc/logs.sh)
+[app.0]
+kind=sh
+path=svc/logs.sh
+uid=root
+
+; The system log, off until it is turned on; it stops itself then (svc/syslog.sh)
+[service.1]
+name=syslog
+kind=sh
+path=svc/syslog.sh
+uid=root
+mode=restart
+
+; CarPlay
+[patch.1]
+target=/system/app/HKMC_DiPO.odex
+engine=dex
+app=HKMC_DiPO
+pack=files/porter
+stop=com.daudio.app.dipo
+
+[patch.2]
+target=/system/app/Iap2ServerApp.odex
+engine=dex
+app=Iap2ServerApp
+pack=files/porter
+stop=com.tcc.iap2server
+
+; Android Auto
+[patch.3]
+target=/system/app/HKMC_GPM.odex
+engine=dex
+app=HKMC_GPM
+pack=files/porter
+
+; The car's own navigation: its map, and its guidance held back while the phone guides
+[patch.4]
+target=/system/app/HKMC_Navi_ExSL.odex
+engine=dex
+app=HKMC_Navi_ExSL
+pack=files/porter
+stop=com.mnsoft.navi
+
+; Android Auto's navigation messages (projection.carplay-aa's native/livepatch, recv)
+[patch.5]
+target=/system/lib/libautoreceiver_infobank.so
+engine=exec
+tool=bin/lp-lib
+args=recv
+stop=com.daudio.app.dipo
+
+; CarPlay's lane message (iAP2 0x5204), which the stock library drops: only the one file bin/lp-lane knows is changed (dev/lane)
+[patch.6]
+target=/system/lib/libiap2session.so
+engine=exec
+tool=bin/lp-lane
+stop=com.tcc.iap2server
+optional=1
+
+; The settings page. The values are those of /data/nemesis/epp/settings, which the patched apps, the recorder and the page for the phone read:
+; scripts/settings.sh keeps the two the same. A choice's word is its number there, a size is in percent here.
+[settings]
+changed=scripts/settings.sh
+read=scripts/settings.sh
+
+[setting.0]
+key=tbt
+type=checkbox
+title=길안내 표시
+summary=카플레이와 안드로이드 오토의 길안내를 계기판과 HUD에 보여 줍니다. 끄면 순정 내비의 안내만 나옵니다.
+default=1
+applies=restart
+
+[setting.1]
+key=tbt_units
+type=choice
+title=거리 단위
+summary=계기판과 HUD에 나오는 거리의 단위입니다.
+choices=0:차 설정 따름|1:킬로미터|2:마일
+applies=restart
+show-if=tbt=1
+
+[setting.2]
+key=tbt_offset
+type=choice
+title=거리 보정
+summary=계기판과 HUD에 나오는 남은 거리와 막대에 더하거나 뺍니다. 표시된 거리가 다 줄기 전에 교차로에 닿으면 -, 지나치게 일찍 0이 되면 +를 고르세요. 그림이 바뀌는 때는 그대로입니다.
+choices=0:끔|1:-20 m|2:-10 m|3:+10 m|4:+20 m
+applies=restart
+show-if=tbt=1
+
+[setting.3]
+key=tbt_map
+type=checkbox
+title=차 지도의 교차로 모양
+summary=차 지도에서 읽은 옆길, 지하차도, 고가를 안내 그림에 보여 줍니다. 내비 앱이 갑자기 종료되면 저절로 꺼집니다. 다시 쓰려면 끄고 재시동한 뒤 켜고 한 번 더 재시동하세요.
+default=1
+applies=restart
+
+[setting.4]
+key=tbt_side
+type=checkbox
+title=묶은 교차로 곁길을 순정처럼
+summary=여러 지점이 묶인 교차로의 곁길을 순정 내비와 같은 순서로 골라 그립니다. 끄면 둘레의 길을 모두 그립니다.
+default=1
+applies=restart
+
+[setting.5]
+key=tbt_lane_words
+type=checkbox
+title=차로를 글자로 보여 주기
+summary=카플레이의 차로 안내를 좌회전 2,3차로 모양으로 도로 이름과 번갈아 보여 줍니다. 계기판이 차로 화살표를 그리는 차에서는 꺼도 됩니다. 끄면 도로 이름만 나옵니다.
+default=1
+applies=restart
+
+[setting.6]
+key=tbt_lane_ahead
+type=checkbox
+title=전방교차로 차로 표시
+summary=회전 전에 직진으로 지나는 교차로의 차로도 전방교차로 2,3차로 모양으로 보여 줍니다. 차로를 글자로 보여 주기가 켜져 있을 때만 됩니다.
+default=1
+applies=restart
+show-if=tbt_lane_words=1
+
+[setting.7]
+key=tbt_angle
+type=checkbox
+title=회전 각도 보내기 (AR HUD용)
+summary=회전 그림이 떠 있는 동안 도는 각도를 나침반 값으로 보냅니다. AR HUD가 있는 차를 위한 것이며 차에서 확인하지 않았습니다. 계기판 나침반이 이상하면 끄세요.
+default=1
+applies=restart
+
+[setting.10]
+type=heading
+title=무선 카플레이와 기록
+
+[setting.11]
+key=tbt_one
+type=checkbox
+title=내 폰만 카플레이
+summary=무선 받기 화면에서 등록한 폰만 무선 카플레이에 붙습니다. 다른 폰은 음악과 통화만 됩니다. 등록한 폰이 없으면 모든 폰이 붙습니다. 폰을 바꿨으면 끄고 연결한 뒤 새 폰을 등록하고 다시 켜세요.
+default=1
+applies=connect
+
+[setting.12]
+key=tbt_record
+type=checkbox
+title=주행 기록
+summary=문제를 찾을 때만 켜세요. 길안내, 지나간 도로 이름, 차 위치를 차 안에 최근 16개, 모두 150 MB까지 기록합니다. Korea-TBT 폴더가 있는 USB를 꽂으면 USB로 옮기고 차 안에서 지웁니다. 꺼 두어도 무선 받기 화면과 무선 업데이트는 됩니다.
+default=0
+applies=restart
+
+[setting.13]
+key=tbt_syslog
+type=checkbox
+title=시스템 로그
+summary=문제를 찾을 때만 켜세요. 폰 연결과 길안내 프로그램의 로그를 개인정보를 가린 뒤 차 안에 남깁니다. 네 번째 시동에 저절로 꺼집니다. 받기는 무선 받기 화면에서 합니다.
+default=0
+applies=now
+
+[setting.14]
+key=syslog_clear
+type=button
+title=시스템 로그 지우기
+summary=차 안에 남은 시스템 로그 파일을 모두 지웁니다.
+button=지우기
+confirm=시스템 로그 파일을 모두 지울까요?
+run=scripts/syslog-clear.sh
+
+[setting.20]
+key=has_scale
+type=hidden
+
+[setting.21]
+key=has_carplay_scale
+type=hidden
+
+[setting.22]
+key=has_aa_scale
+type=hidden
+
+[setting.23]
+type=heading
+title=화면 크기
+show-if=has_scale=1
+
+[setting.24]
+key=carplay_scale
+type=slider
+title=카플레이
+summary=카플레이 화면의 글자와 단추 크기입니다.
+min=70
+max=130
+step=10
+unit=%
+default=100
+applies=restart
+show-if=has_carplay_scale=1
+
+[setting.25]
+key=aa_scale
+type=slider
+title=안드로이드 오토
+summary=안드로이드 오토 화면의 글자와 단추 크기입니다.
+min=70
+max=130
+step=10
+unit=%
+default=100
+applies=restart
+show-if=has_aa_scale=1
