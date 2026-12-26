@@ -1,0 +1,56 @@
+CAR speed 0 bar 0
+   EPP-STOCK bar receiver on
+   EPP-STOCK camera frame bar 0 toll 0 phone 0 car 1
+   EPP-STOCK camera all car 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+cluster camera frame speed 0 bar 0 toll 0
+CAR speed 60 bar 20
+   EPP-STOCK camera frame bar 20 toll 0 phone 0 car 1
+   EPP-STOCK camera all car 60 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 20 0 0
+cluster camera frame speed 60 bar 20 toll 0
+   EPP-STOCK turn display 0 streets 0 dir 0 combi 0 unit 0 bar 0 dist 0.0
+PHONE bar 50
+   EPP-STOCK camera frame bar 50 toll 0 phone 1 car 1
+   EPP-STOCK camera all again 60 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 50 0 0
+cluster camera frame speed 60 bar 50 toll 0
+PHONE bar 50
+CAR speed 80 bar 0
+   EPP-STOCK camera all car 80 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 50 0 0
+cluster camera frame speed 80 bar 50 toll 0
+PHONE bar 40
+   EPP-STOCK camera frame bar 40 toll 0 phone 1 car 1
+   EPP-STOCK camera all again 80 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 40 0 0
+cluster camera frame speed 80 bar 40 toll 0
+PHONE bar 70
+   EPP-STOCK camera frame bar 70 toll 1 phone 1 car 1
+   EPP-STOCK camera all again 80 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 70 0 0
+cluster camera frame speed 80 bar 70 toll 1
+PHONE bar 0
+   EPP-STOCK camera frame bar 0 toll 0 phone 1 car 1
+   EPP-STOCK camera all again 80 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+cluster camera frame speed 80 bar 0 toll 0
+PHONE bar 90
+   EPP-STOCK camera frame bar 90 toll 0 phone 1 car 1
+   EPP-STOCK camera all again 80 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 90 0 0
+cluster camera frame speed 80 bar 90 toll 0
+PHONE bar -1
+   EPP-STOCK camera frame bar 0 toll 0 phone 0 car 1
+   EPP-STOCK camera all again 80 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+cluster camera frame speed 80 bar 0 toll 0
+PHONE bar 30
+   EPP-STOCK camera frame bar 30 toll 0 phone 1 car 1
+   EPP-STOCK camera all again 80 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 30 0 0
+cluster camera frame speed 80 bar 30 toll 0
+PHONE gone
+   EPP-STOCK camera frame bar 0 toll 0 phone 0 car 1
+   EPP-STOCK camera all again 80 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+cluster camera frame speed 80 bar 0 toll 0
+CAR speed 80 bar 10
+   EPP-STOCK camera frame bar 10 toll 0 phone 0 car 1
+   EPP-STOCK camera all car 80 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 10 0 0
+cluster camera frame speed 80 bar 10 toll 0
+   EPP-STOCK turn display 8 streets 0 dir 15 combi 0 unit 0 bar 0 dist 0.0
+   EPP-STOCK turn display 2 streets 0 dir 18 combi 0 unit 0 bar 0 dist 0.0
+   EPP-STOCK turn display 3 streets 0 dir 21 combi 0 unit 0 bar 0 dist 0.0
+   EPP-STOCK turn display 8 streets 0 dir 60 combi 0 unit 0 bar 0 dist 0.0
+   EPP-STOCK heading asked: 15
+HEADING 15 15 

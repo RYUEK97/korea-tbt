@@ -1,0 +1,376 @@
+package epp;
+
+import java.util.Arrays;
+
+/** Made-up Android Auto turns only: no drive, no place. Run by tests/aa/t.sh. */
+public final class KorAaTest {
+    private static final int LEFT = 1, RIGHT = 2, NONE = 3;
+
+    static KorTest.Cluster c = new KorTest.Cluster();
+    static long now = 1000000;
+    static int trip = 20000, point;
+
+    static void is(String what, Object got, Object want) {
+        KorTest.is("AA " + what, got, want);
+    }
+
+    static void fresh() {
+        KorAa.status(2, now += 60000);
+        KorAa.status(1, now += 60000);
+        c = new KorTest.Cluster();
+        trip = 20000;
+        point = 0;
+    }
+
+    static void show() {
+        KorAa.show(c, trip, point, false, false, now);
+    }
+
+    static void turn(int event, int side, int angle, int number, String text) {
+        now += 10;
+        KorAa.turn(text, side, event, angle, number, now);
+        show();
+    }
+
+    static void turn(int event, int side, String text) {
+        turn(event, side, -1, -1, text);
+    }
+
+    static void go(int metres) {
+        now += 1000;
+        KorAa.distance(metres, now);
+        show();
+    }
+
+    static String both(int event, int side, int angle, int number, String text) {
+        fresh();
+        turn(event, side, angle, number, text);
+        go(5000);
+        String far = c.pic + "";
+        go(200);
+        return far + "/" + c.pic + " s" + c.side + " d" + c.dir + " b" + c.bar;
+    }
+
+    static String both(int event, int side, String text) {
+        return both(event, side, -1, -1, text);
+    }
+
+    /** the same turn as CarPlay gives it */
+    static void same(String what, String aa, int type, int exit, String text) {
+        is(what + ", as CarPlay's", aa, KorTest.both(type, exit, "", text));
+    }
+
+    static void run() {
+        pictures();
+        near();
+        names();
+        reroute();
+        ends();
+        ahead();
+        every();
+        KorAa.status(2, now += 60000);
+    }
+
+    static void pictures() {
+        is("right", both(4, RIGHT, "a"), "67/13 s16 d90.0 b50");
+        is("left", both(4, LEFT, "a"), "70/13 s2048 d270.0 b50");
+        is("slight right", both(3, RIGHT, "a"), "66/13 s4 d45.0 b50");
+        is("sharp left", both(5, LEFT, "a"), "69/13 s512 d225.0 b50");
+        is("U-turn, no side", both(6, NONE, "a"), "72/31 s0 d270.0 b50");
+        is("U-turn right", both(6, RIGHT, "a"), "73/31 s0 d90.0 b50");
+        is("on-ramp right", both(7, RIGHT, "a"), "161/13 s3 d22.5 b50");
+        is("on-ramp left", both(7, LEFT, "a"), "162/13 s16385 d337.5 b50");
+        is("on-ramp", both(7, NONE, "a"), "160/13 s3 d22.5 b50");
+        is("off-ramp right", both(8, RIGHT, "a"), "164/17 s0 d90.0 b10");
+        is("off-ramp left", both(8, LEFT, "a"), "165/18 s0 d270.0 b10");
+        is("off-ramp", both(8, NONE, "a"), "163/17 s0 d90.0 b10");
+        is("fork right", both(9, RIGHT, "a"), "66/13 s3 d22.5 b50");
+        is("fork left", both(9, LEFT, "a"), "71/13 s16386 d337.5 b50");
+        is("fork without a side: no picture", both(9, NONE, "a").startsWith("0/0 "), true);
+        is("merge", both(10, NONE, "a"), "65/13 s1 d0.0 b50");
+        is("merge to a toll gate's road", both(10, NONE, "가나톨게이트"), "65/13 s1 d0.0 b50");
+        is("straight", both(14, NONE, "a"), "65/13 s1 d0.0 b50");
+        is("name change", both(2, NONE, "a"), "65/13 s1 d0.0 b50");
+        is("roundabout, 3 o'clock", both(13, LEFT, 90, 1, "a"), "99/32 s16 d90.0 b50");
+        is("roundabout, 12 o'clock", both(13, LEFT, 180, 2, "a"), "96/32 s1 d0.0 b50");
+        is("roundabout, half past 10", both(13, LEFT, 210, 2, "a"), "107/32 s8192 d315.0 b50");
+        is("roundabout, back", both(13, LEFT, 0, 4, "a").startsWith("102/32 "), true);
+        is("roundabout, first exit, no angle", both(13, LEFT, -1, 1, "a"), "99/32 s16 d90.0 b50");
+        is("roundabout, nothing known", both(13, LEFT, -1, -1, "a").startsWith("96/"), true);
+        is("clockwise roundabout", both(13, RIGHT, 90, 1, "a").startsWith("201/"), true);
+        is("out of the roundabout", both(12, LEFT, "a"), "66/13 s2 d22.5 b50");
+        is("ferry", both(16, NONE, "a").startsWith("176/176 "), true);
+        is("toll gate", both(14, NONE, "가나톨게이트"), "178/178 s0 d-7.5 b10");
+        is("into the underpass", both(9, LEFT, "왼쪽 지하차도 진입"), "91/46 s0 d270.0 b50");
+        same("right", both(4, RIGHT, "a"), 2, 90, "a");
+        same("fork left", both(9, LEFT, "a"), 13, -10, "a");
+        same("off-ramp right", both(8, RIGHT, "a"), 23, 0, "a");
+        same("toll gate", both(14, NONE, "가나TG"), 5, 0, "가나TG");
+        same("rest area", both(14, NONE, "가나휴게소"), 3, 0, "가나휴게소");
+        same("overpass", both(3, RIGHT, "가나고가차도"), 50, 0, "가나고가차도");
+        same("roundabout", both(13, LEFT, 90, 1, "a"), 28, 90, "a");
+        is("destination right", both(19, RIGHT, "a").substring(0, 7), "113/113");
+        is("destination left", both(19, LEFT, "a").substring(0, 7), "114/114");
+        is("destination", both(19, NONE, "a").substring(0, 7), "112/112");
+        go(31);
+        is("31 m: not there", c.pic, 112);
+        go(30);
+        is("30 m: arrived", c.pic + " " + c.blanks, "3 2");
+        go(60);
+        is("a little back: still", c.pic, 3);
+        go(400);
+        is("far out again", c.pic, 112);
+    }
+
+    static void near() {
+        fresh();
+        turn(4, RIGHT, "a");
+        is("no distance yet", c.pic + " " + c.err, "0 -1");
+        go(1240);
+        is("far: km, no name, no bar", c.pic + " " + c.dist + " " + c.unit + " " + c.bar + " [" + c.name + "]", "67 1.2 1 0 []");
+        fresh();
+        turn(4, RIGHT, "a");
+        go(355);
+        is("355 m", c.pic, 67);
+        go(349);
+        is("349 m", c.pic + " " + c.bar + " [" + c.name + "]", "13 90 [a]");
+        go(389);
+        is("a little back", c.pic, 13);
+        go(20);
+        turn(4, LEFT, "b");
+        is("the next turn never gets the last one's metres", c.pic + " " + c.dist + " " + c.err + " [" + c.name + "]", "70 0.0 -3 []");
+        go(200);
+        is("then its own", c.pic + " " + c.dir + " " + c.dist + " [" + c.name + "]", "13 270.0 200.0 [b]");
+        // a second turn just like the first, no event between
+        fresh();
+        turn(4, RIGHT, "a");
+        go(15);
+        go(10);
+        go(395);
+        is("a jump: held once", c.dist, 10.0f);
+        go(390);
+        is("the next one like it is far again", c.pic + " " + c.dist, "67 400.0");
+    }
+
+    static void names() {
+        fresh();
+        turn(9, LEFT, "a");
+        go(300);
+        for (int i = 0; i < 6; i++) {
+            turn(2, NONE, "b");
+            is("fork and name change by turns, " + i, c.pic, 13);
+            go(290 - 20 * i);
+            is("the fork stays, with the other name, " + i, c.pic + " " + c.dir + " [" + c.name + "]", "13 337.5 [b]");
+            now += 1000;
+            turn(9, LEFT, "a");
+            is("the fork again, " + i, c.pic + " [" + c.name + "]", "13 [a]");
+        }
+        fresh();
+        turn(4, RIGHT, "a");
+        go(12);
+        turn(2, NONE, "b");
+        is("a name change after the turn waits for a distance", c.pic, 13);
+        go(900);
+        is("farther: the turn is over", c.pic + " " + c.dist, "65 900.0");
+        fresh();
+        turn(4, RIGHT, "a");
+        go(12);
+        turn(2, NONE, "b");
+        is("nothing due yet", KorAa.due(now + 1900), false);
+        is("due after 2 s", KorAa.due(now + 2000), true);
+        now += 2000;
+        show();
+        is("no distance: the name change", c.pic, 65);
+        fresh();
+        turn(4, RIGHT, "a");
+        go(300);
+        turn(2, NONE, "b");
+        go(290);
+        now += 8000;
+        show();
+        is("held 8 s at most", c.pic, 65);
+        // low distances in between
+        fresh();
+        turn(9, LEFT, "a");
+        go(5000);
+        turn(2, NONE, "b");
+        go(200);
+        is("a low distance in between is not used", c.pic + " " + c.dist, "71 5.0");
+        go(4980);
+        is("and the next is", c.pic + " " + c.dist, "71 5.0");
+        go(200);
+        go(190);
+        go(180);
+        go(170);
+        is("unless it goes on", c.pic + " " + c.dist, "13 170.0");
+        // the same kind of turn with another name
+        fresh();
+        turn(4, RIGHT, "a");
+        go(300);
+        turn(4, RIGHT, "b");
+        is("another name waits", c.pic + " [" + c.name + "]", "13 [a]");
+        go(290);
+        is("no farther: the same turn", c.pic + " [" + c.name + "]", "13 [b]");
+        go(15);
+        turn(4, RIGHT, "c");
+        go(320);
+        is("farther: the next one", c.pic + " " + c.dist + " [" + c.name + "]", "13 300.0 [c]");
+        go(15);
+        turn(4, RIGHT, "d");
+        now += 2000;
+        show();
+        is("no distance: the next one, far", c.pic + " " + c.err, "67 -3");
+        // a name that would change the picture is left out
+        fresh();
+        turn(9, LEFT, "왼쪽 지하차도 진입");
+        go(300);
+        turn(2, NONE, "시청 앞");
+        go(290);
+        is("the underpass stays", c.pic + " [" + c.name + "]", "46 [왼쪽 지하차도 진입]");
+    }
+
+    static void reroute() {
+        fresh();
+        turn(4, RIGHT, "a");
+        go(200);
+        KorAa.status(3, now += 100);
+        is("rerouting: shown without a message", KorAa.due(now), true);
+        show();
+        is("the stock's picture for it", c.pic + " " + c.side + " " + c.err + " " + c.unit + " " + c.bar + " [" + c.name + "] " + c.blanks, "10 0 -3 15 0 [] 2");
+        is("once", KorAa.due(now), false);
+        go(190);
+        is("the old route's distance", c.pic, 10);
+        KorAa.status(1, now += 1000);
+        show();
+        is("over, nothing new yet", c.pic, 10);
+        turn(4, LEFT, "b");
+        is("the new route's turn, no old metres", c.pic + " " + c.err, "70 -1");
+        go(700);
+        is("and its distance", c.pic + " " + c.dist, "70 700.0");
+        KorAa.status(3, now += 100);
+        turn(4, RIGHT, "c");
+        is("a turn while rerouting", c.pic, 10);
+        KorAa.status(1, now += 100);
+        show();
+        is("comes at the end of it", c.pic, 67);
+        go(500);
+        KorAa.status(3, now += 100);
+        KorAa.status(1, now += 100);
+        go(480);
+        is("the same turn goes on with a new distance", c.pic + " " + c.dist, "67 500.0");
+        KorAa.status(3, now += 100);
+        KorAa.status(1, now += 100);
+        show();
+        is("3 s", KorAa.due(now + 2900) + " " + KorAa.due(now + 3000), "false true");
+        now += 3000;
+        show();
+        is("nothing came: the turn without a distance", c.pic + " " + c.err, "67 -1");
+    }
+
+    static void ends() {
+        fresh();
+        turn(4, RIGHT, "a");
+        go(200);
+        KorAa.status(2, now += 100);
+        c = new KorTest.Cluster();
+        show();
+        turn(4, RIGHT, "a");
+        go(100);
+        is("nothing after the end", c.pic + " " + c.name, "0 null");
+        KorAa.status(2, now += 100);
+        KorAa.status(1, now += 60000);
+        turn(4, RIGHT, "a");
+        go(200);
+        is("a new guidance at the same distance", c.pic + " " + c.dist, "13 200.0");
+        fresh();
+        turn(19, NONE, "a");
+        trip = 400;
+        go(400);
+        trip = 25;
+        go(25);
+        is("at the destination", c.pic + " " + c.side + " " + c.err + " [" + c.name + "]", "3 65535 -3 []");
+        KorAa.status(2, now += 100);
+        is("the flag stays after the end", KorTurn.over(c, now) + " " + c.pic, "true 3");
+        show();
+        is("no message changes it", c.pic, 3);
+        KorAa.status(1, now += 100);
+        turn(4, RIGHT, "b"); // the way left is still the old one
+        go(100);
+        is("a new guidance takes it down", c.pic + " [" + c.name + "]", "13 [b]");
+        fresh();
+        turn(4, RIGHT, "a");
+        go(20);
+        KorAa.status(2, now += 100);
+        is("ended on the way", KorTurn.over(c, now) + " " + c.pic, "false 8");
+        fresh();
+        KorAa.status(3, now += 100);
+        show();
+        is("rerouting before any turn", c.pic, 10);
+    }
+
+    static void ahead() {
+        fresh();
+        point = 1;
+        turn(19, NONE, "a");
+        go(700);
+        is("a stopover", c.pic, 115);
+        go(20);
+        is("is not the destination", c.pic, 115);
+        point = 0;
+        go(10);
+        is("the next stop's flag in its last metres", c.pic, 115);
+        turn(19, RIGHT, "b");
+        go(900);
+        is("then the destination", c.pic, 113);
+        point = 2;
+        show();
+        is("the second stopover", c.pic, 118);
+
+        fresh();
+        turn(4, RIGHT, "a");
+        KorAa.ahead(0, "b", LEFT, -1, 4 | 255 << 8);
+        KorAa.ahead(1, "c", RIGHT, -1, 8 | 255 << 8);
+        KorAa.aheadEnd(2);
+        go(1240);
+        is("HUD: this and the next two", Arrays.toString(Arrays.copyOf(c.list, 7)), "[-14, 3, 67, 70, -92, 97, 0]");
+        is("only this one's distance", Arrays.toString(c.sub), "[1, 2, 1, 15, 15, 65535, 15, 15, 65535]");
+        turn(4, LEFT, "b");
+        go(800);
+        is("the next one's turn: the list moves up", Arrays.toString(Arrays.copyOf(c.list, 5)), "[-14, 2, 70, -92, 0]");
+        turn(4, RIGHT, "x");
+        go(800);
+        is("another turn than announced", Arrays.toString(Arrays.copyOf(c.list, 5)), "[-14, 1, 67, 0, 0]");
+        fresh();
+        turn(8, RIGHT, "a");
+        KorAa.ahead(0, "b", RIGHT, -1, 4 | 255 << 8);
+        KorAa.aheadEnd(1);
+        go(200);
+        is("an exit: no combined picture without the distance between", c.pic, 17);
+    }
+
+    /** any input: nothing thrown, all within what the cluster takes */
+    static void every() {
+        java.util.Random x = new java.util.Random(2);
+        String[] w = {null, "", "a", "b", "지하차도 진입", "가나톨게이트", "휴게소", "경유지", "2,200원"};
+        int bad = 0;
+        for (int i = 0; i < 300000; i++) {
+            now += x.nextInt(1500);
+            int k = x.nextInt(20);
+            if (k == 0 && x.nextInt(10) == 0) {
+                KorAa.status(x.nextInt(5), now);
+                KorTurn.over(c, now);
+            }
+            else if (k < 7) KorAa.turn(w[x.nextInt(w.length)], x.nextInt(5), x.nextInt(4) == 0 ? 2 : x.nextInt(24) - 1, x.nextInt(800) - 400, x.nextInt(8) - 1, now);
+            else if (k == 7) KorAa.ahead(x.nextInt(5) - 1, w[x.nextInt(w.length)], x.nextInt(4), x.nextInt(362) - 1, x.nextInt(65536));
+            else if (k == 8) KorAa.aheadEnd(x.nextInt(5));
+            else KorAa.distance(x.nextInt(3) == 0 ? x.nextInt(3000) - 10 : x.nextInt(60), now);
+            KorAa.due(now);
+            KorAa.waits();
+            KorAa.show(c, x.nextInt(20000) - 1, x.nextInt(5), x.nextInt(9) == 0, x.nextInt(9) == 0, now);
+            boolean ok = c.pic >= 0 && c.pic < 256 && c.side >= 0 && c.side <= 0xffff && c.dir >= -7.5f && c.dir < 360f && c.dist >= 0f && c.bar >= 0
+                    && c.bar <= 100 && c.bar % 10 == 0;
+            if (!ok) bad++;
+        }
+        is("any input", bad, 0);
+    }
+}

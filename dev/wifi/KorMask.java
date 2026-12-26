@@ -1,0 +1,223 @@
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
+import java.util.LinkedHashSet;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/*
+ * Korea TBT. AGPL-3.0, see LICENSE and NOTICE.md. Written for this package, 2026-12-26 (approval 136).
+ */
+
+/**
+ * The system log of svc/syslog.sh: the lines of the programs that matter for a phone's link and its directions, of the others only their crashes,
+ * and in all of them what could tell a person, a phone or a place masked before anything is written. Before it starts it masks made-up lines
+ * of its own; when one comes through (another Java in the car, say) nothing is written at all.
+ *
+ *   KorMask check <folder>       0 fine, 3 the masking does not work here, 4 less than 200 MB left in the folder
+ *   KorMask run <file> <mark>    reads the log until it is stopped and adds it to the file; mark is among logcat's arguments, to find it by
+ */
+public final class KorMask {
+    static final long ROOM = Long.getLong("k7.room", 200L << 20).longValue();
+    private static final int LONGEST = 4000;
+    static final String GONE = "***";
+
+    /** whose lines are kept: the whole tag, or its beginning where it ends with * */
+    private static final String[] TAGS = {"CarPlay_*", "TccCarPlay*", "CarPlayService*", "DiPO*", "Dipo*", "Iap2*", "iAP2*", "NavigationCluster*", "Cluster*",
+            "BTCM*", "PhoneProjection*", "AAProjection*", "ActivityManager", "AndroidRuntime", "dalvikvm", "Wifi*", "hostapd*", "HMG-API*", "EPP*", "NEMESIS*"};
+    /** a crash of any program */
+    private static final String[] CRASH = {"AndroidRuntime", "DEBUG", "libc"};
+
+    static boolean kept(String level, String tag) {
+        for (String t : TAGS) if (t.endsWith("*") ? tag.startsWith(t.substring(0, t.length() - 1)) : tag.equals(t)) return true;
+        for (String t : CRASH) if (tag.equals(t)) return tag.equals("DEBUG") || level.equals("E") || level.equals("F");
+        return false;
+    }
+
+    /** "12-26 18:00:00.123  1234  1250 I Tag     : text" */
+    private static final Pattern LINE = Pattern.compile("^(\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d\\.\\d+ +\\d+ +\\d+ ([VDIWEFA]) )(.*?) *: ?(.*)$");
+
+    /** the line as it is written, null when it is not kept */
+    static String line(String l) {
+        if (l.length() > LONGEST) l = l.substring(0, LONGEST);
+        Matcher m = LINE.matcher(l);
+        if (!m.find()) return null;
+        String tag = m.group(3).trim();
+        return kept(m.group(2), tag) ? m.group(1) + mask(tag) + ": " + mask(m.group(4)) : null;
+    }
+
+    private static final String HEX = "[0-9A-Fa-f]";
+    /** a package, class or file name is no person's */
+    private static final Pattern CODE = Pattern.compile("[A-Za-z_][\\w$]*(?:[./][\\w$-]+)+|[a-z]{1,8}|null|true|false|-?\\d{1,4}|");
+    /** what a value is called: the rest of the line is masked */
+    private static final Pattern REST = Pattern.compile("(?i)((?:link ?_?key|pass ?_?key|pin ?_?code|password|passphrase|\\bpsk|\\w*road ?_?name|\\w*destination ?_?(?:name|address)|"
+            + "\\w*crossroad ?_?name|\\w*instruction ?_?text|\\w*maneuver ?_?description|\\w*message ?_?body)\\s*(?:=>|[:=])?\\s*"
+            + "|\\w*(?:street|title|artist|album|genre|composer|contact|caller)\\w*\\s*(?:=>|[:=])\\s*)\\S.*$");
+    /** the same, up to the next comma or bracket */
+    private static final Pattern VALUE = Pattern.compile("(?i)(\\b\\w*(?:name|ssid|serial(?: ?number)?|imei|imsi|iccid|msisdn|phone ?number|\\bnumber|account|address|addr|udid|uuid|identifier|deviceid|\\bdat|\\btel|\\burl|\\buri)"
+            + "\\s*(?:=>|[:=])\\s*)([^,;\\[\\]{}()]+)");
+    private static final Pattern QUOTED = Pattern.compile("\"([^\"]*)\"");
+    private static final Pattern[] PLAIN = {
+        Pattern.compile("(?:https?|tel|sms|smsto|mailto|geo|content)://?\\S*|\\b(?:tel|sms|smsto|mailto|geo):\\S+"),
+        Pattern.compile("[\\w.+-]+@[\\w-]+\\.[A-Za-z]{2,}\\S*"),
+        // hardware addresses, with any mark between or none; IPv6 addresses are made from them
+        Pattern.compile("\\b" + HEX + "{2}(?:[:_-]" + HEX + "{2}){5,}\\b"),
+        Pattern.compile("(?i)\\b" + HEX + "{0,4}(?::" + HEX + "{0,4}){4,7}\\b"),
+        // bytes one by one: names travel so as well
+        Pattern.compile("\\b(?:0x)?" + HEX + "{2}(?:[ ,]+(?:0x)?" + HEX + "{2}){7,}\\b"),
+        Pattern.compile("\\b" + HEX + "{8}-" + HEX + "{4}-" + HEX + "{4}-" + HEX + "{4}-" + HEX + "{12}\\b|\\b" + HEX + "{8}-" + HEX + "{16}\\b"),
+        Pattern.compile("\\b" + HEX + "{12,}\\b"),
+        // serial numbers: capitals and digits together
+        Pattern.compile("\\b(?=[A-Z0-9]*[0-9])(?=[A-Z0-9]*[A-Z])[A-Z0-9]{8,}\\b"),
+        // "Somebody's iPhone"
+        Pattern.compile("[^\\s,;:=\\[\\]{}()]+['\u2019]s(?: +\\w+){1,3}"),
+        // places
+        Pattern.compile("-?\\d{1,3}\\.\\d{4,}(?:[Ee]-?\\d+)?"),
+        // telephone numbers, and any long number: places in whole numbers, IMEI
+        Pattern.compile("\\+?\\d{1,3}[ -]?\\(?\\d{2,4}\\)?[ -]\\d{3,4}[ -]\\d{4}\\b|\\b0\\d{1,2}[ -]\\d{3,4}[ -]\\d{4}\\b"),
+        Pattern.compile("(?<![\\w.])[+-]?\\d{7,}(?!\\w)"),
+        Pattern.compile("(?:\\\\u" + HEX + "{4})+"),
+        // Hangul and whatever else is not ASCII, with the words and numbers between
+        Pattern.compile("[^\\x00-\\x7F](?:[^,;:=\\[\\]{}()\"|]*[^\\x00-\\x7F])?\\d*"),
+    };
+
+    /** names met on the way (the phone's, a network's), masked wherever they come again */
+    private static final Set<String> NAMES = new LinkedHashSet<String>();
+    private static final Pattern WHOSE = Pattern.compile("(?i)\\b\\w*(?:device|phone|friendly|remote|local|bt|host|user|accessory) ?_?name\\s*(?:=>|[:=])\\s*$|\\bssid\\s*(?:=>|[:=])\\s*$");
+
+    /** a person's item without a name in it (0.0.2, approval 153: anything else in one is masked, also "minsu" or "kim.phone", which look like code) */
+    private static final Pattern NO_NAME = Pattern.compile("(?i)null|true|false|\\**");
+    /** names that say nothing of a person and stand in many other lines: masked in their place, not looked for elsewhere */
+    private static final Pattern COMMON = Pattern.compile("(?i)[*x?.\\d-]+|iphone|ipad|unknown|none|kia|hyundai|genesis|carplay|bluetooth|android|localhost|default|"
+            + "wlan\\d*|phone|device|user|root|system|null|true|false");
+
+    static void name(String n) {
+        n = n.trim();
+        if (n.startsWith("\"") && n.endsWith("\"") && n.length() > 1) n = n.substring(1, n.length() - 1);
+        if (n.length() < 3 || n.length() > 64 || NAMES.size() >= 64 || COMMON.matcher(n).matches()) return;
+        NAMES.add(n);
+    }
+
+    /** a name wherever it stands; one that could be a word of a program's only by itself, not as a part of another word */
+    private static String without(String s, String n) {
+        if (!s.contains(n)) return s;
+        return CODE.matcher(n).matches() ? s.replaceAll("(?<![\\w.])" + Pattern.quote(n) + "(?![\\w.])", Matcher.quoteReplacement(GONE)) : s.replace(n, GONE);
+    }
+
+    static String mask(String s) {
+        Matcher m = VALUE.matcher(s);
+        StringBuffer b = new StringBuffer();
+        while (m.find()) {
+            String v = m.group(2).trim();
+            boolean whose = WHOSE.matcher(m.group(1)).find(), code = (whose ? NO_NAME : CODE).matcher(v).matches();
+            if (!code && whose) name(v);
+            m.appendReplacement(b, Matcher.quoteReplacement(code ? m.group() : m.group(1) + GONE));
+        }
+        s = m.appendTail(b).toString();
+        s = REST.matcher(s).replaceAll("$1" + Matcher.quoteReplacement(GONE));
+        m = QUOTED.matcher(s);
+        b = new StringBuffer();
+        while (m.find()) m.appendReplacement(b, Matcher.quoteReplacement(CODE.matcher(m.group(1)).matches() ? m.group() : "\"" + GONE + "\""));
+        s = m.appendTail(b).toString();
+        for (String n : NAMES) s = without(s, n);
+        for (Pattern p : PLAIN) s = p.matcher(s).replaceAll(Matcher.quoteReplacement(GONE));
+        return s;
+    }
+
+    /** made-up lines: {the line, what must not come through, what must} */
+    private static final String[][] TEST = {
+        {"I TccCarPlay: connected 0A:1B:2C:3D:4E:5F name=Hong's iPhone", "0A:1B|4E:5F|Hong|iPhone", "connected"},
+        {"D TccCarPlay: peer 0a1b2c3d4e5f id 00001234-000A1B2C3D4E5F60", "0a1b2c3d4e5f|000A1B2C", "peer"},
+        {"D BTCMService: linkKey: 00112233445566778899aabbccddeeff ok", "0011|ddeeff| ok", "linkKey"},
+        {"I EPP-MAP: track 37.123456 127.654321 h 90 kmh 42", "37.12|127.65", "h 90 kmh 42"},
+        {"I CarPlay_: [ u ] onRouteGuidanceUpdate => mCurrentRoadName \uac00\ub098\ub85c 12", "\uac00|\ub098|12", "mCurrentRoadName"},
+        {"I EPP-STOCK: name \"Sample-daero 5\"", "Sample|5\"", "name"},
+        {"W Iap2Service: call from 010-1234-5678 or +82 10 1234 5678 or 01012345678", "1234|5678", "call from"},
+        {"D Wifi: ssid: MyHomeNet, psk=secret99 channel 36", "MyHome|secret99|36", "ssid"},
+        {"D Wifi: joined MyHomeNet again", "MyHome", "joined *** again"},
+        {"D BTCMService: deviceName=minsu state 2", "minsu", "deviceName"},
+        {"D BTCMService: minsu connected, com.minsu.app stays", " minsu ", "connected, com.minsu.app stays"},
+        {"D Wifi: ssid: myhome, hidden=false", "myhome", "hidden=false"},
+        {"D BTCMService: remote_name = kim.phone, class 5a", "kim|phone", "class 5a"},
+        {"D BTCMService: friendlyName: null, name=audio", GONE, "friendlyName: null, name=audio"},
+        {"I Iap2Service: serial F2LXK1ABCD12 imei 351234567890123", "F2LX|3512", "serial"},
+        {"I ActivityManager: START u0 {act=android.intent.action.VIEW dat=tel:01012345678 cmp=com.a.b/.C}", "0101|tel:", "act=android.intent.action.VIEW"},
+        {"I EPP-TBT: turn 13 type 2 side 0 junction 0 exit 0 state 1 -> 70 / 13 streets 9 dir 24 bar 90 remain 300", GONE, "turn 13 type 2 side 0 junction 0 exit 0 state 1 -> 70 / 13 streets 9 dir 24 bar 90 remain 300"},
+        {"E AndroidRuntime: \tat com.a.b.C$D.run(C.java:123)", GONE, "at com.a.b.C$D.run(C.java:123)"},
+    };
+
+    static boolean works() {
+        try {
+            for (String[] t : TEST) {
+                String l = line("12-26 18:00:00.123  1234  1250 " + t[0]);
+                if (l == null || !l.startsWith("12-26 18:00:00.123  1234  1250 ") || !l.contains(t[2])) return false;
+                l = l.substring(l.indexOf(": ") + 2);
+                for (String bad : t[1].split("\\|")) if (l.contains(bad)) return false;
+            }
+            return line("12-26 18:00:00.123  1234  1250 I ContactsProvider: x") == null && line("--------- beginning of /dev/log/main") == null;
+        } catch (Throwable e) {
+            return false;
+        } finally {
+            NAMES.clear();
+        }
+    }
+
+    /** the names that this car knows already: the phones it is paired with, its own networks. Only for masking; none is written anywhere */
+    private static void known() {
+        Pattern p = Pattern.compile("Tag=\"(?:Name|Alias|name)\"[^>]*>([^<]+)<|^\\s*(?:Name|Alias|ssid|SSID)\\s*=\\s*(.+)$");
+        for (String f : new String[] {"/data/misc/bluedroid/bt_config.xml", "/data/misc/bluedroid/bt_config.conf", "/data/misc/wifi/hostapd.conf",
+                "/data/misc/wifi/wpa_supplicant.conf"}) {
+            try {
+                BufferedReader r = new BufferedReader(new InputStreamReader(new FileInputStream(f), "UTF-8"));
+                try {
+                    for (String l; (l = r.readLine()) != null;)
+                        for (Matcher m = p.matcher(l); m.find();) name(m.group(1) != null ? m.group(1) : m.group(2));
+                } finally {
+                    r.close();
+                }
+            } catch (IOException e) {
+                // not in this car
+            }
+        }
+    }
+
+    public static void main(String[] a) throws Exception {
+        if (!works()) System.exit(3);
+        if (a.length == 2 && a[0].equals("check")) System.exit(new File(a[1]).getUsableSpace() < ROOM ? 4 : 0);
+        if (a.length != 3 || !a[0].equals("run")) System.exit(1);
+        known();
+        Process p = new ProcessBuilder("logcat", "-v", "threadtime", "-b", "main", "-b", "system", "*:V", a[2] + ":S").redirectErrorStream(true).start();
+        p.getOutputStream().close();
+        try {
+            copy(p.getInputStream(), new File(a[1]));
+        } finally {
+            p.destroy();
+        }
+        System.exit(0);
+    }
+
+    static void copy(InputStream in, File to) throws IOException {
+        BufferedReader r = new BufferedReader(new InputStreamReader(in, "UTF-8"));
+        BufferedWriter w = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(to, true), "UTF-8"));
+        try {
+            for (String l; (l = r.readLine()) != null;) {
+                String m = line(l);
+                if (m != null) {
+                    w.write(m);
+                    w.write('\n');
+                }
+                // written out as soon as there is nothing more to read
+                if (!r.ready()) w.flush();
+            }
+        } finally {
+            w.close();
+        }
+    }
+}

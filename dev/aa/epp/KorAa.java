@@ -1,0 +1,501 @@
+package epp;
+
+import android.content.Context;
+import android.util.Log;
+
+import com.hkmc.cluster.NavigationCluster;
+import com.hkmc.usm.USMManager;
+
+/*
+ * Korea TBT. AGPL-3.0, see LICENSE and NOTICE.md.
+ *
+ * From Korea Projection 1.8.2 (StopDragon/HMG-API, branch korea-build, 85263cc, AGPL-3.0), hmgapi/mods/wireless/AaTurnsFit.java:
+ * what an Android Auto turn event means, the name change that is held while the turn ahead is the same (A-2, I-4), low distances
+ * that come in between (F-5), the wait after rerouting (T-6), arrival at 30 m (TB-1).
+ * Changed 2026-12-26 for Korea TBT: rewritten to hand the turns to KorTurn as CarPlay's kinds, so that pictures, near turn, bar, name
+ * and HUD list are the same for both; a few deadlines looked at with each update instead of a timer each; no Car, Cluster, PhoneBar or
+ * lanes. Roundabouts without an angle and the choice of their direction follow projection.turn-by-turn 1.4.6 (xwtk, AGPL-3.0).
+ */
+
+/**
+ * Android Auto directions for KorTurn. GPM GpmNaviTBTManager calls status(), turn(), distance() and the ahead ones as the phone's
+ * messages come, on the receiver's thread, and show() from updateTBTInfo on the main thread; so all of them are synchronized.
+ * Android Auto gives no angles of a junction's other roads, and no numbers for its turns: a new one is told by its kind and distance.
+ */
+public final class KorAa {
+    private static final String TAG = "EPP-TBT";
+
+    /** NavigationNextTurnEvent: events and sides */
+    private static final int DEPART = 1, NAME_CHANGE = 2, SLIGHT_TURN = 3, TURN = 4, SHARP_TURN = 5, U_TURN = 6, ON_RAMP = 7, OFF_RAMP = 8,
+            FORK = 9, MERGE = 10, ROUNDABOUT_ENTER = 11, ROUNDABOUT_EXIT = 12, ROUNDABOUT_ENTER_AND_EXIT = 13, STRAIGHT = 14, FERRY_BOAT = 16,
+            FERRY_TRAIN = 17, DESTINATION = 19;
+    private static final int LEFT = 1, RIGHT = 2;
+    /** NavigationStatus */
+    private static final int ACTIVE = 1, REROUTING = 3;
+    /** KorTurn's route states */
+    private static final int GUIDING = 1, ARRIVED = 2;
+    /** a kind KorTurn has no picture for */
+    private static final int NO_PICTURE = 63;
+    /** a junction kind that is neither plain (0) nor a roundabout (1): the words of such a turn are not looked at */
+    private static final int WORDLESS = 2;
+
+    /** the destination is reached at this many metres, and left again this much farther out */
+    private static final int ARRIVE_M = 30, LEAVE_M = 130;
+    /** a distance up by more than this: the turn is passed */
+    private static final int WOBBLE_M = 5;
+    /** without a distance after a turn of the same kind and another name: passed if it was this close */
+    private static final int PASSED_NEAR_M = 50;
+    /** the same turn's distance up by this from its last metres, or by this from anywhere: the next one, just like it */
+    private static final int LAST_M = 30, RISE_M = 20, JUMP_M = 100;
+    /** waiting for the distance that decides; a name change held at most, from the turn's last event */
+    private static final long PEND_MS = 2000L, HOLD_MS = 8000L;
+    /** a distance down by more than SLACK and SPEED (m/s) while a name change is held is not the turn's, unless it goes on so long */
+    private static final int SLACK_M = 20, SPEED = 40;
+    private static final long LOW_MS = 3000L;
+    /** rerouting is over, but no turn or distance has come */
+    private static final long REROUTED_MS = 3000L;
+
+    private static final class Turn {
+        final int event, side, angle, number;
+        String text;
+        /** CarPlay's {type, side, junction, exit, exit known}, once asked for */
+        int[] kind;
+
+        Turn(int event, int side, int angle, int number, String text) {
+            this.event = event;
+            this.side = side;
+            this.angle = angle;
+            this.number = number;
+            this.text = text == null ? "" : text;
+        }
+
+        boolean like(Turn o) {
+            return o != null && event == o.event && side == o.side && angle == o.angle;
+        }
+
+        int[] kind(boolean au) {
+            if (kind == null) kind = KorAa.kind(event, side, angle, number, au);
+            return kind;
+        }
+    }
+
+    private static boolean live, rerouting;
+    /** counts the guidances: a new one's first distance is never the last one's */
+    private static int route;
+    private static Turn turn;
+    private static int index, metres = -1;
+    private static long metresAt;
+    /** the next distance is the first of a new turn; the distance before a jump that may be the next turn's */
+    private static boolean first;
+    private static int jumpFrom = -1;
+    private static boolean arrived, via;
+
+    /** a turn like the one shown with another name: waits for the next distance */
+    private static String sameText;
+    private static int sameBase;
+    /** a name change while a turn is ahead: waits for the next distance (base -1: for two), then it is held or shown */
+    private static Turn change;
+    private static boolean held;
+    private static int changeBase;
+    private static long pendAt, turnAt = -1;
+    private static boolean passed;
+    /** the name change that was held for this turn, by its distance: held again when it comes back */
+    private static String heldText;
+    private static Turn heldTurn;
+    private static long lowAt = -1;
+
+    private static boolean turned;
+    /** rerouting began or ended: the picture changes without a message of the phone's */
+    private static boolean switched;
+    private static long waitAt = -1;
+
+    /** turns ahead: as they come in, and the ones that count */
+    private static final Turn[] coming = new Turn[3], ahead = new Turn[3];
+
+    /** the name on the cluster */
+    private static String shown = "";
+
+    private KorAa() {}
+
+    private static long now() {
+        return System.nanoTime() / 1000000L;
+    }
+
+    // ---- from the phone
+
+    public static synchronized void status(int s) {
+        status(s, now());
+    }
+
+    static synchronized void status(int s, long now) {
+        KorNavi.guiding(s == ACTIVE || s == REROUTING);
+        if (s != ACTIVE && s != REROUTING) {
+            if (live) route++;
+            live = rerouting = switched = false;
+            turn = null;
+            index = 0;
+            forget();
+            shown = "";
+            KorTurn.end(now);
+            return;
+        }
+        live = true;
+        if (s == REROUTING && !rerouting) {
+            // the turn and its distance are the old route's
+            rerouting = switched = true;
+            turned = false;
+            forget();
+        } else if (s == ACTIVE && rerouting) {
+            rerouting = false;
+            switched = true;
+            waitAt = turned || turn == null ? -1 : now + REROUTED_MS;
+        }
+    }
+
+    /** all but the turn itself */
+    private static void forget() {
+        metres = jumpFrom = -1;
+        first = true;
+        arrived = via = false;
+        sameText = null;
+        unhold();
+        turnAt = lowAt = waitAt = -1;
+        passed = false;
+        for (int i = 0; i < 3; i++) coming[i] = ahead[i] = null;
+    }
+
+    private static void unhold() {
+        change = heldTurn = null;
+        held = false;
+        heldText = null;
+    }
+
+    /** the turn ahead. Returns the name the app sends to the cluster at once: the one that is there, until show() knows the picture */
+    public static synchronized String turn(String text, int side, int event, int angle, int number) {
+        try {
+            turn(text, side, event, angle, number, now());
+        } catch (RuntimeException e) {
+            Log.i(TAG, "aa turn failed: " + e);
+        }
+        // the app takes a guidance's first DEPART for the destination's name
+        return event == DEPART ? text : shown;
+    }
+
+    static synchronized void turn(String text, int side, int event, int angle, int number, long now) {
+        if (event < 0 || event > DESTINATION) return;
+        Turn t = new Turn(event, side, angle, number, text);
+        turned = true;
+        waitAt = -1;
+        if (event == NAME_CHANGE) {
+            if (change != null) {
+                change = t;
+                return;
+            }
+            if (holds(now)) {
+                change = t;
+                held = false;
+                changeBase = sameText != null ? -1 : metres;
+                pendAt = now;
+                return;
+            }
+        } else {
+            if (heldTurn != null && !heldTurn.like(t)) {
+                heldTurn = null;
+                heldText = null;
+            }
+            turnAt = now;
+            passed = false;
+            change = null;
+            held = false;
+        }
+        take(t, now);
+    }
+
+    /** a real turn is ahead, and its event is not old: a name change may be about a road on the way to it */
+    private static boolean holds(long now) {
+        return live && !rerouting && !passed && turn != null && turnAt >= 0 && now - turnAt < HOLD_MS && turn.event >= SLIGHT_TURN
+                && turn.event != ROUNDABOUT_ENTER && turn.event <= STRAIGHT;
+    }
+
+    private static void take(Turn t, long now) {
+        if (!t.like(turn)) {
+            follow(t);
+            return;
+        }
+        if (t.text.equals(turn.text)) {
+            sameText = null;
+            return;
+        }
+        if (t.event == NAME_CHANGE || metres < 0) {
+            turn.text = t.text;
+            sameText = null;
+            return;
+        }
+        if (sameText == null) {
+            sameBase = metres;
+            pendAt = now;
+        }
+        sameText = t.text;
+    }
+
+    /** another turn is ahead now; its distance is still to come */
+    private static void follow(Turn t) {
+        turn = t;
+        index++;
+        metres = jumpFrom = -1;
+        first = true;
+        arrived = via = false;
+        sameText = null;
+        lowAt = -1;
+        if (t.like(ahead[0])) {
+            ahead[0] = ahead[1];
+            ahead[1] = ahead[2];
+            ahead[2] = null;
+        } else for (int i = 0; i < 3; i++) ahead[i] = null;
+    }
+
+    private static Turn renamed(Turn t, String text) {
+        return new Turn(t.event, t.side, t.angle, t.number, text);
+    }
+
+    /** metres to the turn ahead */
+    public static synchronized void distance(int m) {
+        distance(m, now());
+    }
+
+    static synchronized void distance(int m, long now) {
+        // while rerouting nobody knows whose distance it is
+        if (m < 0 || rerouting || turn == null) return;
+        waitAt = -1;
+        if (low(m, now)) return;
+        boolean isFirst = first;
+        first = false;
+        if (sameText != null) {
+            if (m > sameBase + WOBBLE_M) {
+                follow(renamed(turn, sameText));
+                first = false;
+                isFirst = true;
+            } else turn.text = sameText;
+            sameText = null;
+        }
+        boolean up = !isFirst && metres >= 0 && m > metres + WOBBLE_M;
+        if (up && turnAt >= 0) passed = true;
+        if (change != null && !held) {
+            if (changeBase < 0) {
+                changeBase = m;
+                pendAt = now;
+            } else if (up || now - turnAt >= HOLD_MS) release();
+            else hold();
+        } else if (held && (up || now - turnAt >= HOLD_MS)) release();
+
+        if (jumpFrom >= 0 && metres >= 0) {
+            // a second distance out there: the next turn, just like this one. KorTurn held the first
+            if (m > jumpFrom + RISE_M) {
+                follow(renamed(turn, turn.text));
+                first = false;
+            }
+            jumpFrom = -1;
+        } else if (!isFirst && metres >= 0 && (metres <= LAST_M && m > metres + RISE_M || m > metres + JUMP_M)) jumpFrom = metres;
+        metres = m;
+        metresAt = now;
+        if (turn.event == DESTINATION) {
+            if (arrived && m > LEAVE_M) arrived = false;
+            if (m <= ARRIVE_M) arrived = true;
+        }
+    }
+
+    private static void hold() {
+        held = true;
+        heldText = change.text;
+        heldTurn = turn;
+    }
+
+    /** the name change is what is ahead now */
+    private static void release() {
+        Turn t = change;
+        unhold();
+        turnAt = -1;
+        follow(t);
+        first = false;
+    }
+
+    /** a low distance in between, as some phones give one with a voice prompt while a name change is held: not used */
+    private static boolean low(int m, long now) {
+        boolean waiting = change != null && (held || changeBase >= 0) && turnAt >= 0 && now - turnAt < HOLD_MS;
+        if (!waiting || metres < 0 || metres - m <= SLACK_M + SPEED * Math.max(0L, now - metresAt) / 1000L) {
+            lowAt = -1;
+            return false;
+        }
+        if (lowAt < 0) lowAt = now;
+        if (now - lowAt >= LOW_MS) {
+            lowAt = -1;
+            return false;
+        }
+        if (!held) hold();
+        return true;
+    }
+
+    /** a turn after the one ahead: k 0..2, packed: the event, and the exit's number from bit 8 (255 none) */
+    public static synchronized void ahead(int k, String text, int side, int angle, int packed) {
+        if (k < 0 || k > 2) return;
+        int exit = packed >> 8 & 0xff;
+        coming[k] = new Turn(packed & 0xff, side, angle, exit == 0xff ? -1 : exit, text);
+    }
+
+    /** that list is complete, with n turns */
+    public static synchronized void aheadEnd(int n) {
+        for (int k = 0; k < 3; k++) {
+            ahead[k] = k < n && (k == 0 || ahead[k - 1] != null) ? coming[k] : null;
+            coming[k] = null;
+        }
+    }
+
+    // ---- deadlines
+
+    /** something waits: ask due() again soon */
+    public static synchronized boolean waits() {
+        return live && deadline() >= 0;
+    }
+
+    /** show() has something else to show although the phone sent nothing */
+    public static synchronized boolean due() {
+        return due(now());
+    }
+
+    static synchronized boolean due(long now) {
+        long d = deadline();
+        return live && (switched || d >= 0 && now >= d);
+    }
+
+    private static long deadline() {
+        if (waitAt >= 0) return waitAt;
+        if (rerouting) return -1;
+        if (sameText != null || change != null && !held) return pendAt + PEND_MS;
+        return held ? turnAt + HOLD_MS : -1;
+    }
+
+    private static void expire(long now) {
+        long d = deadline();
+        if (d < 0 || now < d) return;
+        if (waitAt >= 0) {
+            waitAt = -1;
+            return;
+        }
+        if (sameText != null) {
+            if (metres <= PASSED_NEAR_M) follow(renamed(turn, sameText));
+            else turn.text = sameText;
+            sameText = null;
+        }
+        if (change == null) return;
+        // no distance came: rather the name change than a turn that may be over; but one that was held for this turn is held again
+        if (!held && !passed && now - turnAt < HOLD_MS && change.text.equals(heldText) && turn.like(heldTurn)) held = true;
+        else release();
+    }
+
+    // ---- to KorTurn
+
+    /** trip: metres to the destination; point: 0 the destination, from 1 on a stopover; au: an Australian car */
+    public static synchronized void show(NavigationCluster c, Context context, int trip, int point, boolean au) {
+        KorNavi.context(context);
+        if (c == null || !live) return;
+        boolean miles = false;
+        try {
+            miles = Gate.units(new USMManager(context).getDistanceSpeedUnit()) == 1;
+        } catch (Exception e) {
+            // a car without the setting: kilometres
+        }
+        try {
+            show(c, trip, point, au, miles, now());
+        } catch (RuntimeException e) {
+            Log.i(TAG, "aa show failed: " + e);
+        }
+    }
+
+    static synchronized void show(NavigationCluster c, int trip, int point, boolean au, boolean miles, long now) {
+        if (!live) return;
+        switched = false;
+        expire(now);
+        boolean searching = rerouting || waitAt >= 0;
+        if (turn == null && !searching) return;
+        String road = "", desc = "";
+        int[] k = {NO_PICTURE, 0, 0, 0, 0};
+        int state = GUIDING;
+        if (searching) state = KorTurn.REROUTING_AA;
+        else {
+            k = turn.kind(au);
+            road = turn.text;
+            if (turn.event == DESTINATION) {
+                // the phone goes on to the next stop's flag in the last metres already
+                if (point > 0 && metres >= 0 && metres <= 2 * ARRIVE_M) via = true;
+                if (point > 0 || via) {
+                    k = new int[] {12, 0, 0, 0, 0};
+                    if (!road.contains("경유지")) desc = "경유지";
+                } else if (arrived) state = ARRIVED;
+            } else if (held && change.text.length() > 0 && plain(k, turn.text) && plain(k, change.text)) road = change.text;
+        }
+        KorTurn.lower(); // turns come after an end only with a new guidance
+        // the app has just sent a name of its own with a new turn, so it goes out with every update, as CarPlay's does
+        String name = KorTurn.name(road);
+        NavigationCluster.CrossroadName n = new NavigationCluster.CrossroadName();
+        n.name = name;
+        c.updateTPCrossroadName(n);
+        KorTurn.route(state, trip, Math.max(metres, 0), metres > 0 ? "route " + route : "");
+        KorTurn.row(0, index, k[0], k[1], k[2], k[3], k[4] != 0, 0, desc, road, null);
+        for (int i = 0; i < 2 && !searching && ahead[i] != null; i++) {
+            int[] a = ahead[i].kind(au);
+            // from where the phone counts a later turn's distance is not known
+            KorTurn.row(i + 1, index + i + 1, a[0], a[1], a[2], a[3], a[4] != 0, KorTurn.APART, "", ahead[i].text, null);
+        }
+        KorTurn.show(c, 0, miles, -1f, 0, now);
+        shown = KorTurn.shownName();
+    }
+
+    /** the words say nothing of a toll gate, rest area, underpass or overpass: another name does not change the picture */
+    private static boolean plain(int[] k, String text) {
+        return k[2] != 0 || KorWords.facility(k[0], text) == null && !KorWords.rest(k[0], text)
+                && !(KorWords.ahead(k[0]) && KorWords.toll(text));
+    }
+
+    /** {type, side, junction, exit angle, exit known} of the CarPlay maneuver that is the same turn */
+    static int[] kind(int event, int side, int angle, int number, boolean au) {
+        boolean left = side == LEFT, right = side == RIGHT;
+        switch (event) {
+            case DEPART: return kind(11);
+            case NAME_CHANGE: return kind(left ? 1 : right ? 2 : 5);
+            case SLIGHT_TURN: return kind(left ? 49 : right ? 50 : NO_PICTURE);
+            case TURN: return kind(left ? 1 : right ? 2 : NO_PICTURE);
+            case SHARP_TURN: return kind(left ? 47 : right ? 48 : NO_PICTURE);
+            case U_TURN: return new int[] {4, right ? 1 : 0, 0, 0, 0};
+            // the ramp's side is in the exit's angle
+            case ON_RAMP: return left ? new int[] {9, 0, 0, -22, 1} : right ? new int[] {9, 0, 0, 22, 1} : kind(9);
+            case OFF_RAMP: return kind(left ? 22 : right ? 23 : 8);
+            case FORK: return kind(left ? 13 : right ? 14 : NO_PICTURE);
+            // straight on, but a toll gate's name is where the road leads, not what is ahead
+            case MERGE: return new int[] {3, 0, WORDLESS, 0, 0};
+            case ROUNDABOUT_ENTER: case ROUNDABOUT_EXIT: case ROUNDABOUT_ENTER_AND_EXIT: return roundabout(event, side, angle, number, au);
+            case STRAIGHT: return kind(3);
+            case FERRY_BOAT: case FERRY_TRAIN: return kind(15);
+            case DESTINATION: return kind(left ? 24 : right ? 25 : 12);
+            default: return kind(NO_PICTURE);
+        }
+    }
+
+    private static int[] kind(int type) {
+        return new int[] {type, 0, 0, 0, 0};
+    }
+
+    /**
+     * Android Auto's angle is the way round, 0..360 from the entry: 180 is straight on. Korean phones give LEFT for the way round there
+     * (anticlockwise); RIGHT is taken for clockwise. Without an angle the first three exits are taken for a quarter each.
+     */
+    private static int[] roundabout(int event, int side, int angle, int number, boolean au) {
+        boolean cw = Gate.cw(au || side == RIGHT, side, angle, number);
+        int a = angle >= 0 && angle <= 360 ? angle : angle < -1 && angle >= -360 ? -angle : number >= 1 && number <= 3 ? number * 90 : -1;
+        // CarPlay's way out of one is a step of its own, with its own picture
+        if (event == ROUNDABOUT_EXIT) return new int[] {7, cw ? 1 : 0, 0, 0, 0};
+        int type = event == ROUNDABOUT_ENTER ? 6 : 28;
+        if (a < 0) return new int[] {type, cw ? 1 : 0, 1, 0, 0};
+        int exit = cw ? a - 180 : 180 - a;
+        return new int[] {type, cw ? 1 : 0, 1, exit == -180 ? 180 : exit, 1};
+    }
+}

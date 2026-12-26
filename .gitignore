@@ -1,0 +1,21 @@
+# made by dev/build.sh and the tests
+*.class
+*.dex
+*.so
+cls/
+dexin/
+smali/
+o/
+build/
+dev/pkg/
+dev/up/
+dev/kor/src/epp/KorTbt.java
+dev/map/src/epp/MapBlob.java
+__pycache__/
+# never here: records and logs of a car
+turns.txt
+K7-TBT/
+Korea-TBT/
+NEMESIS-logs/
+tbt-record/
+tbt-syslog/

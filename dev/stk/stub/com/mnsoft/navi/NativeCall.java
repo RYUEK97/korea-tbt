@@ -1,0 +1,2 @@
+package com.mnsoft.navi;public class NativeCall{static android.content.Context c=new android.content.Context();public static boolean guiding;public static android.content.Context getCurrentContext(){return c;}
+public static void sendClusterData(int t,int[] w,double[] l,String[] s,byte[] b){epp.Stock.phone(guiding);epp.Stock.data(t,w,l,s,b);if(t==1)System.out.println("cluster camera frame speed "+w[0]+" bar "+w[19]+" toll "+w[16]);}}
