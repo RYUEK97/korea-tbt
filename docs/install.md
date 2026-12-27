@@ -21,6 +21,16 @@
 
 Turn-by-Turn을 필요로 하는 패키지(예: EPP 4.1.4)가 있으면 그것부터 지웁니다.
 
+## HMG-API를 쓰는 차
+
+Korea TBT에는 [HMG-API](https://github.com/Open-HMG/HMG-API)가 필요 없습니다. **HMG-API 1.1.0은 함께 설치하지 않는 것을 권합니다.** 아래는 HMG-API 1.1.0과 `projection.carplay-aa` 1.0.27을 소스와 PC 모의 실행으로 확인한 내용이고, 차에서는 확인하지 않았습니다.
+
+- HMG-API 본체와 Korea TBT는 직접 충돌하지 않습니다. 고치는 파일이 겹치지 않고, HMG-API는 카플레이와 안드로이드 오토 앱이 순정이 아니면 그 앱을 다루는 기능을 스스로 끕니다.
+- `projection.carplay-aa`가 먼저 있으면 HMG-API의 설치가 중간에 멈춥니다. NEMESIS가 `/system/lib`를 읽기 전용으로 두기 때문입니다([HMG-API #477](https://github.com/Open-HMG/HMG-API/issues/477)).
+- HMG-API를 먼저 설치한 차에서는, `projection.carplay-aa`를 설치한 뒤 HMG-API를 지울 때 같은 이유로 중간에 멈춥니다.
+- HMG-API의 모듈 가운데 Wireless CarPlay + Android Auto(`hmgapi.wireless-carplay-aa`)와 Phone Projection TBT(`hmgapi.wired-carplay-tbt-lx2pe`)는 하는 일이 겹치므로 함께 쓰지 마세요. NEMESIS가 뒤의 것은 막아 주지 않습니다.
+- HMG-API는 [NEMESIS와 함께 쓰는 지원을 곧 끝낸다](https://github.com/Open-HMG/HMG-API/discussions/444)고 밝혔습니다. 1.1.0은 NEMESIS 1.17.1까지만 확인된 버전이고, Korea TBT에는 1.18.0 이상이 필요합니다.
+
 ## 설치
 
 1. [Releases](../../../releases)에서 `Korea-TBT-<버전>-USB.zip`을 받습니다.
