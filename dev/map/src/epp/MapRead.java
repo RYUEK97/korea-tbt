@@ -148,6 +148,7 @@ final class MapRead {
                 try {
                     onAsk(i);
                 } catch (Throwable e) {
+                    Log.w("EPP-MAP", "error in a question: " + KorErr.of(e));
                     stop("error " + e.getClass().getSimpleName());
                 }
             }
@@ -238,6 +239,7 @@ final class MapRead {
                 try {
                     work();
                 } catch (Throwable e) {
+                    Log.w("EPP-MAP", "error in the map's thread: " + KorErr.of(e));
                     stop("error " + e.getClass().getSimpleName());
                 }
             }
@@ -377,7 +379,7 @@ final class MapRead {
             String n = e.getClass().getSimpleName();
             errors = n.equals(errorName) ? errors + 1 : 1;
             errorName = n;
-            Log.w("EPP-MAP", "lookup error " + n + " " + errors);
+            Log.w("EPP-MAP", "lookup error " + n + " " + errors + KorErr.at(e)); // 0.1.1 (approval 191): and where
             if (errors < ERRORS_IN_ROW) return true;
             stop("error " + n + " " + errors + " in a row");
             return false;
@@ -605,6 +607,7 @@ final class MapRead {
         };
         long[] g = StockMapLookahead.find(geometry(road), (int) road[3], lo, la, a.meters, a.id, kind, reader);
         String why = StockMapLookahead.lastReason + StockMapLookahead.bend;
+        if (g == null) missed(0, "turn " + a.id + " type " + a.type, a.meters);
         // 1.7.7 (approval 100): the walk's own distance to the junction it found (StockMapLookahead.frame), for the record
         double gm = g != null && g.length > 5 && (g[0] == 3 || g[0] == 5 || g[0] == 8) ? g[5] : -1;
         if (g != null && g[0] != 6) {
@@ -684,6 +687,26 @@ final class MapRead {
         if (NOTED.put(s, Boolean.TRUE) != null) return;
         if (NOTED.size() > 128) NOTED.remove(NOTED.keySet().iterator().next());
         Log.i("EPP-MAP", s);
+    }
+
+    /**
+     * 0.1.1 (approval 190), for the record only: the walk found no junction where the phone has one: "missed turn N type T m METRES WHY to METRES
+     * nodes METRES/ROADS ...", the junctions it came to (StockMapLookahead.nodes; next: metres after the turn ahead). At once for another turn
+     * or reason, else every MISSED_MS: the distances change with every lookup. slot 0 the turn ahead, 1 the one after it
+     */
+    private static final long MISSED_MS = 5000L;
+    private static final String[] missedWhat = {"", ""};
+    private static final long[] missedAt = new long[2];
+
+    private static void missed(int slot, String who, float metres) {
+        if (StockMapLookahead.reached < 0) return; // it did not begin: no junctions, and the answer's line has the reason
+        String k = who + " " + StockMapLookahead.lastReason;
+        long t = now();
+        if (k.equals(missedWhat[slot]) && t - missedAt[slot] < MISSED_MS) return;
+        missedWhat[slot] = k;
+        missedAt[slot] = t;
+        Log.i("EPP-MAP", "missed " + who + " m " + Math.round(metres) + " " + StockMapLookahead.lastReason + " to "
+                + Math.round(StockMapLookahead.reached) + " nodes" + (StockMapLookahead.nodes.length() == 0 ? " none" : StockMapLookahead.nodes));
     }
 
     /**
@@ -974,7 +997,7 @@ final class MapRead {
             } catch (RuntimeException e) {
                 // the reading ahead is an extra: it must not cost the answer about the turn ahead. No more of it for this turn
                 shTries = SHAPE_TRIES;
-                Log.w("EPP-MAP", "next " + a.nid + " shape error " + e.getClass().getSimpleName() + ", given up turn " + a.id);
+                Log.w("EPP-MAP", "next " + a.nid + " shape error " + e.getClass().getSimpleName() + ", given up turn " + a.id + KorErr.at(e));
             }
         }
     }
@@ -1020,6 +1043,7 @@ final class MapRead {
         };
         long[] g = StockMapLookahead.findFrom(reader.read(outRoad.parcel, outRoad.link, outDir), outDir, a.nm, a.nid, 0, reader);
         String why = StockMapLookahead.lastReason + StockMapLookahead.bend;
+        if (g == null) missed(1, "next " + a.nid + " type " + a.ntype, a.nm);
         float[] f = null;
         String node = null;
         if (g != null && g[0] == 6) why += " / compound";

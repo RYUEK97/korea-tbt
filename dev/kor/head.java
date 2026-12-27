@@ -1183,6 +1183,7 @@ public final class KorTbt {
     }
 
     static synchronized void end(Context c, long now) {
+        KorErr.clear();
         // on the turn just before the destination: its flag afterwards (arrived)
         // 1.5.9.10: the next turn as it was read for this very turn (nextOf): in the car it is read only while a far picture is sent
         int icon = routeState == 1 && !blank && !away && busy == 0 && fill == 0 && cText != null && cMine && jType != 12 && nextOf == jKey
@@ -1364,6 +1365,7 @@ public final class KorTbt {
             }
             return f;
         } catch (Throwable e) {
+            KorErr.log("row " + n + " after turn " + jKey + " type " + type, e);
             return icon;
         }
     }
@@ -1433,6 +1435,7 @@ public final class KorTbt {
             }
             nameOnly(index);
         } catch (Throwable e) {
+            KorErr.log("the picture by the lanes, turn " + jKey + " type " + jType, e);
             // the turn itself is shown
         }
     }
@@ -1593,6 +1596,8 @@ public final class KorTbt {
             return turn(icon, index, type, side, junction, exit, remain, state, desc == null ? "" : desc, road == null ? "" : road, angles,
                     System.nanoTime() / 1000000L);
         } catch (Throwable e) {
+            // 0.1.1 (approval 188): until 0.1.0 the plain picture came without a word why
+            KorErr.log("turn " + index + " type " + type + " state " + state, e);
             return plain(icon);
         }
     }

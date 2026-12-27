@@ -36,9 +36,10 @@ public final class KorOneGuard implements Runnable {
             if (cuts >= MAX) { Log.i(KorOne.TAG, "stop: cut " + cuts + " times already"); return false; }
             cuts++; other = addr; state = 1; waited = 0;
             bt.IbtcmSppDisconnect(addr);
+            Log.i(KorOne.TAG, "another phone's wireless CarPlay closed, " + cuts + " of " + MAX);
             h.removeCallbacks(this); h.postDelayed(this, STEP);
             return true;
-        } catch (Throwable t) { Log.w(KorOne.TAG, "connected", t); return false; }
+        } catch (Throwable t) { Log.i(KorOne.TAG, "connected: " + KorErr.of(t)); return false; }
     }
 
     boolean here() {
@@ -61,9 +62,9 @@ public final class KorOneGuard implements Runnable {
                 if (bt.IbtcmIsSppConnectedDevice(own)) bt.IbtcmSppDisconnect(own);
                 state = 2;
             } else if (state == 2 && !bt.IbtcmIsSppConnectedDevice(own)) {
-                state = 0; bt.IbtcmSppConnect(own); return;
+                state = 0; bt.IbtcmSppConnect(own); Log.i(KorOne.TAG, "own phone's asked for"); return;
             }
             h.postDelayed(this, STEP);
-        } catch (Throwable t) { state = 0; Log.w(KorOne.TAG, "run", t); }
+        } catch (Throwable t) { state = 0; Log.i(KorOne.TAG, "run: " + KorErr.of(t)); }
     }
 }

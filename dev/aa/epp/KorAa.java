@@ -128,6 +128,7 @@ public final class KorAa {
     }
 
     static synchronized void status(int s, long now) {
+        KorRaw.status(s);
         KorNavi.guiding(s == ACTIVE || s == REROUTING);
         if (s != ACTIVE && s != REROUTING) {
             if (live) route++;
@@ -175,13 +176,16 @@ public final class KorAa {
         try {
             turn(text, side, event, angle, number, now());
         } catch (RuntimeException e) {
-            Log.i(TAG, "aa turn failed: " + e);
+            Log.i(TAG, "aa turn failed: " + e + KorErr.at(e));
         }
         // the app takes a guidance's first DEPART for the destination's name
-        return event == DEPART ? text : shown;
+        String s = event == DEPART ? text : shown;
+        KorRaw.name(s);
+        return s;
     }
 
     static synchronized void turn(String text, int side, int event, int angle, int number, long now) {
+        KorRaw.turn(event, side, angle, number, text);
         if (event < 0 || event > DESTINATION) return;
         Turn t = new Turn(event, side, angle, number, text);
         turned = true;
@@ -264,6 +268,7 @@ public final class KorAa {
     }
 
     static synchronized void distance(int m, long now) {
+        KorRaw.distance(m);
         // while rerouting nobody knows whose distance it is
         if (m < 0 || rerouting || turn == null) return;
         waitAt = -1;
@@ -340,10 +345,17 @@ public final class KorAa {
         if (k < 0 || k > 2) return;
         int exit = packed >> 8 & 0xff;
         coming[k] = new Turn(packed & 0xff, side, angle, exit == 0xff ? -1 : exit, text);
+        KorRaw.ahead(k, packed & 0xff, side, angle, exit == 0xff ? -1 : exit, text);
+    }
+
+    /** 0.1.1 (approval 187), log only: metres the phone gives for a turn after the one ahead; from where it counts them is not known */
+    public static void aheadMetres(int k, int m) {
+        KorRaw.aheadMetres(k, m);
     }
 
     /** that list is complete, with n turns */
     public static synchronized void aheadEnd(int n) {
+        KorRaw.aheadEnd(n);
         for (int k = 0; k < 3; k++) {
             ahead[k] = k < n && (k == 0 || ahead[k - 1] != null) ? coming[k] : null;
             coming[k] = null;
@@ -407,12 +419,13 @@ public final class KorAa {
         try {
             show(c, trip, point, au, miles, now());
         } catch (RuntimeException e) {
-            Log.i(TAG, "aa show failed: " + e);
+            Log.i(TAG, "aa show failed: " + e + KorErr.at(e));
         }
     }
 
     static synchronized void show(NavigationCluster c, int trip, int point, boolean au, boolean miles, long now) {
         if (!live) return;
+        KorRaw.trip(trip, point, au, miles);
         switched = false;
         expire(now);
         boolean searching = rerouting || waitAt >= 0;
@@ -439,6 +452,7 @@ public final class KorAa {
         NavigationCluster.CrossroadName n = new NavigationCluster.CrossroadName();
         n.name = name;
         c.updateTPCrossroadName(n);
+        KorRaw.name(name);
         KorTurn.route(state, trip, Math.max(metres, 0), metres > 0 ? "route " + route : "");
         KorTurn.row(0, index, k[0], k[1], k[2], k[3], k[4] != 0, 0, desc, road, null);
         for (int i = 0; i < 2 && !searching && ahead[i] != null; i++) {

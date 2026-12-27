@@ -26,7 +26,6 @@ R Landroid/os/Process; myPid()I
 R Landroid/phoneprojection/PPManager; getCPConnectedBTAddress()Ljava/lang/String;
 R Landroid/phoneprojection/PPManager; setCPConnectedBTAddress(Ljava/lang/String;)V
 R Landroid/util/Log; i(Ljava/lang/String;Ljava/lang/String;)I
-R Landroid/util/Log; w(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
 R Lcom/broadcom/bt/hfdevice/hfbtcm/HfDeviceBTCMManager; IbtcmGetA2dpConnectedDevice1()Landroid/bluetooth/BluetoothDevice;
 R Lcom/broadcom/bt/hfdevice/hfbtcm/HfDeviceBTCMManager; IbtcmGetA2dpConnectedDevice2()Landroid/bluetooth/BluetoothDevice;
 R Lcom/broadcom/bt/hfdevice/hfbtcm/HfDeviceBTCMManager; IbtcmGetHfpConnectedDevice()Landroid/bluetooth/BluetoothDevice;
@@ -36,6 +35,7 @@ R Lcom/broadcom/bt/hfdevice/hfbtcm/HfDeviceBTCMManager; IbtcmSppDisconnect(Ljava
 R Lcom/broadcom/bt/hfdevice/hfbtcm/HfDeviceBTCMManager; getLocalBTCMService(Landroid/content/Context;Lcom/broadcom/bt/hfdevice/hfbtcm/HfDeviceBTCMManager$BTCMServiceListener;)Lcom/broadcom/bt/hfdevice/hfbtcm/HfDeviceBTCMManager;
 R Lcom/daudio/app/dipo/e/a; Q:Lcom/daudio/app/dipo/e/b;
 R Lcom/daudio/app/dipo/service/DipoService; bC()Lcom/daudio/app/dipo/service/DipoService;
+R Lepp/KorErr; of(Ljava/lang/Throwable;)Ljava/lang/String;
 R Lepp/KorOne; <init>()V
 R Lepp/KorOne; bind()V
 R Lepp/KorOne; binding:Lepp/KorOne;

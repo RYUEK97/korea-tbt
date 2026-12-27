@@ -657,7 +657,7 @@ A onAhead(ILjava/lang/String;III)V 54
 
     return-void
 .end method
-A onAheadDist(IIII)V 35
+A onAheadDist(IIII)V 37
 .method public onAheadDist(IIII)V
     .registers 7
 
@@ -671,6 +671,8 @@ A onAheadDist(IIII)V 35
     return-void
 
     :ahead_dist_ok
+    invoke-static {p1, p2}, Lepp/KorAa;->aheadMetres(II)V
+
     iget-object v0, p0, Lcom/google/android/projection/sink/navigation/GpmNaviTBTManager;->mAheadMeters:[I
 
     aput p2, v0, p1

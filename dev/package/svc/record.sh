@@ -8,8 +8,9 @@
 #   폴더는 길안내(카플레이, 안드로이드 오토, 순정 내비)가 시작될 때만 만든다. 시작 직전의 줄은 PRE줄까지 함께 적는다. 한 폴더 15만 줄,
 #   모두 합쳐 150 MB. 주행 폴더마다 summary.txt(판, 안내 수, 지도 조회 수·평균·최대 ms, 지도 예외 수, 나침반 총 초, 튐 표시 수).
 #   남기는 것: 폰이 보낸 안내(CarPlay_), 바꾼 그림(EPP-TBT), 순정 내비 값과 이름 칸의 글자(EPP-STOCK), 지도에서 읽은 값(EPP-MAP), 받기
-#    화면의 줄(EPP-LOGS, 숫자만), 목적지까지 남은 거리, 차 위치(소수 6자리, 안내 중 1초마다와 안내가 바뀔 때).
-#   남기지 않는 것: 목적지 이름, 지금 달리는 도로 이름, 도착 예정 시각, 남은 시간, 연결 정보.
+#    화면의 줄(EPP-LOGS, 숫자만), "내 폰만 카플레이"가 다른 폰을 끊은 일(EPP-ONE, 폰 이름과 주소 없이), 목적지까지 남은 거리, 차 위치(소수 6자리, 안내 중 1초마다와 안내가 바뀔 때).
+#    log.txt에는 설치된 패키지와 그때의 설정값.
+#   남기지 않는 것: 목적지 이름, 지금 달리는 도로 이름, 도착 예정 시각, 남은 시간, 폰의 이름과 주소.
 #   안내 문구·다음 도로 이름·차 위치에는 지나간 길이 남으니 공개된 곳에 올리지 마세요. 차 안에도 그대로 남습니다.
 #  차 안: /data/nemesis/tbt-record (최근 KEEP개, 모두 합쳐 MAXKB 이하). 넘으면 가장 오래 전에 쓴 것부터 지운다. 패키지를 지우면 함께 지운다.
 #  USB: 꽂고 10초쯤 뒤 <USB>/Korea-TBT/<날짜-시각>/에 USB에 아직 다 없는 기록을 복사하고, 크기를 확인한 뒤 차 안에서 지운다
@@ -26,9 +27,10 @@ KEEP=16        # drives kept in the car
 MAXKB=153600   # all of them together at most, in KB (150 MB; until 1.7.1.1 100 MB): the oldest go first
 MAXLINES=150000 # of one file, about 17 MB, 1.5 h (until 1.7.1.1 60000)
 PRE=40         # lines from before the guidance started that go into its folder
-DIAG=8         # and the map helper's lines of its start and end from before, kept apart (1.7.2.1, approval 74)
+DIAG=16        # and the map helper's lines of its start and end and EPP-ONE's from before, kept apart (1.7.2.1, approval 74; 0.1.1, 192)
 LOGS=${K7_LOGS:-${0%/*}/logs.sh} # the wireless fetch (approval 66)
 LT=${K7_LT:-/dev/k7logs}
+CONF=${K7_CONF:-${0%/*}/../scripts/settings.sh} # prints the settings in force (approval 189)
 AFTER=420      # s the wireless fetch stays open after a guidance ended
 FIRST=70       # and after the first wireless CarPlay link of this start of the car: 1 minute, and 10 s for the page to come up
 NOW=${K7_NOW:-/data/data/com.daudio.app.dipo/files/tbt-now} # the phone that has the link, boot id first (epp/KorOneStore.now)
@@ -58,6 +60,13 @@ size() { # of a file, 0 when there is none
     case "$5" in ''|*[!0-9]*) print -r -- "$4" ;; *) print -r -- "$5" ;; esac
 }
 
+settings_now() { # 0.1.1 (approval 189): our settings in one line, "name=value" as NEMESIS Manager shows them (a choice by its number, a size in percent)
+    local l s=
+    for l in $(sh "$CONF" 2>/dev/null </dev/null); do
+        case "$l" in tbt=*|tbt_*=*|carplay_scale=*|aa_scale=*) s="$s $l" ;; esac
+    done
+    print -r -- "${s:- not known}"
+}
 open_one() { # a folder for this drive; the oldest go
     local s d n o
     s=$(date +%Y%m%d-%H%M%S 2>/dev/null </dev/null)
@@ -68,6 +77,10 @@ open_one() { # a folder for this drive; the oldest go
     print -r -- "$d" > "$D/.current" # the folder being written: the clean-up leaves it, whatever the car's clock says
     print -r -- "Korea TBT record package $(getprop ro.build.product 2>/dev/null) / $(getprop ro.build.display.id 2>/dev/null)" > "$d/log.txt"
     nemesis pkg-list >> "$d/log.txt" 2>/dev/null </dev/null # not from the pipe of lines
+    # the apps read theirs once after the car starts: a change since then does not count yet, so the ones from then are told as well
+    s=$(settings_now)
+    print -r -- "settings$s" >> "$d/log.txt"
+    [ "$s" = "$SETS" ] || print -r -- "settings when the recorder started$SETS" >> "$d/log.txt"
     sum_reset
     # the oldest go, by when they were written (the car's clock can start at 2015 after a boot): never the folder just made
     # at most once for each folder there was; a folder that will not go ends it (the record goes on)
@@ -148,6 +161,11 @@ sum_line() {
             n=${l#*): turn }; n=${n%% *}
             [ "$n" = "$s_turn" ] && return 0
             s_turn=$n; s_turns=$((s_turns + 1)) ;;
+        *EPP-TBT*"): kor turn "[0-9]*" type "*) # 0.1.1 (approval 193): Android Auto's (epp/KorTurn)
+            n=${l#*): kor turn }; n=a${n%% *}
+            [ "$n" = "$s_turn" ] && return 0
+            s_turn=$n; s_turns=$((s_turns + 1)) ;;
+        *EPP-TBT*"): aa guidance "*) s_turn=; return 0 ;; # its numbers begin anew
         *EPP-TBT*"): jump "*) s_jumps=$((s_jumps + 1)) ;;
         *EPP-TBT*"): compass "[0-9]*" ms"*)
             n=${l#*): compass }; n=${n%% *}
@@ -248,7 +266,7 @@ keep() { # the lines of the guidance; the first guidance opens the file
     OUT=; lines=0; was=-1; nav=0; stk=0; aa=0; gd=; pre=; pren=0; diag=; diagn=0
     while IFS= read -r l; do
         case "$l" in
-            *EPP-TBT*|*EPP-MAP*|*EPP-STOCK*|*EPP-LOGS*|*onLaneGuidanceInformation*) ;;
+            *EPP-TBT*|*EPP-MAP*|*EPP-STOCK*|*EPP-LOGS*|*EPP-ONE*|*onLaneGuidanceInformation*) ;;
             *mDestinationName*|*mCurrentRoadName*|*mEstimatedTime*|*mTimeRemaing*|*itemCnt*|*componentId*) continue ;;
             *RouteGuidanceManeuverUpdate\ =\>*|*mLinkedLaneGuidance*|*onRouteGuidanceUpdate\ =\>*|*updateTBTInfo\ m*|*updateTPCrossroadName*|*LaneInformation*|*LaneGuidance*|*InstructionText*|*mRouteGuidanceIndex*) ;;
             *) continue ;;
@@ -273,7 +291,8 @@ keep() { # the lines of the guidance; the first guidance opens the file
             if [ "$nav" = 0 ] && [ "$stk" = 0 ] && [ "$aa" = 0 ]; then
                 # 1.7.2.1 (approval 74): the map helper's lines of its start ("ready ...", with why a read is off) and of its end
                 # ("stopped: ...") come once, long before a guidance: kept apart (the last DIAG of them), they head the folder
-                case "$l" in *EPP-MAP*"): ready"*|*EPP-MAP*"): stopped: "*)
+                # 0.1.1 (approval 192): so does another phone's link being closed (epp/KorOne)
+                case "$l" in *EPP-MAP*"): ready"*|*EPP-MAP*"): stopped: "*|*EPP-ONE*)
                     diag=$diag$l$nl; diagn=$((diagn + 1))
                     [ "$diagn" -gt "$DIAG" ] && { diag=${diag#*"$nl"}; diagn=$DIAG; }
                     continue ;;
@@ -343,6 +362,8 @@ while IFS='=' read -r k v || [ -n "$k" ]; do
     [ "${v%%[!0-9]*}" = 1 ] && REC=1
     break
 done 2>/dev/null < "$SET"
+SETS=
+[ -z "$REC" ] || SETS=$(settings_now)
 mkdir -p "$D" || { sleep 60; exit 1; }
 guiding_start
 [ -n "$REC" ] || : > "$D/.current" # nothing is being written: every drive on the page may be deleted
@@ -353,7 +374,7 @@ n=0
 pipe=
 while :; do
     if [ -z "$pipe" ] || ! kill -0 "$pipe" 2>/dev/null; then
-        ( logcat -v time -s CarPlay_:V EPP-TBT:I EPP-STOCK:I EPP-MAP:I EPP-LOGS:I K7TBTREC:S 2>/dev/null </dev/null | keep ) &
+        ( logcat -v time -s CarPlay_:V EPP-TBT:I EPP-STOCK:I EPP-MAP:I EPP-LOGS:I EPP-ONE:I K7TBTREC:S 2>/dev/null </dev/null | keep ) &
         pipe=$!
     fi
     sleep "${K7_STEP:-10}"

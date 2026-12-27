@@ -14,9 +14,11 @@ printf '%s\n' '#!/bin/sh' 'if [ -n "$RT_DATE" ]; then echo "$RT_DATE"; else exec
 chmod 755 $B/logcat $B/am $B/nemesis $B/getprop $B/date
 sed "s#/data/nemesis/bin#$B#g" "${1:-$(dirname "$0")/../../dev/package/svc/record.sh}" > /tmp/rt/record.sh; R=/tmp/rt/record.sh; grep -q "$B" $R || { echo "record.sh: no $B in its PATH"; exit 1; }
 W=/tmp/rt/w; fails=0
+SH=$(cd "$(dirname "$0")/../../dev/package/scripts" && pwd)/settings.sh # as the package has it; it runs by sh, which must be mksh here as well
+printf '%s\n' '#!/bin/sh' 'exec mksh "$@"' > $B/sh; chmod 755 $B/sh
 ok(){ if eval "$2"; then echo "  ok    $1"; else echo "  WRONG $1"; fails=$((fails+1)); fi; }
 fresh(){ pkill -f "^sleep $Z\$" 2>/dev/null; rm -rf $W /tmp/rt/toasts /tmp/rt/nemesis.log /tmp/rt/logs.calls /tmp/rt/lt; : > /tmp/rt/logs.calls; mkdir -p $W/car $W/usb0 $W/usb1; echo tbt_record=1 > $W/settings; : > /tmp/rt/toasts; }
-run(){ K7_LOGS=/tmp/rt/logs-stub K7_LT=/tmp/rt/lt K7_ANY=${ANY-1} K7_D=$W/car K7_SET=$W/settings K7_U="$W/usb0 $W/usb1" K7_STEP=${STEP:-1} K7_LOOPS=${LOOPS:-3} RT_FEED=$W/feed timeout 60 mksh $R; pkill -f "^sleep $Z\$" 2>/dev/null; }
+run(){ K7_CONF=${CONF:-$SH} K7_EPP=$W K7_SD=$W/syslog K7_LOGS=/tmp/rt/logs-stub K7_LT=/tmp/rt/lt K7_ANY=${ANY-1} K7_D=$W/car K7_SET=$W/settings K7_U="$W/usb0 $W/usb1" K7_STEP=${STEP:-1} K7_LOOPS=${LOOPS:-3} RT_FEED=$W/feed timeout 60 mksh $R; pkill -f "^sleep $Z\$" 2>/dev/null; }
 line(){ echo "12-20 $1 I/$2(  100): $3"; }
 # 1.7.2 (approval 68): a folder only once a guidance runs: the phone's state 1 first
 nav(){ line $1 CarPlay_ "[ u ] onRouteGuidanceUpdate => mRouteGuidanceState $2"; }
@@ -267,5 +269,26 @@ fresh; rm -f $N; ( sleep 2.5; now boot-abc ) & : > $W/feed; LOOPS=6 B2; ok "the 
 fresh; now boot-abc; { nav 09:00:02.000 1; nav 09:10:00.000 0; } > $W/feed; B2; ok "a guidance that has ended: its own 7 minutes and this one" 'calls | grep -q "open 420 auto" && calls | grep -q "open 70 auto"'
 fresh; now boot-abc; echo tbt_record=0 > $W/settings; : > $W/feed; B2; ok "the recorder off: opened all the same" '[ "$(calls)" = "open 70 auto " ]'
 rm -f $N
+
+echo "-- 0.1.1 (approvals 189, 192, 193): the settings in log.txt, the one-phone lines, Android Auto's turns counted"
+S1="settings tbt=1 tbt_map=1 tbt_side=1 tbt_lane_words=1 tbt_lane_ahead=1 tbt_angle=1 tbt_one=1 tbt_record=1 tbt_syslog=0 tbt_units=0 tbt_offset=0"
+fresh; { nav 10:00:00.000 1; } > $W/feed; run
+ok "189 no line in the file but the recorder's: the defaults, once" '[ "$(grep "^settings" $W/car/*/log.txt)" = "$S1" ]'
+fresh; printf 'tbt_record=1\ntbt_offset=2\ntbt_units=1\ntbt_side=0\nother_secret=x\ncarplay_scale=1\n' > $W/settings; mkdir -p $W/switches; echo 'choices=80%|90%|100%' > $W/switches/carplay_scale; { nav 10:00:00.000 1; } > $W/feed; run
+ok "189 the ones that are set, a size in percent, nothing of other packages" 'grep -qx "settings tbt=1 .*tbt_side=0 .*tbt_units=1 tbt_offset=2 carplay_scale=90" $W/car/*/log.txt && ! grep -q "secret\|has_" $W/car/*/log.txt'
+fresh; : > $W/feed; { sleep 1; echo tbt_offset=3 >> $W/settings; nav 10:00:00.000 1; } > $W/late &
+printf '%s\n' '#!/bin/sh' "tail -f $W/late --pid=\$\$ 2>/dev/null & sleep 4; kill \$!" > /tmp/rt/lc; chmod 755 /tmp/rt/lc; cp $B/logcat /tmp/rt/lc0; cp /tmp/rt/lc $B/logcat; LOOPS=5 run; cp /tmp/rt/lc0 $B/logcat; wait
+ok "189 changed since the recorder started: both" 'grep -q "^settings tbt=1.*tbt_offset=3$" $W/car/*/log.txt && grep -q "^settings when the recorder started tbt=1.*tbt_offset=0$" $W/car/*/log.txt'
+fresh; { nav 10:00:00.000 1; } > $W/feed; CONF=/nowhere run
+ok "189 without the script: said so, the record goes on" 'grep -qx "settings not known" $W/car/*/log.txt && [ $(cat $W/car/*/turns.txt | wc -l) = 1 ]'
+fresh; { line 09:00:00.000 EPP-MAP "ready"; line 09:00:01.000 EPP-ONE "another phone's wireless CarPlay closed, 1 of 3"; line 09:00:02.000 EPP-ONE "own phone's asked for"
+  for i in $(seq 1 60); do line 09:01:$(printf %02d $((i % 60))).$(printf %03d $i) EPP-STOCK "camera all car $i"; done; nav 09:02:00.000 1; line 09:03:00.000 EPP-ONE "gave up waiting"; } > $W/feed; run
+ok "192 long before the guidance: at the head of its folder; during it: where it came" '[ "$(sed -n 2p $W/car/*/turns.txt | grep -c "closed, 1 of 3")" = 1 ] && [ "$(tail -1 $W/car/*/turns.txt | grep -c "gave up waiting")" = 1 ] && [ $(cat $W/car/*/turns.txt | wc -l) = 45 ]'
+fresh; { line 09:00:01.000 EPP-ONE "another phone's wireless CarPlay closed, 1 of 3"; } > $W/feed; run
+ok "192 alone it opens no folder" '[ $(ndirs) = 0 ]'
+fresh; { line 10:00:00.000 EPP-TBT "aa guidance 1"; line 10:00:00.100 EPP-TBT 'aa turn event 4 side 1 angle -1 number -1 road name "turn 9 type 1"'
+  for x in "1 type 1 a" "1 type 1 b" "2 type 2 a"; do line 10:00:01.000 EPP-TBT "kor turn $x"; done; line 10:00:02.000 EPP-TBT "kor no turn state 1"
+  line 10:05:00.000 EPP-TBT "aa guidance 0"; line 10:06:00.000 EPP-TBT "aa guidance 1"; line 10:06:01.000 EPP-TBT "kor turn 1 type 1 a"; line 10:06:02.000 EPP-TBT "error in turn 5 type 1: x"; } > $W/feed; run
+ok "193 Android Auto's turns: 1, 2 and the next guidance's 1" 'grep -qx "turns 3" $W/car/*/summary.txt'
 
 echo; [ $fails = 0 ] && echo "record tests ok" || { echo "record tests WRONG $fails"; exit 1; }

@@ -47,6 +47,7 @@ public final class KorLanes {
             }
             return r;
         } catch (Throwable t) {
+            KorErr.log("lane " + count, t);
             // a plain lane below
         }
         return new int[] {status == 0 ? KorLane.GREY : KorLane.WHITE, 0, 0, 0};
@@ -81,6 +82,7 @@ public final class KorLanes {
             if (BY_INDEX.size() > 64) BY_INDEX.clear();
             BY_INDEX.put(Integer.valueOf(index), Arrays.copyOf(now, count));
         } catch (Throwable t) {
+            KorErr.log("lanes " + index, t);
             // the name alone
         }
     }
@@ -314,6 +316,7 @@ public final class KorLanes {
         try {
             return say(name, System.nanoTime() / 1000000L);
         } catch (Throwable t) {
+            KorErr.log("lanes' words", t);
             return name;
         }
     }

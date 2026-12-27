@@ -71,7 +71,7 @@ public final class MaskT {
     }
 
     static final String[] KIND = {"hardware address", "address without marks", "udid", "serial", "imei", "place", "place in whole numbers", "telephone", "mail", "link", "Hangul name", "road",
-            "destination", "song", "whose phone", "key", "own name with its key", "own name again", "bytes", "escaped", "quoted", "IPv6", "account", "mail or link with a key's name in it", "map engine", "nothing in it"};
+            "destination", "song", "whose phone", "key", "own name with its key", "own name again", "bytes", "escaped", "quoted", "IPv6", "account", "mail or link with a key's name in it", "map engine", "nothing in it", "Android Auto's words"};
 
     /** level, tag and text of a line of this kind */
     static String text(int k) {
@@ -113,6 +113,9 @@ public final class MaskT {
                     default: return "open https://" + s(of(ABC, 9)) + ".net/" + w + host;
                 }
             }
+            // 0.1.1 (approval 187): what Android Auto gave (epp/KorRaw)
+            case 26: return pick("aa turn event 4 side 1 angle -1 number -1 road name ", "aa ahead 1 event 4 side 2 angle -1 number 3 road name ", "aa sent road name ")
+                    + "\"" + s(pick(FAMILY)) + " " + hangul(3) + "\"";
             default: return null;
         }
     }
@@ -120,13 +123,16 @@ public final class MaskT {
     static final String[] TAG = {"I TccCarPlay", "D BTCMService", "W Iap2Service", "D WifiStateMachine", "I ActivityManager", "E AndroidRuntime", "I CarPlay_Main", "D DiPOService"};
 
     static String plain() {
-        switch (r.nextInt(6)) {
+        switch (r.nextInt(8)) {
             case 0: return "turn " + r.nextInt(99) + " type " + r.nextInt(54) + " side 0 junction 0 exit " + (r.nextInt(360) - 180) + " state 1 -> 70 / 13 streets 9 dir 24 bar 90 remain " + r.nextInt(9999);
             // a package that begins with "psk" is taken for the key's name: more is masked than need be, nothing less
             case 1: return "\tat com.x" + of(ABC, 4) + ".x" + of(ABC, 3) + ".C$D.run(C.java:" + r.nextInt(999) + ")";
             case 2: return "START u0 {act=android.intent.action.MAIN cmp=com.a.b/.C} from pid " + r.nextInt(9999);
             case 3: return "state changed " + r.nextInt(9) + " to " + r.nextInt(9) + " after " + r.nextInt(99999) + " ms";
             case 4: return "lanes index " + r.nextInt(500) + " count 3 status 1,2,0 way 3,40,10";
+            // 0.1.1 (approvals 188, 190, 191): where an exception came from, the junctions a lookup came to
+            case 5: return "error in turn " + r.nextInt(99) + " type 9 state 1: NullPointerException at KorTbt.java:" + r.nextInt(3000) + " < KorWay.java:" + r.nextInt(300);
+            case 6: return "missed turn " + r.nextInt(99) + " type 9 m 480 target-distance-not-found to 570 nodes " + r.nextInt(300) + "/3 " + r.nextInt(600) + "/4g";
             default: return "onServiceConnected ComponentInfo{com.a.b/com.a.b.Service}";
         }
     }

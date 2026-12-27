@@ -20,7 +20,7 @@ import java.io.File;
  *
  * Approval 92 (1.7.6, 1.7.7: this package asked the phone for the song on wireless CarPlay, e/b.korSong) is out since 1.7.7.1 (approval
  * 93): projection.carplay-aa 1.0.24 does it itself (e/b.nemNowPlaying), to be installed before this version.
- * Log tag EPP-ONE (not in the drive record), numbers only.
+ * Log tag EPP-ONE, numbers only: no phone's name or address, also not from an exception (0.1.1, approval 192: in the drive record, too).
  * 1.7.7 (approval 94): the phone written down is written and cleared by the wireless link (comp 5) alone.
  */
 public final class KorOne implements HfDeviceBTCMManager.BTCMServiceListener, Runnable {
@@ -91,7 +91,7 @@ public final class KorOne implements HfDeviceBTCMManager.BTCMServiceListener, Ru
             if (comp == COMP) waitAddr = null;
             return g.connected(comp, addr);
         } catch (Throwable t) {
-            Log.w(TAG, "guard", t);
+            Log.i(TAG, "guard: " + KorErr.of(t));
             return false;
         }
     }
@@ -109,7 +109,7 @@ public final class KorOne implements HfDeviceBTCMManager.BTCMServiceListener, Ru
             if (c != null) now(c, null);
             waitAddr = null;
         } catch (Throwable t) {
-            Log.w(TAG, "disconnected", t);
+            Log.i(TAG, "disconnected: " + KorErr.of(t));
         }
     }
 
@@ -135,7 +135,7 @@ public final class KorOne implements HfDeviceBTCMManager.BTCMServiceListener, Ru
         try {
             bind();
         } catch (Throwable t) {
-            Log.w(TAG, "run", t);
+            Log.i(TAG, "run: " + KorErr.of(t));
         }
     }
 }
