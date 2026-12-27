@@ -1,0 +1,70 @@
+name: 차에서 써 본 결과
+description: 어떤 차에서 무엇이 되고 안 되는지 알려 주세요. 잘 된 것도 좋습니다.
+title: "[차] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **주행 기록이나 로그 파일은 올리지 마세요.** 다닌 길이 들어 있습니다. 사진은 도로 이름, 목적지, 폰 이름을 가려 주세요.
+  - type: input
+    id: car
+    attributes:
+      label: 차종과 연식
+      placeholder: 예) 기아 K7 프리미어 2020년식
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: 헤드유닛 펌웨어 버전
+      placeholder: 예) V039 260902
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Korea TBT 버전
+      placeholder: 예) 0.0.2
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: 설치
+      options:
+        - 설치됨
+        - 설치가 멈춤
+    validations:
+      required: true
+  - type: textarea
+    id: message
+    attributes:
+      label: 설치가 멈췄다면 화면에 나온 마지막 줄
+      placeholder: 예) no override for ...
+  - type: checkboxes
+    id: phone
+    attributes:
+      label: 써 본 연결
+      options:
+        - label: 카플레이
+        - label: 안드로이드 오토
+  - type: input
+    id: app
+    attributes:
+      label: 내비 앱
+      placeholder: 예) 네이버 지도
+  - type: checkboxes
+    id: works
+    attributes:
+      label: 제대로 나온 것
+      options:
+        - label: 계기판의 회전 그림과 거리
+        - label: HUD의 회전 그림과 거리
+        - label: 교차로의 옆길
+        - label: 지하차도, 고가차도 그림
+        - label: 고속도로 갈림 확대 그림
+        - label: 차로 안내
+  - type: textarea
+    id: notes
+    attributes:
+      label: 안 된 것과 그 밖의 의견
