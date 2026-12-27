@@ -1,9 +1,38 @@
+<p align="center"><img src="dev/package/files/icon.png" width="128" alt="Korea TBT 아이콘"></p>
+
 # Korea TBT
 
-카플레이와 안드로이드 오토의 길안내를 현대, 기아, 제네시스 Gen5W의 계기판과 HUD에 순정 내비처럼 보여 주는 [NEMESIS](https://github.com/xwtk/hmg_nemesis) 패키지입니다. 패키지 id는 `korea.tbt`입니다.
+카플레이와 안드로이드 오토의 길안내를 현대, 기아, 제네시스 Gen5W의 **계기판과 HUD에 순정 내비처럼** 보여 주는 [NEMESIS](https://github.com/xwtk/hmg_nemesis) 패키지입니다.
 
-> **0.0.2는 시험판입니다.** 이 판은 아직 어떤 차에서도 확인하지 않았습니다. 바탕이 된 개인용 판을 K7 한 대에서 썼습니다.
-> **안드로이드 오토는 PC 시험만 했습니다.** 순정 앱을 고치는 패키지이므로 모든 책임은 설치하는 분에게 있습니다.
+> [!WARNING]
+> **0.0.2는 시험판이고, 이 판은 아직 어떤 차에서도 확인하지 않았습니다.** 바탕이 된 개인용 판을 K7 한 대에서 썼습니다. 안드로이드 오토는 PC 시험만 했습니다. 순정 앱의 동작을 바꾸는 패키지이며, 설치와 사용의 책임은 설치하는 분에게 있습니다.
+
+[설치](docs/install.md) · [설정](docs/settings.md) · [기록과 개인정보](docs/privacy.md) · [바뀐 내용](CHANGELOG.md) · [빌드](docs/build.md) · [참여하기](CONTRIBUTING.md)
+
+## 하는 일
+
+```mermaid
+flowchart LR
+    P["폰의 내비 앱"] -->|"카플레이 · 안드로이드 오토"| K["Korea TBT<br>(헤드유닛)"]
+    M["차에 있는 순정 지도<br>(읽기만 함)"] -->|"옆길 · 지하차도 · 고가"| K
+    K --> C["계기판"]
+    K --> H["HUD"]
+```
+
+| 기능 | 카플레이 | 안드로이드 오토 |
+| --- | --- | --- |
+| 다음 회전 그림, 거리와 거리 막대 | 됨 | 됨 |
+| 지하차도, 고가차도, 요금소, 휴게소 그림 | 됨 | 됨 |
+| 교차로의 옆길 | 됨 | 차 지도를 읽을 수 있을 때만 |
+| 고속도로 갈림과 출구의 확대 그림 | 됨 | 됨 |
+| 차로 안내를 글자로 (예: 좌회전 2,3차로) | 됨 | 안 됨 |
+| 등록한 폰만 무선 연결 (내 폰만 카플레이) | 됨 | 안 됨 |
+
+표의 "됨"은 PC 시험까지 마쳤다는 뜻입니다. 차에서 확인한 범위는 아래 "확인한 차"에 있습니다.
+
+고속도로 갈림 확대 그림은 차 지도가 갈림을 모르면 폰의 차로 안내로 고릅니다. 이때는 실제 갈림의 모양이 아니라 비슷한 대표 그림입니다.
+
+폰을 차에 연결하는 일은 맡지 않습니다. 연결은 `projection.carplay-aa`와 `wireless.projection`이 합니다.
 
 ## 확인한 차
 
@@ -11,86 +40,47 @@
 | --- | --- | --- | --- | --- |
 | 기아 K7 프리미어 (국내형) | V039 260902 | 바탕이 된 판(1.8.0까지)을 차에서 확인, 0.0.2는 확인 전 | 확인 전 | 바탕이 된 판을 차에서 확인 |
 
-다른 차에도 설치할 수 있지만 시험용입니다. 써 본 분은 **차종, 연식, 펌웨어 버전, 된 것과 안 된 것**을 [Issues](../../issues)에 적어 주세요. 확인되면 이 표에 넣습니다. 주행 기록과 로그 파일에는 지나간 길이 들어 있으니 공개된 곳에 올리지 마세요.
+다른 차에도 설치할 수 있지만 시험용입니다. 써 보셨다면 [차에서 써 본 결과](../../issues/new?template=car-report.yml)를 남겨 주세요. 확인되면 이 표에 넣습니다.
 
-앱이나 라이브러리가 확인한 것과 다른 차에서는 이렇게 됩니다.
+차가 확인한 것과 다르면 이렇게 됩니다.
 
-- 순정 앱에서 고칠 자리를 하나라도 찾지 못하면 **설치가 멈추고 아무것도 바뀌지 않습니다**. 이유는 NEMESIS의 설치 화면과 로그에 나옵니다(예: `no override for com.mnsoft.navi.NativeCall.postMessage`). 그 줄을 Issues에 적어 주세요.
-- 카플레이 차로 안내는 차의 `libiap2session.so`가 K7 V039 260902와 같은 파일일 때만 켜집니다. 다르면 차로만 빠집니다.
-- 차 지도 읽기는 지도 엔진 파일이 확인한 것과 같을 때만 켜집니다. 다르면 폰의 정보만으로 안내합니다.
+| 다른 것 | 결과 |
+| --- | --- |
+| 순정 앱에서 고칠 자리 | **설치가 멈추고 아무것도 바뀌지 않습니다** |
+| 지도 엔진 파일 | 차 지도 없이 폰의 정보만으로 안내합니다 |
+| 아이폰 연결 라이브러리 (`libiap2session.so`) | 카플레이 차로 안내만 빠집니다 |
 
-## 하는 일
+## 빠른 설치
 
-- 카플레이: 다음 회전과 그다음 회전, 거리와 거리 막대, 옆길, 지하차도, 고가차도, 요금소, 휴게소, 도착 정보, 차로, 재탐색
-- 안드로이드 오토: 같은 그림과 거리. 폰이 주지 않는 교차로의 옆길은 차 지도를 읽을 수 있을 때만 나옵니다
-- 차 지도: 옆길, 지하차도, 고가차도, 고속도로 출구, 확대 그림. 읽기만 합니다
-- 고속도로 갈림 확대 그림: 차 지도가 갈림을 모르면 폰의 차로 안내로 고릅니다. 실제 갈림의 모양이 아니라 비슷한 대표 그림입니다
-- 내 폰만 카플레이: 등록한 폰만 무선 카플레이에 붙게 합니다
+NEMESIS 1.18.0 이상과 `projection.carplay-aa`가 필요합니다.
 
-연결은 맡지 않습니다. 카플레이와 안드로이드 오토의 연결은 `projection.carplay-aa`와 `wireless.projection`이 합니다.
-
-## 설치
-
-필요한 것: NEMESIS 1.18.0 이상, `projection.carplay-aa`
-
-1. 아래가 있으면 먼저 지우고 헤드유닛을 다시 켭니다. 함께 쓸 수 없습니다.
-   - Turn-by-Turn (`projection.turn-by-turn`), K7 TBT (`k7.tbt`), Enhanced Phone Projection 3.x (`enhanced.projection`)
-   - Turn-by-Turn을 필요로 하는 패키지(예: EPP 4.1.4)가 있으면 그것부터 지웁니다.
-2. USB 설치 zip을 USB 맨 위에 풀고 NEMESIS에서 설치합니다.
+1. Turn-by-Turn, K7 TBT, Enhanced Phone Projection 3.x가 있으면 먼저 지우고 헤드유닛을 다시 켭니다.
+2. [Releases](../../releases)에서 USB 설치 zip을 받아 USB 맨 위에 풀고 NEMESIS에서 설치합니다.
 3. 헤드유닛을 다시 켭니다.
 
-설정은 NEMESIS Manager의 Korea TBT 설정 화면에 있습니다.
-
-## 지우기, 되돌리기
-
-- NEMESIS Manager에서 Korea TBT를 지우고 헤드유닛을 다시 켜면 순정 앱으로 돌아갑니다. 순정 파일을 직접 고치지 않습니다.
-- 주행 기록, 시스템 로그, 등록한 폰은 지울 때 함께 지워집니다. 업데이트할 때는 남습니다.
-- 다시 설치할 때 쓰도록 남는 것: 설정 값(`/data/nemesis/epp/settings`의 `tbt`로 시작하는 줄).
-- 전에 쓰던 패키지로 돌아가려면 Korea TBT를 먼저 지운 뒤 설치합니다.
-- 이상이 있으면 먼저 설정에서 "차 지도의 교차로 모양"을, 그래도 같으면 "길안내 표시"를 끄고 시동을 다시 걸어 보세요.
-- 카플레이에서 갈림길 확대 그림만 이상하면 차의 셸에서 `setprop persist.epp.junction.off 1`을 실행하고 시동을 다시 겁니다(되돌리기는 `0`). 안드로이드 오토에는 듣지 않습니다.
-
-## 기록과 개인정보
-
-모두 꺼진 채로 시작하고, 어디로도 보내지 않습니다. 켠 사람이 직접 받아야 차 밖으로 나갑니다.
-
-- **주행 기록**: 문제를 찾을 때만 켭니다. 안내 내용, 도로 이름, 차 위치가 차 안에 남습니다. 최근 16개, 모두 150 MB까지입니다. `Korea-TBT` 폴더가 있는 USB를 꽂으면 그리로 옮깁니다(`K7-TBT` 폴더도 됩니다).
-- **시스템 로그**: 폰 연결과 길안내 프로그램의 줄만, 전화번호·주소·위치·한글 같은 값을 가린 뒤 남깁니다. 네 번째 시동에 저절로 꺼집니다. 가려도 빠진 것이 있을 수 있으니 공개된 곳에 올리지 마세요.
-- **무선 받기 화면**: 차의 무선 카플레이 와이파이에 붙은 폰에서만 `http://<차 주소>:8099`로 열립니다. 비밀번호가 없습니다. 시동 뒤 첫 무선 연결에 1분, 안내가 끝난 뒤 7분, Manager에서 실행하면 5분 동안 열립니다.
+자세한 순서, 지우는 법, 문제가 생겼을 때 할 일은 [설치 안내](docs/install.md)에 있습니다.
 
 ## 알려진 한계
 
-- 안드로이드 오토는 실제 차에서 확인하지 않았습니다. 무선 받기 화면은 안드로이드 오토의 첫 연결에는 저절로 열리지 않으니 Manager에서 실행하세요.
 - 네이버 지도로 가장 많이 시험했습니다. 카카오내비와 TMAP은 실제 주행 기록으로 시험하지 못했습니다.
-- 카플레이의 차로 안내는 계기판 종류와 상관없이 도로 이름 칸에 글자로도 나옵니다. K7처럼 차로 화살표를 그리지 않는 계기판을 위한 것입니다. 화살표를 그리는 차에서는 설정의 "차로를 글자로 보여 주기"를 끄세요.
-- 거리 보정과 회전 각도 보내기(AR HUD용)는 AR HUD가 있는 차에서 확인하지 않았습니다.
+- 갈림 바로 뒤에 지하차도 갈림이 또 있으면 1 km 밖에서 틀린 지하차도 그림이 나올 수 있습니다. 1 km 안쪽에서 바로잡힙니다.
+- 회전이 바뀐 뒤에도 폰이 지난 회전의 거리를 2초 넘게 보내면, 잠시 그 거리가 새 회전의 거리로 나올 수 있습니다.
+- 차 지도가 없는 차에서 고속도로 갈림 그림이 뜰 때 차로 글자가 1초쯤 함께 남을 수 있습니다.
+- 거리 보정과 회전 각도 보내기는 AR HUD가 있는 차에서 확인하지 않았습니다.
 
-## 빌드
+## 기록과 개인정보
 
-필요한 것: JDK 11 이상, `dalvik-exchange`, `baksmali` 2.5.2, 파이썬 3과 `pip install ziglang==0.17.1`
-
-```sh
-git clone https://github.com/xwtk/projection.turn-by-turn dev/up/projection.turn-by-turn
-git -C dev/up/projection.turn-by-turn checkout 3ac605be282e84f62e78479180fdc38b03783630
-git clone -b korea-build https://github.com/StopDragon/HMG-API dev/up/HMG-API
-git -C dev/up/HMG-API checkout 85263cc4db685c7142b178c8a94ae8a4f9abdee1
-bash dev/build.sh          # dev/pkg/ 가 패키지 폴더
-```
-
-설치용 zip은 NEMESIS 저장소의 도구로 만듭니다: `python3 tools/make_nemesis_package.py dev/pkg -o korea.tbt.zip`
-
-`dev/lane/lp-lane`은 `dev/lane/build.py`로 다시 만들 수 있습니다(Android NDK r21e). 순정 앱이나 지도 파일은 빌드에 필요하지 않고, 이 저장소에도 없습니다.
-
-| 폴더 | 내용 |
-| --- | --- |
-| `dev/kor/` | 카플레이 표시 (`head.java`에서 `gen.py`가 `KorTbt.java`를 만듦), 차로, 등록한 폰 |
-| `dev/aa/` | 안드로이드 오토 표시 |
-| `dev/map/`, `dev/stk/` | 차 지도 읽기, 순정 내비 쪽 코드 |
-| `dev/lane/` | 카플레이 차로 메시지를 살리는 도구 |
-| `dev/wifi/` | 무선 받기 화면, 시스템 로그 가리기 |
-| `dev/package/` | 패키지에 그대로 들어가는 파일 |
-| `tests/` | 차 없이 하는 시험. 지명과 시각은 지어낸 것입니다 |
+주행 기록과 시스템 로그는 **꺼진 채로 시작하고, 어디로도 저절로 보내지 않습니다.** 켜면 지나간 길이 남으니 받은 파일을 공개된 곳에 올리지 마세요. 자세한 내용은 [기록과 개인정보](docs/privacy.md)에 있습니다.
 
 ## 라이선스와 출처
 
-[AGPL-3.0](LICENSE)입니다. 가져온 코드와 만든 분들은 [NOTICE.md](NOTICE.md)에 있습니다. 현대자동차, 기아, 제네시스, Apple, Google과 관계가 없는 비공식 패키지입니다.
+[AGPL-3.0](LICENSE)입니다. xwtk, StopDragon과 VysseCodes, seogaemo, ch0iiih, BeegSchmooze, Open-HMG, lunenk의 프로젝트에서 코드를 가져왔습니다. 무엇을 어디서 가져왔는지는 [NOTICE.md](NOTICE.md)에 있습니다.
+
+현대자동차, 기아, 제네시스, Apple, Google과 관계가 없는 비공식 패키지입니다.
+
+<details>
+<summary>English summary</summary>
+
+Korea TBT is a [NEMESIS](https://github.com/xwtk/hmg_nemesis) package for Korean-market Hyundai, Kia and Genesis Gen5W head units. It shows CarPlay and Android Auto turn-by-turn guidance on the instrument cluster and the HUD the way the built-in navigation does. Version 0.0.2 is a test release: this build has not been checked in any car yet, and Android Auto has only been tested on a PC. Use it at your own risk. Licensed under AGPL-3.0; see [NOTICE.md](NOTICE.md) for the projects it builds on.
+
+</details>
