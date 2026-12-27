@@ -16,8 +16,9 @@ import android.util.Log;
  * The enlarged picture of a motorway exit or fork by the phone's lanes, for when the car's own map says nothing of the turn. The stock
  * picks its picture from the map, so these are the usual shapes and not the very junction: one or two lanes that leave at one edge, and
  * the lanes that go on.
+ * 0.3.3 (approval 229): public, because Android Auto's own class calls auto() and dropped() from another package
  */
-final class KorFork {
+public final class KorFork {
     /** the lane frame: 0xf1, lanes, 0, a status byte for each of up to 8 (two bits an arrow), three pictures for each from FIRST on */
     private static final int STATUS = 3, FIRST = 19, MOST = 8;
     /** the turn is this near: the phone may show the next one's lanes already */

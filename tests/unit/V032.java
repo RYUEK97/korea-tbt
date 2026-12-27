@@ -210,6 +210,14 @@ public final class V032 {
         // the guard closes the registered phone's link too, to open it again
         ck("the guard did only its own work", BT.did.toString().equals("[close " + OTHER + ", open " + MINE + ", close " + OTHER + ", close " + MINE + ", open " + MINE + "]"),
                 BT.did.toString());
+        fresh(); // 0.3.3 (approval 230)
+        KorOne.connected(app, 5, MINE);
+        steps(200);
+        is("both times used", 2);
+        KorOne.connected(app, 5, OTHER);
+        KorOne.connected(app, 5, MINE);
+        steps(200);
+        is("another phone came in between: the registered one's count begins anew", 2);
         fresh();
         KorOne.connected(app, 5, MINE);
         steps(14);
