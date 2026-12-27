@@ -47,8 +47,9 @@ goto 24
 :step
 K onStatus(I)V
 M 0f2d438a783d113d 0 1
-H 1 1 0 3 8851adf4681e228e 6
+H 1 1 0 3 8851adf4681e228e 7
 invoke-static {p1}, Lepp/Nav;->status(I)V
+invoke-static {p1}, Lepp/KorAa;->heard(I)V
 invoke-static {}, Lepp/Gate;->tbt()Z
 move-result v0
 if-nez v0, :epp_tbt_on
@@ -1729,7 +1730,9 @@ invoke-direct {p0}, Lcom/google/android/projection/sink/navigation/GpmNaviTBTMan
 :status_keep
 K stop()V
 M 369cabe1663dada6 0 1
-H 1 1 0 3 ec6f128ee2667174 9
+H 1 1 0 3 ec6f128ee2667174 11
+const/4 v0, 0x0
+invoke-static {v0}, Lepp/KorAa;->heard(I)V
 iget v0, p0, Lcom/google/android/projection/sink/navigation/GpmNaviTBTManager;->mClaimed:I
 if-eqz v0, :stop_idle
 const/4 v0, 0x0

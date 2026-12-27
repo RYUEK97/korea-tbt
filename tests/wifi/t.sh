@@ -338,18 +338,18 @@ L open 420 auto; ck "a guidance ends in it: 7 minutes from then" '[ $(left auto)
 L open 70 auto; ck "70 s after that does not shorten it" '[ $(left auto) -ge 410 ]'
 L close; ck "a guidance that starts closes it" 'gone && fw | cmp -s - $W/before'
 L stop; unset K7_JOPTS
-echo "-- 16. 1.8.2 (approval 124): the switches on the page (eight since Korea TBT 0.0.2); 5 minutes for every phone after a launch from the Manager"
+echo "-- 16. 1.8.2 (approval 124): the switches on the page (nine since Korea TBT 0.3.2); 5 minutes for every phone after a launch from the Manager"
 SETF=$W/set16; BOOT=$(cat /proc/sys/kernel/random/boot_id); rm -f $SETF $W/own $W/now $W/all
 export K7_JOPTS="-Dk7.set=$SETF -Dk7.own=$W/own -Dk7.now=$W/now -Dk7.all=$W/all"
-six="tbt tbt_map tbt_record tbt_lane_words tbt_lane_ahead tbt_angle tbt_one tbt_side"
+six="tbt tbt_map tbt_record tbt_lane_words tbt_lane_ahead tbt_angle tbt_one tbt_offer tbt_side"
 L open 200 auto; up; $C/ > $W/page
-ck "no file: seven on, the drive record off, a button each; opened by itself: not every phone may" '[ "$(grep -o "sw(.tbt[a-z_]*/0" $W/page | cut -c5- | tr "\n" " ")" = "tbt/0 tbt_map/0 tbt_lane_words/0 tbt_lane_ahead/0 tbt_angle/0 tbt_one/0 tbt_side/0 " ] && [ $(grep -o "켜짐</span>" $W/page | wc -l) = 7 ] && grep -q "sw(.tbt_record/1" $W/page && [ ! -e $W/all ]'
+ck "no file: seven on, the drive record and tbt_offer off, a button each; opened by itself: not every phone may" '[ "$(grep -o "sw(.tbt[a-z_]*/0" $W/page | cut -c5- | tr "\n" " ")" = "tbt/0 tbt_map/0 tbt_lane_words/0 tbt_lane_ahead/0 tbt_angle/0 tbt_one/0 tbt_side/0 " ] && [ $(grep -o "켜짐</span>" $W/page | wc -l) = 7 ] && grep -q "sw(.tbt_record/1" $W/page && grep -q "sw(.tbt_offer/1" $W/page && [ ! -e $W/all ]'
 ck "the first change makes the file, readable for the apps" '[ "$(P /set/tbt_side/0)" = 200 ] && [ "$(cat $SETF)" = "tbt_side=0" ] && [ "$(stat -c %a $SETF)" = 644 ]'
 printf 'logging=0\ntbt=1\r\n\ntbt_units=2\ntbt_side=0\ncarplay_scale=3\nodd line \xff\xb0\ntbt_side=1\ntbt_mapx=0' > $SETF; $C/ > $W/page
-ck "the page shows what is saved (the first line of a key, as the apps read it)" '[ "$(grep -o "sw(.tbt[a-z_]*/1" $W/page | cut -c5- | tr "\n" " ")" = "tbt_record/1 tbt_side/1 " ]'
+ck "the page shows what is saved (the first line of a key, as the apps read it)" '[ "$(grep -o "sw(.tbt[a-z_]*/1" $W/page | cut -c5- | tr "\n" " ")" = "tbt_record/1 tbt_offer/1 tbt_side/1 " ]'
 printf 'logging=0\ntbt=1\r\n\ntbt_units=2\ntbt_side=0\ncarplay_scale=3\nodd line \xff\xb0\ntbt_mapx=0\n' > $SETF; sed '/^tbt_side=/d' $SETF > $W/want16; echo tbt_side=1 >> $W/want16; cat $W/want16 | tr -d '\r' > $W/want16b
 ck "turned on: that line alone changes, the others as they were" '[ "$(P /set/tbt_side/1)" = 200 ] && cmp -s $SETF $W/want16b && grep -q "묶은 교차로 곁길을 순정처럼: 켰습니다. 차 시동을 다시 건 뒤부터" $W/ans && [ "$(stat -c %a $SETF)" = 644 ]'
-ck "each of the eight off and on again; tbt_one from the next link on" 'for k in $six; do [ "$(P /set/$k/0)" = 200 ] && [ "$(grep -c "^$k=" $SETF)" = 1 ] && grep -q "^$k=0$" $SETF && $C/ | grep -q "sw(.$k/1" && [ "$(P /set/$k/1)" = 200 ] && grep -q "^$k=1$" $SETF || { echo "   $k"; exit 1; }; done; P /set/tbt_one/0 >/dev/null; grep -q "다음 연결부터" $W/ans && [ "$(grep -c . $SETF)" = 13 ]'
+ck "each of the nine off and on again; tbt_one from the next link on" 'for k in $six; do [ "$(P /set/$k/0)" = 200 ] && [ "$(grep -c "^$k=" $SETF)" = 1 ] && grep -q "^$k=0$" $SETF && $C/ | grep -q "sw(.$k/1" && [ "$(P /set/$k/1)" = 200 ] && grep -q "^$k=1$" $SETF || { echo "   $k"; exit 1; }; done; P /set/tbt_one/0 >/dev/null; grep -q "다음 연결부터" $W/ans && [ "$(grep -c . $SETF)" = 14 ]'
 cp $SETF $W/before16
 ck "no other name or value: 404, the file as it was" 'for x in tbt/2 tbt_offset/5 tbt_units/3 tbt_units/ carplay_scale/1 aa_scale/0 tbt_map/2 tbt_map/ tbt_map tbt_map/0/1 logging/1 ..%2fx/0 "tbt_map%0a/0" ""; do [ "$(P "/set/$x")" = 404 ] || { echo "   $x"; exit 1; }; done; cmp -s $SETF $W/before16'
 ck "another site's page, no header, a GET: refused, the file as it was" '[ "$(curl -s --noproxy 127.0.0.1 -o /dev/null -w "%{http_code}" -X POST -H "x-k7: 1" -H "Origin: http://evil.example" http://127.0.0.1:$PORT/set/tbt_map/0)" = 403 ] && [ "$(curl -s --noproxy 127.0.0.1 -o /dev/null -w "%{http_code}" -X POST http://127.0.0.1:$PORT/set/tbt_map/0)" = 403 ] && [ "$($C/set/tbt_map/0 -o /dev/null -w "%{http_code}")" = 404 ] && cmp -s $SETF $W/before16'
