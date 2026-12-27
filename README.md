@@ -7,7 +7,7 @@
 > - 안내가 표지판이나 실제 도로와 다르면 **반드시 표지판과 도로를 따르세요.**
 > - 순정 앱의 동작을 바꾸는 패키지입니다. 되돌리는 법을 [먼저 읽고](docs/install.md#지우기-되돌리기) 설치하세요. 설치와 사용의 책임은 설치하는 분에게 있습니다.
 >
-> 바탕이 된 개인용 판은 기아 K7 한 대에서 썼습니다. 안드로이드 오토는 그 판에도 없던 기능이라 차에서 확인한 적이 없습니다.
+> 바탕이 된 개인용 버전은 기아 K7 프리미어 한 대에서만 테스트했습니다. 안드로이드 오토는 없던 기능이라 차에서 확인한 적이 없습니다.
 >
 > **BETA: this version has not been tested in any car yet.** Guidance may be wrong. Always follow the road and its signs. Use at your own risk.
 
@@ -15,7 +15,7 @@
 
 # Korea TBT
 
-카플레이와 안드로이드 오토의 길안내를 현대, 기아, 제네시스 Gen5W의 **계기판과 HUD에 순정 내비처럼** 보여 주는 [NEMESIS](https://github.com/xwtk/hmg_nemesis) 패키지입니다.
+카플레이와 안드로이드 오토의 길안내를 현대, 기아, 제네시스 Gen5W의 **계기판과 HUD에 순정 내비에 가깝게** 보여 주는 [NEMESIS](https://github.com/xwtk/hmg_nemesis) 패키지입니다.
 
 [설치](docs/install.md) · [설정](docs/settings.md) · [기록과 개인정보](docs/privacy.md) · [바뀐 내용](CHANGELOG.md) · [빌드](docs/build.md) · [참여하기](CONTRIBUTING.md)
 
