@@ -72,6 +72,12 @@ NEMESIS 1.18.0 이상과 `projection.carplay-aa`가 필요합니다.
 
 주행 기록과 시스템 로그는 **꺼진 채로 시작하고, 어디로도 저절로 보내지 않습니다.** 켜면 지나간 길이 남으니 받은 파일을 공개된 곳에 올리지 마세요. 자세한 내용은 [기록과 개인정보](docs/privacy.md)에 있습니다.
 
+## 만든 방법
+
+이 패키지는 **바이브코딩**으로 만들었습니다. 만든 이(RYUEK)가 방향을 정하고 하나하나 승인하면, AI([Claude](https://claude.com/claude-code))가 코드와 시험, 문서를 썼습니다. 바탕이 된 개인용 판은 실제 주행으로 확인하며 고쳤습니다.
+
+다른 프로젝트에서 가져온 코드는 아래 감사의 말과 [NOTICE.md](NOTICE.md)에 따로 적었습니다. 코드에서 이상한 곳을 보시면 [Issues](../../issues)에 알려 주세요.
+
 ## 감사의 말
 
 Korea TBT는 먼저 길을 열어 주신 분들 덕분에 만들 수 있었습니다. 오랜 시간 연구하고 만든 것을 소스까지 공개해 주신 모든 개발자와 기여자 여러분께 진심으로 감사드립니다.
@@ -96,6 +102,6 @@ Korea TBT는 먼저 길을 열어 주신 분들 덕분에 만들 수 있었습�
 <details>
 <summary>English summary</summary>
 
-Korea TBT is a [NEMESIS](https://github.com/xwtk/hmg_nemesis) package for Korean-market Hyundai, Kia and Genesis Gen5W head units. It shows CarPlay and Android Auto turn-by-turn guidance on the instrument cluster and the HUD the way the built-in navigation does. Version 0.0.2 is a test release: this build has not been checked in any car yet, and Android Auto has only been tested on a PC. Use it at your own risk. Licensed under AGPL-3.0; see [NOTICE.md](NOTICE.md) for the projects it builds on.
+Korea TBT is a [NEMESIS](https://github.com/xwtk/hmg_nemesis) package for Korean-market Hyundai, Kia and Genesis Gen5W head units. It shows CarPlay and Android Auto turn-by-turn guidance on the instrument cluster and the HUD the way the built-in navigation does. Version 0.0.2 is a test release: this build has not been checked in any car yet, and Android Auto has only been tested on a PC. It was made by vibe coding: the owner directs and approves, and an AI (Claude) writes the code. Use it at your own risk. Licensed under AGPL-3.0; see [NOTICE.md](NOTICE.md) for the projects it builds on.
 
 </details>
