@@ -1264,7 +1264,8 @@ public final class K7Logs {
         }
         if (st.startsWith("ready")) {
             String off = (st.contains("enlarged pictures off") ? ", \ud655\ub300 \uadf8\ub9bc" : "") + (st.contains("lane reads off") ? ", \ucc28\ub85c" : "")
-                    + (st.contains("place reads off") ? ", \uc704\uce58" : "");
+                    + (st.contains("place reads off") ? ", \uc704\uce58" : "")
+                    + (st.contains("road kinds off") ? ", \ub3c4\ub85c \uc885\ub958" : "") + (st.contains("road names off") ? ", \ub3c4\ub85c \uc774\ub984" : ""); // 0.3.0 (approvals 207, 219)
             return "\ucf1c\uc9d0" + (off.length() > 0 ? " (" + off.substring(2) + " \uc77d\uae30\ub294 \uaebc\uc9d0: \uc804\uc5d0 \uadf8 \uc77d\uae30 \uc911 \ub0b4\ube44 \uc571\uc774 \uc885\ub8cc\ub428)" : "");
         }
         if (st.startsWith("off by switch")) return "\uaebc\uc9d0 (\uc2a4\uc704\uce58\ub85c \ub054)";

@@ -20,7 +20,7 @@ public class V98{static int lastM;static int bad;static long t=5000000;static In
    if(u==0){if(s<1000||whole!=s/1000||tenth!=s/100%10)e++;}else if(u!=2||s>=1000||whole!=s||tenth!=0)e++;}
   ck("every metre to 120 km: unit and the cluster's whole and tenths",e==0,e+" wrong");
   ck("miles, feet and yards are left alone",KorTbt.shown(417,1)==417&&KorTbt.shown(417,4)==417&&KorTbt.shown(417,3)==417&&KorTbt.unitOf(417,1)==1&&KorTbt.unitOf(2000,4)==4,"");
-  KorTbt.none();KorTbt.ahead(1,70,2,0,0,0,385,"385m","r");KorTbt.ahead(2,70,2,0,0,0,1650,"1.7km","r");int[] mo=KorTbt.more();
+  KorTbt.shown(385,2);KorTbt.none();KorTbt.ahead(1,70,2,0,0,0,385,"385m","r");KorTbt.ahead(2,70,2,0,0,0,1650,"1.7km","r");int[] mo=KorTbt.more();
   ck("the next turns' distances in the HUD list: 385 m -> 400 m, 1650 m -> 1.7 km",mo[0]==0&&mo[2]==400&&mo[3]==1&&mo[4]==7&&mo[5]==1,java.util.Arrays.toString(mo));
   // ---- 2. the near picture by the speed
   ck("general road: 350 / 355 / 370 / 390 at 40 / 45 / 60 / 80 km/h",KorTbt.grown(350,false,40)==350&&KorTbt.grown(350,false,45)==355&&KorTbt.grown(350,false,60)==370&&KorTbt.grown(350,false,80)==390,KorTbt.grown(350,false,45)+" "+KorTbt.grown(350,false,60)+" "+KorTbt.grown(350,false,80));

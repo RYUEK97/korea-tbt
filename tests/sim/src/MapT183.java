@@ -14,7 +14,7 @@ public class MapT183{static int bad;
  static boolean on;static String move(){on=!on;MapT.at(on?100:-100);return on?"link 5 ":"link 0 ";}
  /** the turn's last question, then none for longer than 3 s */
  static String after(MapRead.Ask a)throws Exception{String s=pass(a,true);Thread.sleep(3200);return s+pass(null,false);}
- public static void main(String[] z)throws Exception{MapRead.Guard g=MapRead.Guard.open(Sim.c);g.begin();g.active();Sim.set("guard",g);Sim.set("ctx",MapT.c);KorTbt.heading(0);
+ public static void main(String[] z)throws Exception{MapRead.places=Boolean.TRUE;MapRead.Guard g=MapRead.Guard.open(Sim.c);g.begin();g.active();Sim.set("guard",g);Sim.set("ctx",MapT.c);KorTbt.heading(0);
   PASS=MapRead.class.getDeclaredMethod("passage",MapRead.Ask.class,boolean.class);PASS.setAccessible(true);
   MapT.clear();MapLib.node("m2",0,400);MapLib.kind(MapLib.road("m1","m2"),1,5);MapT.lastAnswer=null;String s,at="";int q0,n=600;
   for(int type:new int[]{3,13,14,49,50,52,53}){reset();n++;at=move();s=after(ask(n,type,40));

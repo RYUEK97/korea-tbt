@@ -55,7 +55,7 @@ public final class KorTest {
             KorTurn.row(i, (Integer) r[0], (Integer) r[1], (Integer) r[2], (Integer) r[3], (Integer) r[4], (Boolean) r[5], (Integer) r[6], (String) r[7],
                     (String) r[8], (int[]) r[9]);
         }
-        KorTurn.show(c, 0, false, m > 0 ? m : -1f, 0, now);
+        KorTurn.show(c, 0, false, now);
     }
 
     static void fresh() {
@@ -100,6 +100,7 @@ public final class KorTest {
         ForkTest.run();
         NaviTest.run();
         RawTest.run();
+        LateTest.run();
         System.out.println(checks + " checks, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }
@@ -307,8 +308,8 @@ public final class KorTest {
         fresh();
         Object[] a = t(3, 2, 90, 0, "", "a"), b = t(1, 1, -90, 0, "", "b");
         say(1, 10000, 500, a);
-        say(5, 10000, 500, a);
-        is("the phone looks for a route", c.pic + " " + c.side + " " + c.err + " " + c.unit + " " + c.combi + " [" + c.name + "]", "9 65535 -3 15 15 []");
+        say(KorTurn.REROUTING_AA, 10000, 500, a);
+        is("the phone looks for a route", c.pic + " " + c.side + " " + c.err + " " + c.unit + " " + c.combi + " [" + c.name + "]", "10 0 -3 15 0 []");
         is("no arrow in the HUD, once", c.blanks, 2);
         say(1, 12000, 500, b);
         is("the new route's turn", c.pic, 70);
@@ -345,6 +346,20 @@ public final class KorTest {
         is("stopovers", c.pic + " " + c.list[3], "115 118");
         say(1, 4300, 680, t(4, 12, 0, 700, "", "경유지"));
         is("the second", c.pic, 118);
+        // 0.3.1 (approval 222): the stopover once more with 0 m: the one after it keeps its number, in the list too, and so does a third
+        for (int third = 0; third < 2; third++) {
+            fresh();
+            Object[] s1 = t(3, 12, 0, 0, "", "경유지"), s2 = t(4, 12, 0, 700, "", "경유지"), s3 = t(5, 12, 0, 900, "", "경유지");
+            Object[][] l = third == 0 ? new Object[][] {s1, s2} : new Object[][] {s1, s2, s3};
+            say(1, 5000, 40, l);
+            String before = c.pic + " " + Arrays.toString(c.list);
+            for (int i = 0; i < 3; i++) {
+                say(1, 5000, 0, l);
+                is("a stopover repeated at 0 m, " + l.length + " rows", c.pic + " " + Arrays.toString(c.list), before);
+            }
+            say(1, 4300, 680, s2);
+            is("the second after 0 m", c.pic, 118);
+        }
     }
 
     /** e/u.clearRoute */
@@ -411,7 +426,8 @@ public final class KorTest {
         is("the next flag", clear(), true);
         KorTurn.flagEnd(c, old);
         is("nor the next flag", c.pic, 3);
-        say(3, 0, 0);
+        KorTurn.lower(); // as KorAa does
+        say(KorTurn.REROUTING_AA, 0, 0);
         KorTurn.flagEnd(c, flags());
         is("a search takes it down", c.pic == 3 || c.pic == 8, false);
 
@@ -425,7 +441,7 @@ public final class KorTest {
         fresh();
         say(1, 300, 280, d);
         say(1, 22, 20, d);
-        KorTurn.end();
+        KorTurn.end(System.nanoTime() / 1000000L);
         Handler.posted = null;
         KorTurn.over(c);
         is("as the app calls it", Handler.delay + " " + c.pic, "10000 3");
@@ -441,7 +457,7 @@ public final class KorTest {
         KorTurn.again(c);
         is("no flag, nothing again", c.on, "on 1 off 1 ");
         Handler.posted = null;
-        KorTurn.end();
+        KorTurn.end(System.nanoTime() / 1000000L);
         KorTurn.over(c);
         is("nothing is posted without a flag", Handler.posted, null);
     }

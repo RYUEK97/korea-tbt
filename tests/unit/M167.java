@@ -9,7 +9,7 @@ public class M167{static int bad;
  static String flags()throws Exception{return "in "+at(12)+" pic "+at(32)+" kind "+at(48)+" lane "+at(56);}
  static Object call(String name,Class<?>[] t,Object... a)throws Exception{Method m=MapRead.class.getDeclaredMethod(name,t);m.setAccessible(true);try{return m.invoke(null,a);}catch(InvocationTargetException e){return e.getCause();}}
  static MapRead.Guard start(long boot,int pid)throws Exception{MapRead.Guard g=MapRead.Guard.open(F,boot,pid);String why=g.begin();g.active();G.set(null,g);ck("start of boot "+boot+" pid "+pid+": lookups on ("+why+")",why==null,""+why);return g;}
- public static void main(String[] a)throws Exception{
+ public static void main(String[] a)throws Exception{MapRead.places=Boolean.TRUE;
   F=File.createTempFile("epp_map",".state");F.delete();G=MapRead.class.getDeclaredField("guard");G.setAccessible(true);
   MapRead.Guard g=start(77L,100);
   Object e;

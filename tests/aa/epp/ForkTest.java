@@ -76,7 +76,7 @@ final class ForkTest {
         KorTurn.route(1, 20000, m, m + "m");
         KorTurn.row(0, index, type, 0, 0, 0, false, 0, text, "", null);
         if (next > 0) KorTurn.row(1, index + 1, next, 0, 0, 0, false, between, "", "", null);
-        KorTurn.show(c, 0, false, m, 0, now);
+        KorTurn.show(c, 0, false, now);
     }
 
     static String at200(int type, String lanes) {

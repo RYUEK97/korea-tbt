@@ -7,8 +7,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
-import java.util.LinkedHashSet;
+import java.util.Comparator;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -92,9 +93,16 @@ public final class KorMask {
         Pattern.compile("[^\\x00-\\x7F](?:[^,;:=\\[\\]{}()\"|]*[^\\x00-\\x7F])?\\d*"),
     };
 
-    /** names met on the way (the phone's, a network's), masked wherever they come again */
-    private static final Set<String> NAMES = new LinkedHashSet<String>();
+    /** names met on the way (the phone's, a network's), masked wherever they come again; the longest first, so that one in another does not break it up */
+    private static final Set<String> NAMES = new TreeSet<String>(new Comparator<String>() {
+        @Override
+        public int compare(String a, String b) {
+            return a.length() != b.length() ? b.length() - a.length() : a.compareTo(b);
+        }
+    });
     private static final Pattern WHOSE = Pattern.compile("(?i)\\b\\w*(?:device|phone|friendly|remote|local|bt|host|user|accessory) ?_?name\\s*(?:=>|[:=])\\s*$|\\bssid\\s*(?:=>|[:=])\\s*$");
+
+    private static final Pattern NAMED = Pattern.compile("(?i)name\\s*(?:=>|[:=])\\s*$");
 
     /** a person's item without a name in it (0.0.2, approval 153: anything else in one is masked, also "minsu" or "kim.phone", which look like code) */
     private static final Pattern NO_NAME = Pattern.compile("(?i)null|true|false|\\**");
@@ -105,14 +113,44 @@ public final class KorMask {
     static void name(String n) {
         n = n.trim();
         if (n.startsWith("\"") && n.endsWith("\"") && n.length() > 1) n = n.substring(1, n.length() - 1);
-        if (n.length() < 3 || n.length() > 64 || NAMES.size() >= 64 || COMMON.matcher(n).matches()) return;
+        // 0.3.0 (approval 210): two letters are a name too, and a name of an XML file has its marks written out
+        String plain = n.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&#39;", "'").replace("&amp;", "&");
+        if (!plain.equals(n)) name(plain);
+        // 0.3.1 (approval 224): and so is a single letter, "x" as well; a single mark or digit is not
+        boolean letter = n.length() == 1 && Character.isLetter(n.charAt(0));
+        if (!letter && (n.length() < 2 || n.length() > 64 || n.contains(GONE) || COMMON.matcher(n).matches()) || NAMES.size() >= 64) return;
         NAMES.add(n);
     }
 
-    /** a name wherever it stands; one that could be a word of a program's only by itself, not as a part of another word */
+    /** a name wherever it stands; a short one, or one that could be a word of a program's, only by itself, not as a part of another word */
     private static String without(String s, String n) {
         if (!s.contains(n)) return s;
-        return CODE.matcher(n).matches() ? s.replaceAll("(?<![\\w.])" + Pattern.quote(n) + "(?![\\w.])", Matcher.quoteReplacement(GONE)) : s.replace(n, GONE);
+        return n.length() < 3 || CODE.matcher(n).matches()
+                ? s.replaceAll("(?<![\\w.])" + Pattern.quote(n) + "(?!\\w|\\.\\w)", Matcher.quoteReplacement(GONE)) : s.replace(n, GONE);
+    }
+
+    /** after a comma: another value of the line, not more of the name before it */
+    private static final Pattern FIELD = Pattern.compile("\\s*(?:[A-Za-z_][\\w. ]*(?:=>|[:=])|[a-z]+ \\w*\\d\\w*\\s*(?:[,;)\\]}]|$)).*");
+
+    /** 0.3.0 (approval 210): the end of a name that begins at from: past commas and brackets that are its own ("iPhone (Minsu)", "Kim, Minsu") */
+    private static int nameEnd(String s, int from) {
+        int outer = 0, inner = 0;
+        for (int i = 0; i < from; i++) {
+            char c = s.charAt(i);
+            if (c == '(' || c == '[' || c == '{') outer++;
+            else if (outer > 0 && (c == ')' || c == ']' || c == '}')) outer--;
+        }
+        int i = from;
+        if (i < s.length() && s.charAt(i) == '"' && s.indexOf('"', i + 1) > 0) i = s.indexOf('"', i + 1);
+        for (; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '(' || c == '[' || c == '{') inner++;
+            else if (c == ')' || c == ']' || c == '}') {
+                if (inner > 0) inner--;
+                else if (outer > 0) return i;
+            } else if ((c == ',' || c == ';') && inner == 0 && FIELD.matcher(s.substring(i + 1)).matches()) return i;
+        }
+        return i;
     }
 
     /**
@@ -134,15 +172,21 @@ public final class KorMask {
     }
 
     static String mask(String s) {
+        // 0.3.0 (approval 210): the names known already first, as long as they are whole
+        for (String n : NAMES) s = without(s, n);
         Matcher m = VALUE.matcher(s);
         StringBuffer b = new StringBuffer();
-        while (m.find()) {
+        int at = 0;
+        while (m.find(at)) {
             String v = m.group(2).trim();
             boolean whose = WHOSE.matcher(m.group(1)).find(), code = (whose ? NO_NAME : CODE).matcher(v).matches();
-            if (!code && whose) name(v);
-            m.appendReplacement(b, Matcher.quoteReplacement(code ? m.group() : m.group(1) + GONE));
+            int end = m.end();
+            if (!code && (whose || NAMED.matcher(m.group(1)).find())) end = Math.max(end, nameEnd(s, m.start(2)));
+            if (!code && whose) name(s.substring(m.start(2), end));
+            b.append(s, at, m.start()).append(code ? m.group() : m.group(1) + GONE);
+            at = end;
         }
-        s = m.appendTail(b).toString();
+        s = b.append(s, at, s.length()).toString();
         s = rest(s);
         m = QUOTED.matcher(s);
         b = new StringBuffer();
@@ -165,10 +209,23 @@ public final class KorMask {
         {"D Wifi: ssid: MyHomeNet, psk=secret99 channel 36", "MyHome|secret99|36", "ssid"},
         {"D Wifi: joined MyHomeNet again", "MyHome", "joined *** again"},
         {"D BTCMService: deviceName=minsu state 2", "minsu", "deviceName"},
-        {"D BTCMService: minsu connected, com.minsu.app stays", " minsu ", "connected, com.minsu.app stays"},
+        // 0.3.1 (approval 225): "minsu" stands first in its line; until 0.3.0 it was looked for with a space before it, which no line has there
+        {"D BTCMService: deviceName=minsu, state 2", "minsu", "deviceName=***, state 2"},
+        {"D BTCMService: minsu connected, com.minsu.app stays", "minsu connected", "*** connected, com.minsu.app stays"},
         {"D Wifi: ssid: myhome, hidden=false", "myhome", "hidden=false"},
         {"D BTCMService: remote_name = kim.phone, class 5a", "kim|phone", "class 5a"},
         {"D BTCMService: friendlyName: null, name=audio", GONE, "friendlyName: null, name=audio"},
+        // 0.3.0 (approval 210): a name with brackets, a comma, "&" or of two letters, in its own place and again
+        {"D BTCMService: deviceName=iPhone (Sujin) state 2", "Sujin|iPhone", "deviceName=***"},
+        {"D BTCMService: friendlyName=Kim, Sujin, class 5a", "Kim|Sujin", "friendlyName=***, class 5a"},
+        {"D BTCMService: [deviceName=Phone[Jiho]] state=2", "Jiho|Phone", "[deviceName=***] state=2"},
+        {"D BTCMService: remote_name=Tom &amp; Jane", "Tom|Jane", "remote_name=***"},
+        {"D BTCMService: linked Tom & Jane now", "Tom|Jane", "linked *** now"},
+        {"D BTCMService: friendlyName=QX, state 2", "QX", "friendlyName=***, state 2"},
+        {"D BTCMService: linked QX now, com.b.QXtra stays", "QX now", "linked *** now, com.b.QXtra stays"},
+        // 0.3.1 (approval 224): a name of one letter, only by itself
+        {"D BTCMService: friendlyName=J, state 2", "J", "friendlyName=***, state 2"},
+        {"D BTCMService: linked J now, com.b.J and Jx stay", "J now", "linked *** now, com.b.J and Jx stay"},
         {"I Iap2Service: serial F2LXK1ABCD12 imei 351234567890123", "F2LX|3512", "serial"},
         {"I ActivityManager: START u0 {act=android.intent.action.VIEW dat=tel:01012345678 cmp=com.a.b/.C}", "0101|tel:", "act=android.intent.action.VIEW"},
         {"I Iap2Service: mail minsu.kim@pskhome.com sent", "minsu|kim|home", "mail ***"},

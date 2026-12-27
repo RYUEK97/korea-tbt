@@ -376,3 +376,76 @@ JNIEXPORT jlongArray JNICALL Java_epp_MapLib_outs(JNIEnv *env,jclass cls,jlong p
  if(result)(*env)->SetLongArrayRegion(env,result,0,n,out);
  return result;
 }
+/* 0.3.0 (approval 219), read only, for the drive record: the name of a road, as the engine reads it for its own current road
+ * (CPointInfo::GetRoadNameOnly): the link's name number, the string of that number, its text in the engine's language. out = {status, language,
+ * the 16-bit letters}; status -50: the road has none. The text is the engine's string object's, so it is copied before that goes. Bound apart
+ * from the lookups: without these the rest goes on. */
+#define NAME_HEAD 2
+#define NAME_MOST 40
+struct name_api {
+ u64 (*parcel_id)(void *);u64 (*name_id)(void *,u8);
+ void (*string_ctor)(void *,const void *);void (*string_dtor)(void *);int (*string_init)(void *,u64,u64,u8);
+ void *(*text)(void *,u16);const u16 *(*buffer)(const void *);u32 (*length)(const void *);
+ const u16 *(*language)(int);u32 (*first_language)(void);
+};
+static struct name_api name_fn;
+static u64 name_tried;
+static int name_ready;
+static void name_bind(void) {
+ struct name_api *n=&name_fn;
+ *(void **)(&n->parcel_id)=resolve("_ZN11CEntityLink11GetParcelIdEv");
+ *(void **)(&n->name_id)=resolve("_ZN11CEntityLink14GetRoadNameSidEh");
+ *(void **)(&n->string_ctor)=resolve("_ZN13CEntityStringC2ERK16mEntityAllocator");
+ *(void **)(&n->string_dtor)=resolve("_ZN13CEntityStringD2Ev");
+ *(void **)(&n->string_init)=resolve("_ZN13CEntityString10InitializeEyyh");
+ *(void **)(&n->text)=resolve("_ZN13CEntityString9GetStringEt");
+ *(void **)(&n->buffer)=resolve("_ZNK4mStr9GetBufferEv");
+ *(void **)(&n->length)=resolve("_ZNK4mStr9GetLengthEv");
+ *(void **)(&n->language)=resolve("_ZN11CNaviConfig11GetLanguageENS_5eLangE");
+ *(void **)(&n->first_language)=resolve("_ZN11CNaviConfig18GetDefaultLangCodeEv");
+ name_ready=n->parcel_id && n->name_id && n->string_ctor && n->string_dtor && n->string_init && n->text && n->buffer && n->length
+  && n->language && n->first_language;
+}
+static int name_read(u64 parcel,u64 link,jlong *out,int *count) {
+ struct api *a=&road_api;struct name_api *n=&name_fn;
+ union storage allocator,entity;zero(&allocator,sizeof(allocator));zero(&entity,sizeof(entity));
+ a->allocator_ctor(&allocator,a->allocator_default());a->entity_ctor(&entity,&allocator);
+ int status=a->initialize(&entity,parcel,link,0)!=0?-5:0;
+ u64 id=~(u64)0,own=0;
+ if(status==0){id=n->name_id(&entity,0xff);own=n->parcel_id(&entity);if(id==~(u64)0)status=-50;}
+ a->entity_dtor(&entity);
+ if(status)return status;
+ union storage from,string;zero(&from,sizeof(from));zero(&string,sizeof(string));
+ a->allocator_ctor(&from,a->allocator_default());n->string_ctor(&string,&from);
+ if(n->string_init(&string,own,id,0)<0)status=-51;
+ else {
+  const u16 *l=n->language(0);
+  u32 language=l?*l:n->first_language()&0xffff;
+  void *text=n->text(&string,(u16)language);
+  if(!text){language=n->first_language()&0xffff;text=n->text(&string,(u16)language);}
+  out[1]=language;
+  if(!text)status=-52;
+  else {
+   u32 length=n->length(text)&0xffff;const u16 *letters=n->buffer(text);
+   if(!letters)length=0;
+   if(length>NAME_MOST)length=NAME_MOST;
+   for(u32 i=0;i<length && letters[i];i++)out[NAME_HEAD+(*count)++]=letters[i];
+   if(*count==0)status=-50;
+  }
+ }
+ n->string_dtor(&string);
+ return status;
+}
+JNIEXPORT jlongArray JNICALL Java_epp_MapLib_name(JNIEnv *env,jclass cls,jlong parcel,jlong link) {
+ (void)cls;
+ jlong out[NAME_HEAD+NAME_MOST];zero(out,sizeof(out));int count=0;
+ if(engine_range_count==0 || parcel==-1 || link==-1)out[0]=-32;
+ else out[0]=road_bind();
+ if(out[0]==0 && name_tried!=engine_ranges[0]){name_bind();name_tried=engine_ranges[0];} /* once for the engine mapped: dlsym is slow here */
+ if(out[0]==0 && !name_ready)out[0]=-40;
+ if(out[0]==0)out[0]=name_read((u64)parcel,(u64)link,out,&count);
+ int n=out[0]==0?NAME_HEAD+count:1;
+ jlongArray result=(*env)->NewLongArray(env,n);
+ if(result)(*env)->SetLongArrayRegion(env,result,0,n,out);
+ return result;
+}

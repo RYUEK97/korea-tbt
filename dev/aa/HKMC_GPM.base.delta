@@ -699,7 +699,7 @@ A onAheadEnd(I)V 19
 .method public onAheadEnd(I)V
     .registers 4
 
-    if-lez p1, :ahead_end_out
+    if-ltz p1, :ahead_end_out
 
     const/4 v0, 0x3
 

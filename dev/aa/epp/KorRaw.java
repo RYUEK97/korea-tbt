@@ -28,7 +28,8 @@ final class KorRaw {
 
     private KorRaw() {}
 
-    private static boolean off() {
+    /** the drive recorder is off */
+    static boolean off() {
         if (on == null) on = "1".equals(KorSet.value("tbt_record"));
         return !on;
     }

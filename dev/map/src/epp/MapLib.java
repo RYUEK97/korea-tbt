@@ -37,4 +37,7 @@ final class MapLib {
      * entered from here, link type, complex, and the node x, y and its next point x, y}
      */
     static native long[] outs(long parcel, long link, int direction);
+
+    /** 0.3.0 (approval 219), read only: {status (-50 the road has no name), the engine's language number, then one 16-bit letter each}: a road's name */
+    static native long[] name(long parcel, long link);
 }

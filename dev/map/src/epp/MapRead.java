@@ -105,6 +105,10 @@ final class MapRead {
         String to = DIPO;
         /** early, 1.7.5 (approval 89): asked by the distance between the turns, before the turn's own distance came */
         boolean hasExit, early;
+        /** 0.3.0 (approval 219): the road the phone names for this turn, "" none; sent only while the drive recorder is on */
+        String road = "";
+        /** 0.3.0 (approval 216): which of the phone's routes, and the turn's place in its list, for TurnCheck alone; 0 not known */
+        int route, place;
         /** 1.8.2 (approval 121): asked for the car's speed and road only, by the last metres of the turn before (KorTbt.waitAsk) */
         boolean wait;
         float meters;
@@ -204,6 +208,10 @@ final class MapRead {
         a.wait = i.getBooleanExtra("wait", false);
         String to = i.getStringExtra("to");
         if (to != null && to.length() > 0) a.to = to;
+        String road = i.getStringExtra("name");
+        if (road != null) a.road = road;
+        a.route = i.getIntExtra("route", 0);
+        a.place = i.getIntExtra("place", 0);
         a.at = now();
         if (a.id == 0 || a.type < 0 || a.meters <= 0 || a.meters > GuideFork.FAR_CODE_MAX || a.limit <= 0 || a.limit > GuideFork.FAR_CODE_MAX) return;
         a.nid = i.getIntExtra("nid", 0);
@@ -338,6 +346,11 @@ final class MapRead {
         onAt = sampledAt;
         if (!moved || !places()) return;
         try {
+            TurnCheck.place(la, lo, onAt);
+        } catch (RuntimeException e) {
+            Log.w("EPP-MAP", "error in the check of a turn: " + KorErr.of(e));
+        }
+        try {
             // to epp/KorTbt for its lines of a scene
             Intent i = new Intent(POS);
             i.setPackage(DIPO);
@@ -430,13 +443,20 @@ final class MapRead {
         Log.i("EPP-MAP", (guard.picturesOff() ? "ready, enlarged pictures off: the app died with them before" : "ready")
                 + (guard.lanesOff() ? ", lane reads off: the app died in one before" : "")
                 + (guard.whereOff() ? ", place reads off: the app died in one before" : "")
+                + (guard.kindsOff() ? ", road kinds off: the app died in one before" : "") // 0.3.0 (approval 207)
+                + (guard.namesOff() ? ", road names off: the app died in one before" : "")
                 + (guard.streetsOff() ? ", side street reads off: the app died in one before" : off(SIDE) ? ", side streets by the stock's order off by switch" : ""));
         int done = 0;
         while (!dead) {
             Ask a;
             synchronized (LOCK) {
-                // 1.7.1 (approvals 60, 62): between the questions the engine's place and speed about every SAMPLE_MS
+                // 1.7.1 (approvals 60, 62): between the questions the engine's place and speed about every SAMPLE_MS. 0.3.0 (approvals 194, 196):
+                // they and passage() are for the drive record alone: with the recorder off nothing is read until the next question
                 while (ask == null) {
+                    if (!places()) {
+                        LOCK.wait();
+                        continue;
+                    }
                     long w = SAMPLE_MS - (now() - sampledAt);
                     if (w <= 0) break;
                     LOCK.wait(w);
@@ -444,15 +464,9 @@ final class MapRead {
                 a = ask;
                 ask = null;
             }
-            if (now() - sampledAt >= SAMPLE_MS) {
-                try {
-                    sample();
-                } catch (Throwable e) {
-                    // for the record only: the lookups go on
-                }
-            }
+            sampled();
             boolean fresh = a != null && now() - a.at <= REQUEST_MS;
-            try {
+            if (places()) try {
                 passage(a, fresh);
             } catch (Throwable e) {
                 // for the record only: the lookups go on
@@ -479,8 +493,55 @@ final class MapRead {
             } catch (Throwable e) {
                 // a test read only: the lookups go on
             }
-            // 1.7.7 (approval 99): a node remembered over a miss is asked for again as soon as one being confirmed
-            Thread.sleep(Math.max(50L, (a.meters > GuideFork.NEAR && !"confirming-node".equals(DISPLAY.state) && !DISPLAY.remembers(now()) ? FAR_GAP_MS : GAP_MS) - (now() - t)));
+            try {
+                names();
+            } catch (Throwable e) {
+                // for the record only: the lookups go on
+            }
+            rest(a, t);
+        }
+    }
+
+    /** the place for the record (sample()), when it is time for the next one */
+    private static void sampled() {
+        if (!places() || now() - sampledAt < SAMPLE_MS) return;
+        try {
+            sample();
+        } catch (Throwable e) {
+            // for the record only: the lookups go on
+        }
+    }
+
+    /**
+     * Between two lookups: GAP_MS from the beginning of the one to the next, FAR_GAP_MS farther out than GuideFork.NEAR, but for a node being
+     * confirmed. 1.7.7 (approval 99): a node remembered over a miss is asked for again as soon as one being confirmed.
+     * 0.3.0 (approval 217): FAR_GAP_MS also once this lookup has found the junction confirmed before (of 123 turns with an answer none changed its
+     * shape after the first one); not while the way onto a motorway at this turn waits for its second finding (enter()). What is read
+     * ahead goes by its own AHEAD_GAP_MS: the next lookup comes as that is over, so as often as before. Another turn's question does not wait
+     * longer than GAP_MS. The places for the record go on meanwhile.
+     */
+    static long gap(Ask a, long since) {
+        boolean open = "confirming-node".equals(DISPLAY.state) || DISPLAY.remembers(now());
+        boolean found = stable() && !(entId == a.id && entFar == 0 && entSeen > 0);
+        if (open || !(a.meters > GuideFork.NEAR || found)) return GAP_MS;
+        long g = FAR_GAP_MS;
+        if (preAsked >= since) g = Math.max(g, preAsked + AHEAD_GAP_MS - since);
+        if (tooAsked >= since) g = Math.max(g, tooAsked + AHEAD_GAP_MS - since);
+        return g;
+    }
+
+    private static void rest(Ask a, long since) throws InterruptedException {
+        long t = now(), g = gap(a, since), least = Math.max(t + 50L, since + GAP_MS), most = Math.max(t + 50L, since + g);
+        while (true) {
+            synchronized (LOCK) {
+                t = now();
+                long until = ask != null && ask.id != a.id ? least : most;
+                if (t >= until) return;
+                long w = until - t;
+                if (places()) w = Math.min(w, Math.max(1L, SAMPLE_MS - (t - sampledAt)));
+                LOCK.wait(w);
+            }
+            sampled();
         }
     }
 
@@ -500,6 +561,7 @@ final class MapRead {
             lo = lon;
             he = heading;
         }
+        if (places()) TurnCheck.asked(a.id, a.route, a.place, now());
         final long[] ranges = LoadedEngineRanges.read(enginePath);
         if (ranges.length == 0) return done(a, null, "map engine not loaded");
         long at = now();
@@ -572,7 +634,10 @@ final class MapRead {
             double pm = GuideFork.nodeAt;
             f = DISPLAY.apply(String.valueOf(a.id), pn2, f, now(), a.meters, a.limit, lo, la);
             point(a, pn2, pm);
-            if (f != null && o != null && stable()) out(a, o, od);
+            if (f != null && o != null && stable()) {
+                out(a, o, od);
+                nameLater(a, o.parcel, o.link);
+            }
             // 1.6.9 (approval 40): no fork with a picture, but one plain fork of two ways, the same in two lookups in a row: its way on the
             // phone's side is the way this turn takes, for the next turn ahead (an underpass or overpass only, ahead())
             if (f == null && GuideFork.plainOut != null) {
@@ -626,6 +691,7 @@ final class MapRead {
                 f = streets(a, f);
             }
             String refused = f == null ? StockMapJunction.refused() : null;
+            if (f == null) nameLater(a, StockMapJunction.arms());
             if (f == null && !a.hasExit && a.junction == 0 && (a.type == 1 || a.type == 2)) {
                 // a plain "turn right" into a motorway's slip road, too flat for a turn: only the map's road kinds may say so
                 f = StockMapJunction.drawTarget(s.toString(), now(), lo, la, he, "", a.type == 1 ? 22 : 23, 0, false, 0, a.meters, a.limit, a.id);
@@ -652,13 +718,17 @@ final class MapRead {
         }
         f = DISPLAY.apply(String.valueOf(a.id), StockMapJunction.node(), f, now(), a.meters, a.limit, lo, la);
         point(a, StockMapJunction.node(), gm);
+        if (places() && f != null && f[0] == 13 && enters(a.type) && DISPLAY.node() != null)
+            TurnCheck.shown(a.id, a.route, a.place, DISPLAY.node(), Math.round(f[2] / 7.5f), now());
         if (f != null && stable()) {
+            if (sel != null && f[0] == 13) nameLater(a, sel[0], sel[1]);
             // the way this turn takes: a motorway exit's by the code, a junction's by the road that was matched
             if (o == null && sel != null && f[0] == 13) {
                 o = GuideFork.at(reader(), sel[0], sel[1], sel[2], sel[3], now());
                 od = GuideFork.atDir;
             }
             if (o != null) out(a, o, od);
+            if (o != null && f[0] != 13) nameLater(a, o.parcel, o.link);
         }
         if (f != null && way != null && stable()) big(a, way);
         // a plain turn: whether the way it takes leads onto a motorway, by the stock's code of that way
@@ -1311,7 +1381,8 @@ final class MapRead {
 
     /** in a lookup: the way just walked, kept for lanes(), which reads only after the lookup's answer has gone out */
     private static void laneLater(Ask a) {
-        if (a.id == lanesId || guard.lanesOff()) return;
+        // 0.3.0 (approval 196): for the record only: nothing with the drive recorder off
+        if (!places() || a.id == lanesId || guard.lanesOff()) return;
         long[][] c = GuideFork.intoChain();
         if (c == null || c.length < 2) return;
         lanesId = laneId = a.id;
@@ -1350,6 +1421,68 @@ final class MapRead {
         }
         Log.i("EPP-MAP", "lanes before turn " + laneId + " m " + Math.round(laneM) + " map " + c[0][3] + " roads " + c.length + (n == 0 ? " none" : s.toString()));
     }
+
+    /**
+     * 0.3.0 (approval 219), for the record only and only while the drive recorder is on: the names the car's map has for the roads of a turn, beside
+     * the phone's. "names turn N type T no way lang L road name PHONE | ANGLE NAME | ..." where none of the junction's ways could be picked,
+     * "names turn N type T taken same|other|none lang L road name PHONE | NAME" for the way an answer took (same: but for blanks). Once for
+     * each turn, read after the lookup's answer has gone out; nothing on the screen goes by it. lang: the engine's number of the language
+     * read. "road name" stands before the names so that the system log masks them (KorMask)
+     */
+    private static Ask nameAsk;
+    /** {parcel, link, angle} of each way, or {parcel, link} of the one taken */
+    private static long[][] nameWays;
+    private static int nameOpenId, nameTakenId, nameLang;
+
+    private static void nameLater(Ask a, long[][] ways) {
+        if (ways == null || a.id == nameOpenId || !places() || guard.namesOff()) return;
+        nameAsk = a;
+        nameWays = ways;
+    }
+
+    private static void nameLater(Ask a, long parcel, long link) {
+        if (a.id == nameTakenId || a.road.length() == 0 || !places() || guard.namesOff()) return;
+        nameAsk = a;
+        nameWays = new long[][] {{parcel, link}};
+    }
+
+    private static void names() {
+        Ask a = nameAsk;
+        long[][] ways = nameWays;
+        nameAsk = null;
+        nameWays = null;
+        if (a == null) return;
+        boolean taken = ways[0].length == 2;
+        if (taken) nameTakenId = a.id;
+        else nameOpenId = a.id;
+        nameLang = -1;
+        StringBuilder s = new StringBuilder();
+        String n = "";
+        for (long[] w : ways) {
+            n = name(w[0], w[1]);
+            s.append(" | ").append(taken ? "" : w[2] + " ").append(n);
+        }
+        Log.i("EPP-MAP", "names turn " + a.id + " type " + a.type + (!taken ? " no way" : n.length() == 0 || n.startsWith("?") ? " taken none"
+                : n.replace(" ", "").equals(a.road.replace(" ", "")) ? " taken same" : " taken other") + " lang " + nameLang + " road name " + a.road + s);
+    }
+
+    /** a road's name in the car's map, "" none, "?" with the status when it could not be read */
+    private static String name(long parcel, long link) {
+        long[] r;
+        guard.name(true);
+        try {
+            r = MapLib.name(parcel, link);
+        } finally {
+            guard.name(false);
+        }
+        if (r == null || r.length < 2 || r[0] != 0) return r != null && r.length > 0 && r[0] == NO_NAME ? "" : "?" + (r == null || r.length == 0 ? "" : r[0]);
+        nameLang = (int) r[1];
+        char[] c = new char[r.length - 2];
+        for (int i = 0; i < c.length; i++) c[i] = r[i + 2] < ' ' ? ' ' : (char) r[i + 2];
+        return new String(c).trim();
+    }
+
+    private static final int NO_NAME = -50;
 
     private static float[] fork(Ask a, int type, long[] road, double lo, double la) {
         walked = true;
@@ -1578,7 +1711,7 @@ final class MapRead {
     static final class Guard {
         private static final int B_BUILD = 0, B_OFF = 4, B_ACTIVE = 8, B_IN = 12, B_DEATHS = 16, B_PID = 20, B_BOOT = 24, B_PIC_IN = 32, B_PIC_USED = 36,
                 B_PIC_OFF = 40, B_PIC_DEATHS = 44, B_KIND_IN = 48, B_KIND_OFF = 52, B_LANE_IN = 56, B_LANE_OFF = 60, B_WHERE_IN = 64,
-                B_WHERE_OFF = 68, B_STREET_IN = 72, B_STREET_OFF = 76, SIZE = 80;
+                B_WHERE_OFF = 68, B_STREET_IN = 72, B_STREET_OFF = 76, B_NAME_IN = 80, B_NAME_OFF = 84, SIZE = 88;
         private final MappedByteBuffer m;
         private final long boot;
         private final int pid;
@@ -1656,6 +1789,11 @@ final class MapRead {
                     m.putInt(B_STREET_OFF, 1);
                     in = true;
                 }
+                // 0.3.0 (approval 219): died reading a road's name for the record: no more of those, the rest goes on
+                if (m.getInt(B_NAME_IN) == 1 && m.getInt(B_PID) != pid) {
+                    m.putInt(B_NAME_OFF, 1);
+                    in = true;
+                }
                 if (m.getLong(B_BOOT) != boot) m.putInt(B_DEATHS, 0);
                 else if (m.getInt(B_PID) != pid && !in) {
                     if (m.getInt(B_IN) == 1) m.putInt(B_OFF, 1);
@@ -1677,6 +1815,7 @@ final class MapRead {
             m.putInt(B_LANE_IN, 0);
             m.putInt(B_WHERE_IN, 0);
             m.putInt(B_STREET_IN, 0);
+            m.putInt(B_NAME_IN, 0);
             m.force();
             int off = m.getInt(B_OFF);
             return off == 0 ? null : off == 1 ? "the app died in a lookup before" : "the app died twice after a lookup";
@@ -1731,6 +1870,14 @@ final class MapRead {
 
         void streets(boolean on) {
             m.putInt(B_STREET_IN, on ? 1 : 0);
+        }
+
+        boolean namesOff() {
+            return m.getInt(B_NAME_OFF) != 0;
+        }
+
+        void name(boolean on) {
+            m.putInt(B_NAME_IN, on ? 1 : 0);
         }
     }
 }

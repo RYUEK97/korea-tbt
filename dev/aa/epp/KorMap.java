@@ -130,7 +130,13 @@ final class KorMap {
         }
         if (found != null && metres > STAY_M && now - foundAt > KEEP_MS) found = null;
         if (own) step(metres, now);
-        if (!MapAsk.asks(type, r.side, r.junction, metres, way) || line != null) return found;
+        if (!MapAsk.asks(type, r.side, r.junction, metres, way)) return found;
+        if (line != null) {
+            // 0.3.0 (approval 213): the question before is still open. This turn's comes right after it: it waits for its answer from now on
+            // (until 0.1.1 the lanes' own picture came up, went, and the map's came)
+            if (openAt < 0 && !heard) openAt = now;
+            return found;
+        }
         // the way to a turn far ahead is known best as the phone's distance has just changed
         int at = steps != stepSent && metres > MapAsk.NEAR_M ? stepped(kmh, now) : -1;
         if (now < nextAt && !(at > 0 && soon(now))) return found;
@@ -144,6 +150,7 @@ final class KorMap {
         lineAt = now;
         lineNext = n ? nextKey : -1;
         asked = true;
+        KorNavi.road(turn, r.road);
         if (openAt < 0 && !heard) openAt = now;
         go();
         return found;

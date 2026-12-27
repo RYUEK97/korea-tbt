@@ -13,7 +13,7 @@ def ndisp():
 S=''.join(grab(st,x) for x in('int streetBit','int slotOf','int roundaboutClock','int[] roundaboutNear','int roundaboutFar','int roundaboutExitFar','int forkFar','int onRampFar','int[] roundaboutExitNear','int[] forkNear','int[] onRampNear','boolean has','boolean toll'))
 S+=re.search(r'\n    static final int NEAR_TURN = 13.*?;',st)[0]
 for n in('SIDE_NONE = 0','D_GENERAL','TOLL = ','ARRIVED = '): S+=re.search(r'\n    static final int '+n+r'.*?;',st)[0]
-for n in('UNDERPASS_WORDS','FACILITY_NOT_WORDS','TOLL_WORDS','TOLL_NOT_WORDS'): S+=re.search(r'\n    static final String\[\] '+n+r'.*?;',st,re.S)[0]
+for n in('TOLL_WORDS','TOLL_NOT_WORDS'): S+=re.search(r'\n    static final String\[\] '+n+r'.*?;',st,re.S)[0]
 F=ndisp()+''.join(grab(fit,x) for x in('int exitBit','int sideBits','int exitSlot','int rampSide','boolean fork','boolean expressway','boolean roundabout'))
 # rampSide has two overloads; keep the (int,int) one
 i=fit.index('static int rampSide(int exit, int side)'); F=F.replace(grab(fit,'int rampSide'),grab('\n    '+fit[i:],'int rampSide'))

@@ -38,7 +38,7 @@ cp cls/epp/*.class dexin/epp/; dex stk
 
 # Android Auto (GPM): epp/KorAa, epp/KorTurn and what they use; the fork's picture, the lane, the settings, an error's place and whether a keep is on a motorway are CarPlay's files
 cd "$D/aa"; fresh
-java_ aa epp/*.java gate/Gate.java nav/Nav.java ar/ArHud.java ../kor/src/epp/Kor{Err,Fork,Lane,Set,Way}.java $(find stub -name "*.java")
+java_ aa epp/*.java gate/Gate.java nav/Nav.java ar/ArHud.java ../kor/src/epp/Kor{Err,Fork,Lane,Set,Struct,Way}.java $(find stub -name "*.java")
 cp cls/epp/*.class dexin/epp/; dex aa
 
 # the page for the phone, and the system log's masking

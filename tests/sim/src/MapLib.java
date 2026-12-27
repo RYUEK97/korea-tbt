@@ -45,5 +45,7 @@ final class MapLib{
  static long OUTS=-40;static int outs;static Map<Long,Integer> TYPE=new HashMap<>();
  static long[] outs(long p,long link,int d){calls++;outs++;if(OUTS!=0)return new long[]{OUTS};L me=null;for(L l:R)if(l.id==link)me=l;if(me==null)return new long[]{-5};String n=d==1?me.b:me.a;List<L> m=new ArrayList<>();for(L l:R)if(l.a.equals(n)||l.b.equals(n))m.add(l);
   long[] v=new long[6+11*m.size()];v[1]=me.id;v[2]=type(me);v[3]=me.under;v[5]=m.size();int i=6;for(L l:m){boolean s=l.a.equals(n);long[] a=pt(n),b=pt(s?l.b:l.a);long[] x={7,l.id,l.id,s?1:0,1,type(l),0,a[0],a[1],b[0],b[1]};System.arraycopy(x,0,v,i,11);i+=11;}return v;}
+ /** 0.3.0 (approval 219): {status, language, letters} of a road's name; none (-50) unless a test sets one */
+ static Map<Long,String> NAMES=new HashMap<>();static int names;static long[] name(long p,long link){names++;String s=NAMES.get(link);if(s==null)return new long[]{-50};long[] v=new long[2+s.length()];v[1]=3;for(int i=0;i<s.length();i++)v[i+2]=s.charAt(i);return v;}
  private static int type(L l){Integer t=TYPE.get(l.id);return t==null?0:t;}
 }

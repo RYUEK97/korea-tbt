@@ -22,19 +22,18 @@ import com.hkmc.cluster.NavigationCluster;
  */
 
 /**
- * CarPlay's and Android Auto's directions as the Korean stock navigation shows them: the picture numbers of the cluster and the HUD list, the near turn
+ * Android Auto's directions as the Korean stock navigation shows them: the picture numbers of the cluster and the HUD list, the near turn
  * picture with its side streets, direction and distance bar, and what stands while the phone has no right distance yet.
  *
- * Android Auto comes in through KorAa. For CarPlay, DiPO e/u.a calls, for each route guidance update: name() with the road's name, then (e/u.kor) route(), row() for the turn ahead and
- * up to two after it, and show(), which sends the frames. e/u.clearRoute calls end() and over(). The route comes on one thread and the end of a
- * session on another, so all of them are synchronized.
+ * KorAa calls, for each update: name() with the road's name, then route(), row() for the turn ahead and up to two after it, and show(), which
+ * sends the frames; end() and over() at the end of a guidance. The route comes on one thread and the end of a session on another, so all of them
+ * are synchronized. CarPlay's directions are epp/KorTbt's. 0.3.0 (approval 198): what only CarPlay's route had is out.
  */
 public final class KorTurn {
     private static final String TAG = "EPP-TBT";
 
-    /** iAP2 route guidance states */
-    private static final int GUIDING = 1, ARRIVED = 2, LOADING = 3, REROUTING = 5, TO_ROUTE = 6;
-    /** Android Auto's rerouting (KorAa): the stock's picture for it. iAP2 has no such state */
+    /** the route's state (KorAa): it runs, the destination is reached, the phone looks for another way */
+    private static final int GUIDING = 1, ARRIVED = 2;
     static final int REROUTING_AA = 16;
     private static final int RESEARCH = 10;
     /** row's between: there is such a turn, but how far after the one before it is not known */
@@ -66,11 +65,11 @@ public final class KorTurn {
     private static final long FILL_MS = 3000L, HOLD_MS = 180000L;
     /** a new turn's distance equal to the old one's is believed after this; a fee in place of a toll gate's name */
     private static final long PUT_MS = 2000L, TOLL_MS = 10000L;
-    /** the way to the destination: up by more, or down by more than a car goes, is not the way along this stretch */
     /** guidance that ends this close to the destination has arrived: Naver Map ended it with 0 to 49 m left, or with 113 m and more */
     private static final int ARRIVED_TRIP_M = 60;
     /** the flag stands as long as on CarPlay (KorTbt.FLAG_MS, approval 151); the stock's stood for 2.9 to 3.8 s */
     static final long FLAG_MS = 10000L;
+    /** the way to the destination: up by more, or down by more than a car goes, is not the way along this stretch */
     private static final int TRIP_UP_M = 50, TRIP_STEP_M = 30, TRIP_MPS = 60;
 
     static final class Row {
@@ -126,7 +125,7 @@ public final class KorTurn {
         state = routeState;
         trip = toDestination > 0 && toDestination < 100000000 ? toDestination : -1;
         if (trip > 0) tripLeft = trip;
-        metres = toTurn;
+        metres = Math.max(toTurn, 0);
         told = text == null ? "" : text;
         rows[0] = rows[1] = rows[2] = null;
     }
@@ -171,18 +170,13 @@ public final class KorTurn {
 
     // ---- the frames
 
-    /** the last update: the phone's distance (dist in the cluster's unit, below 0 none) counts when the route has no metres */
-    public static synchronized void show(NavigationCluster c, int icon, boolean miles, float dist, int unit) {
-        show(c, icon, miles, dist, unit, System.nanoTime() / 1000000L);
-    }
-
-    static synchronized void show(NavigationCluster c, int icon, boolean miles, float dist, int unit, long now) {
+    /** the update as it is now; icon: the picture without a turn, or when the turn fails */
+    static synchronized void show(NavigationCluster c, int icon, boolean miles, long now) {
         if (c == null) return;
         if (flag) {
             if (now - flagAt < FLAG_MS && !leaves()) return;
             lower();
         }
-        if (metres <= 0) metres = dist > 0f ? inMetres(dist, unit) : 0;
         Shot s;
         try {
             s = rows[0] == null ? plain(icon) : turn(now);
@@ -310,7 +304,7 @@ public final class KorTurn {
     // ---- distances
 
     /** cluster units */
-    private static final int M = 0, KM = 1, MILES = 2, FEET = 3, YARDS = 4;
+    private static final int M = 0, KM = 1, MILES = 2, FEET = 3;
     /** {unit, tenths, whole}: no distance, as the stock gives it */
     private static final int[] NO_PARTS = {15, 15, 65535};
 
@@ -341,17 +335,6 @@ public final class KorTurn {
         int u = (int) d[1], tenths = Math.round(d[0] * 10f);
         boolean whole = u == M || u == FEET;
         return new int[] {u, whole ? 0 : tenths % 10, Math.min(tenths / 10, 4095)};
-    }
-
-    private static int inMetres(float d, int unit) {
-        switch (unit) {
-            case M: return (int) d;
-            case KM: return Math.round(d * 1000f);
-            case MILES: return Math.round(d * 1609.344f);
-            case FEET: return Math.round(d * 0.3048f);
-            case YARDS: return Math.round(d * 0.9144f);
-            default: return 0;
-        }
     }
 
     // ---- the turn
@@ -397,31 +380,31 @@ public final class KorTurn {
             if (now - zeroAt < ZERO_MS) return prev;
         }
         if (!going && (m > 0 || told.length() > 0) && !(m == staleM && told.equals(stale))) going = true;
+        boolean stop = stopping;
         stopping = false;
-        if (state == LOADING || state == REROUTING) {
-            drop();
-            return search();
-        }
         if (state == REROUTING_AA) {
             drop();
             return new Shot(RESEARCH, RESEARCH, 0, 0, 0, 0, true, "");
         }
-        if (state == TO_ROUTE || state == GUIDING && !going) {
+        if (state == GUIDING && !going) {
             // no distance yet: nothing to show, as the stock shows no turn before the car is on the route
             drop();
-            if (state == GUIDING && now - endAt > END_QUIET_MS) {
+            if (now - endAt > END_QUIET_MS) {
                 if (blankAt < 0) blankAt = now;
                 if (now - blankAt >= BLANK_MS) return search();
             }
             // a new route right after a guidance that ended far from the destination: the phone looks for another way
-            if (state == GUIDING && rerouting && now - endAt <= REROUTE_MS) return search();
+            if (rerouting && now - endAt <= REROUTE_MS) return search();
             return new Shot(0, 0, 0, 0, 0, 0, m > 0 || told.length() > 0, "");
         }
         rerouting = false;
         blankAt = -1;
         guided = r.index;
         // the turn shown at 0 m for a moment: neither its own distance nor a new turn's
-        if (state == GUIDING && m == 0 && k == key && prev != null) return prev;
+        if (state == GUIDING && m == 0 && k == key && prev != null) {
+            stopping = stop; // 0.3.1 (approval 222): still ahead when it is a stopover: the next one's number counts on from it
+            return prev;
+        }
 
         boolean same = was != null && state == GUIDING && wasOwn && r.index != was.index && r.same(was) && text.trim().length() > 0
                 && wasM > LAST_M && m <= wasM && wasM - m <= CARRY_M && r.between > 0 && wasM - r.between <= CARRY_M;
@@ -437,7 +420,7 @@ public final class KorTurn {
             tollAt = now;
         } else if (k != tollKey) tollKey = -1;
         boolean rest = !arrived && !toll && r.side == 0 && r.junction == 0 && KorWords.rest(r.type, text);
-        int[] f = arrived || toll || rest || r.junction != 0 || r.side != 0 ? null : KorWords.facility(r.type, text);
+        int[] f = arrived || toll || rest || r.junction != 0 || r.side != 0 ? null : KorStruct.facility(r.type, text);
         stopping = !arrived && !toll && f == null && stop(r);
         int far = arrived ? KorRules.ARRIVED : toll ? KorRules.TOLL : f != null ? f[0] : rest ? REST : stopping ? stopFar(stops + 1) : picture(r);
         // {picture, bit of the way out, direction}
@@ -572,7 +555,7 @@ public final class KorTurn {
         int p = farOf(r, passed);
         KorMap.Found m = nextAsked() == r ? KorMap.next(r) : null;
         if (m == null || m.far == 0) return p;
-        int[] f = KorWords.facility(r.type, r.text());
+        int[] f = KorStruct.facility(r.type, r.text());
         return f == null || m.far >= 81 && m.far <= 91 && under(f[0]) == under(m.far) ? m.far : p;
     }
 
@@ -585,10 +568,6 @@ public final class KorTurn {
     }
 
     /** guidance is over */
-    public static synchronized void end() {
-        end(System.nanoTime() / 1000000L);
-    }
-
     static synchronized void end(long now) {
         reached = state == ARRIVED || state == GUIDING && going && tripLeft > 0 && tripLeft <= ARRIVED_TRIP_M;
         tripLeft = -1;
@@ -720,7 +699,6 @@ public final class KorTurn {
 
     /** this update is a new guidance's, not the last one's repeated */
     private static boolean leaves() {
-        if (state == LOADING || state == REROUTING || state == TO_ROUTE) return true;
         if (state != GUIDING) return false;
         return trip > 0 ? trip > ARRIVED_TRIP_M : metres > 0 && !(metres == staleM && told.equals(stale));
     }
@@ -913,7 +891,7 @@ public final class KorTurn {
         String text = r.text();
         if (r.junction == 0 && KorWords.ahead(r.type) && KorWords.toll(text)) return KorRules.TOLL;
         if (r.junction == 0 && r.side == 0) {
-            int[] f = KorWords.facility(r.type, text);
+            int[] f = KorStruct.facility(r.type, text);
             if (f != null) return f[0];
             if (KorWords.rest(r.type, text)) return REST;
         }
