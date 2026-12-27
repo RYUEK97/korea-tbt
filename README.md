@@ -21,6 +21,8 @@
 > | [Enable Wireless Features](https://github.com/xwtk/wireless.projection) (`wireless.projection`) | 2.0.10 이상 (위 패키지 1.0.27이 요구) |
 >
 > **함께 쓸 수 없어 먼저 지워야 하는 것:** Turn-by-Turn (`projection.turn-by-turn`), K7 TBT (`k7.tbt`), Enhanced Phone Projection 3.x (`enhanced.projection`)
+>
+> **HMG-API 1.1.0은 함께 설치하지 않는 것을 권합니다.** Korea TBT와 직접 충돌하지는 않지만, 위의 `projection.carplay-aa`가 있으면 HMG-API의 설치나 제거가 중간에 멈출 수 있습니다. [자세한 내용](docs/install.md#hmg-api를-쓰는-차)
 
 <p align="center"><img src="dev/package/files/icon.png" width="128" alt="Korea TBT 아이콘"></p>
 
@@ -130,6 +132,6 @@ Korea TBT는 먼저 길을 열어 주신 분들 덕분에 만들 수 있었습�
 <details>
 <summary>English summary</summary>
 
-Korea TBT is a [NEMESIS](https://github.com/xwtk/hmg_nemesis) package for Korean-market Hyundai, Kia and Genesis Gen5W head units. It shows CarPlay and Android Auto turn-by-turn guidance on the instrument cluster and the HUD the way the built-in navigation does. **Version 0.1.1 is a beta: it has not been tested in any car yet, only on a PC.** Guidance may be wrong, so always follow the road and its signs. It was made by vibe coding: the owner directs and approves, and an AI (Claude) writes the code. Use it at your own risk. Licensed under AGPL-3.0; see [NOTICE.md](NOTICE.md) for the projects it builds on.
+Korea TBT is a [NEMESIS](https://github.com/xwtk/hmg_nemesis) package for Korean-market Hyundai, Kia and Genesis Gen5W head units. It shows CarPlay and Android Auto turn-by-turn guidance on the instrument cluster and the HUD the way the built-in navigation does. **Version 0.1.1 is a beta: it has not been tested in any car yet, only on a PC.** Guidance may be wrong, so always follow the road and its signs. It was made by vibe coding: the owner directs and approves, and an AI (Claude) writes the code. Use it at your own risk. Installing HMG-API 1.1.0 alongside it is not recommended: with `projection.carplay-aa` 1.0.27 present, installing or uninstalling HMG-API can stop halfway ([#477](https://github.com/Open-HMG/HMG-API/issues/477)). Licensed under AGPL-3.0; see [NOTICE.md](NOTICE.md) for the projects it builds on.
 
 </details>
