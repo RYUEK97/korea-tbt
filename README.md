@@ -11,6 +11,17 @@
 >
 > **BETA: this version has not been tested in any car yet.** Guidance may be wrong. Always follow the road and its signs. Use at your own risk.
 
+> [!IMPORTANT]
+> **설치하기 전에 아래 세 가지가 차에 있어야 합니다.**
+>
+> | 필요한 것 | 버전 |
+> | --- | --- |
+> | [NEMESIS](https://github.com/xwtk/hmg_nemesis) | **1.18.0 이상** |
+> | [Wireless CarPlay and Improved Android Auto](https://github.com/xwtk/projection.carplay-aa) (`projection.carplay-aa`) | 1.0.0 이상 (1.0.27로 시험) |
+> | [Enable Wireless Features](https://github.com/xwtk/wireless.projection) (`wireless.projection`) | 2.0.10 이상 (위 패키지 1.0.27이 요구) |
+>
+> **함께 쓸 수 없어 먼저 지워야 하는 것:** Turn-by-Turn (`projection.turn-by-turn`), K7 TBT (`k7.tbt`), Enhanced Phone Projection 3.x (`enhanced.projection`)
+
 <p align="center"><img src="dev/package/files/icon.png" width="128" alt="Korea TBT 아이콘"></p>
 
 # Korea TBT
@@ -62,7 +73,7 @@ flowchart LR
 
 ## 빠른 설치
 
-NEMESIS 1.18.0 이상과 `projection.carplay-aa`가 필요합니다.
+NEMESIS 1.18.0 이상, `projection.carplay-aa`, `wireless.projection`이 필요합니다.
 
 1. Turn-by-Turn, K7 TBT, Enhanced Phone Projection 3.x가 있으면 먼저 지우고 헤드유닛을 다시 켭니다.
 2. [Releases](../../releases)에서 USB 설치 zip을 받아 USB 맨 위에 풀고 NEMESIS에서 설치합니다.
