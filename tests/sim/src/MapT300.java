@@ -13,7 +13,7 @@ public class MapT300{static int bad;static ByteArrayOutputStream log=new ByteArr
  static void place(double e,double n)throws Exception{TurnCheck.place(lat(n),lon(e),MapRead.now());Thread.sleep(1000);}
  /** right turn "가나대로" from 300 m to 10 m, then the car goes off at so many degrees; next: the phone goes on to a later turn */
  static List<String> drive(int idx,double off,boolean next,boolean rec)throws Exception{MapT11.rest();Thread.sleep(130000);for(int i=0;i<2;i++)TurnCheck.place(lat(5000+i),lon(0),MapRead.now());log.reset();MapRead.places=KorTbt.places=rec;MapT11.idx=idx;List<String> a=new ArrayList<>();
-  for(int m=300;m>=10;m-=10){a.add(Arrays.toString(MapT11.frame(67,2,m,"가나대로")));names();if(rec)place(0,-m);}
+  for(int m=300;m>=10;m-=10){a.add(Arrays.toString(MapT11.frame(67,2,m,"가나대로")));names();if(rec)place(0,-m);else Thread.sleep(1000);}
   double r=Math.toRadians(off);if(rec)for(int m=10;m<=120;m+=10)place(m*Math.sin(r),m*Math.cos(r));
   if(next){MapT11.idx=idx+3;MapT11.at(100);MapT11.frame(67,2,250,"다라로");}return a;}
  public static void main(String[] z)throws Exception{MapRead.Guard g=MapRead.Guard.open(Sim.c);g.begin();g.active();Sim.set("guard",g);Sim.set("ctx",MapT11.c);KorTbt.heading(0);MapT11.gap=420;android.util.Log.out=new PrintStream(log,true,"UTF-8");

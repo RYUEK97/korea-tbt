@@ -3,10 +3,10 @@ import android.content.*;import java.util.*;
 /** 0.3.0, approval 212: Android Auto's question (epp/KorNavi.map, KorMap's line) through the real epp/MapRead and its answer back, both ends of the
  *  build itself: a change of one end alone shows here. The line: "2 turn far near streets direction road arrow roadtype linktype", then the next turn's */
 public class JoinAA{static int bad;static Intent asked;
- static Context c=new Context(){@Override public void sendBroadcast(Intent i){try{if(i.action.equals("epp.tbt.MAP")){asked=i;Sim.ask(i);}else{BroadcastReceiver b=all.get(i.action);if(b!=null)b.onReceive(this,i);}}catch(Exception e){throw new RuntimeException(e);}}};
+ static Context c=new Context(){@Override public void sendBroadcast(Intent i){try{if(i.action.equals("epp.tbt.MAP")){asked=i;Sim.ask(i);if(Sim.LATE>0)SimClock.sleep(Sim.LATE+1); /* KorNavi waits for real */ }else{BroadcastReceiver b=all.get(i.action);if(b!=null)b.onReceive(this,i);}}catch(Exception e){throw new RuntimeException(e);}}};
  static void q(String what,double at,String line,String want)throws Exception{for(MapLib.L l:MapLib.R){double[] a=MapLib.N.get(l.a),b=MapLib.N.get(l.b);if(l.a.startsWith("m")&&l.b.startsWith("m")&&a[1]<=at&&b[1]>at){MapLib.at=l.id;MapLib.dir=1;MapLib.along=at-a[1];}}
-  Intent g=new Intent("x");String X="com.hkmc.telematics.gis.extra.";g.putExtra(X+"LAT",Sim.lat(at)).putExtra(X+"LON",127.0);g.putExtra(X+"HEADING",0);MapRead.position(g);
-  String r="";for(int k=0;k<3;k++){r=KorNavi.map(line,50,3000);SimClock.sleep(1000);}ck(what,r,want);}
+  Intent g=new Intent("x");String X="com.hkmc.telematics.gis.extra.";g.putExtra(X+"LAT",Sim.lat(at)).putExtra(X+"LON",127.0);g.putExtra(X+"HEADING",0);
+  String r="";for(int k=0;k<3;k++){MapRead.position(g);r=KorNavi.map(line,50,3000);SimClock.sleep(1000);}ck(what,r,want);}
  static void ck(String what,Object got,Object want){boolean ok=String.valueOf(got).equals(String.valueOf(want));System.out.println((ok?"  ok   ":"  WRONG ")+what+"  ["+got+(ok?"":"], not ["+want)+"]");if(!ok)bad++;}
  public static void main(String[] z)throws Exception{
   MapRead.places=Boolean.FALSE;KorRaw.on=Boolean.FALSE;MapRead.Guard g=MapRead.Guard.open(c);g.begin();g.active();Sim.set("guard",g);Sim.set("ctx",c);
