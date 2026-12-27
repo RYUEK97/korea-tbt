@@ -1,11 +1,21 @@
+# ⚠️ 베타버전입니다. 아직 차에서 테스트하지 못했습니다
+
+> [!CAUTION]
+> **0.0.2는 어떤 차에서도 실제로 돌려 보지 않은 베타버전입니다.** PC 시험만 마쳤습니다.
+>
+> - 틀린 안내가 나오거나, 계기판·HUD·순정 내비가 이상하게 동작할 수 있습니다.
+> - 안내가 표지판이나 실제 도로와 다르면 **반드시 표지판과 도로를 따르세요.**
+> - 순정 앱의 동작을 바꾸는 패키지입니다. 되돌리는 법을 [먼저 읽고](docs/install.md#지우기-되돌리기) 설치하세요. 설치와 사용의 책임은 설치하는 분에게 있습니다.
+>
+> 바탕이 된 개인용 판은 기아 K7 한 대에서 썼습니다. 안드로이드 오토는 그 판에도 없던 기능이라 차에서 확인한 적이 없습니다.
+>
+> **BETA: this version has not been tested in any car yet.** Guidance may be wrong. Always follow the road and its signs. Use at your own risk.
+
 <p align="center"><img src="dev/package/files/icon.png" width="128" alt="Korea TBT 아이콘"></p>
 
 # Korea TBT
 
 카플레이와 안드로이드 오토의 길안내를 현대, 기아, 제네시스 Gen5W의 **계기판과 HUD에 순정 내비처럼** 보여 주는 [NEMESIS](https://github.com/xwtk/hmg_nemesis) 패키지입니다.
-
-> [!WARNING]
-> **0.0.2는 시험판이고, 이 판은 아직 어떤 차에서도 확인하지 않았습니다.** 바탕이 된 개인용 판을 K7 한 대에서 썼습니다. 안드로이드 오토는 PC 시험만 했습니다. 순정 앱의 동작을 바꾸는 패키지이며, 설치와 사용의 책임은 설치하는 분에게 있습니다.
 
 [설치](docs/install.md) · [설정](docs/settings.md) · [기록과 개인정보](docs/privacy.md) · [바뀐 내용](CHANGELOG.md) · [빌드](docs/build.md) · [참여하기](CONTRIBUTING.md)
 
@@ -102,6 +112,6 @@ Korea TBT는 먼저 길을 열어 주신 분들 덕분에 만들 수 있었습�
 <details>
 <summary>English summary</summary>
 
-Korea TBT is a [NEMESIS](https://github.com/xwtk/hmg_nemesis) package for Korean-market Hyundai, Kia and Genesis Gen5W head units. It shows CarPlay and Android Auto turn-by-turn guidance on the instrument cluster and the HUD the way the built-in navigation does. Version 0.0.2 is a test release: this build has not been checked in any car yet, and Android Auto has only been tested on a PC. It was made by vibe coding: the owner directs and approves, and an AI (Claude) writes the code. Use it at your own risk. Licensed under AGPL-3.0; see [NOTICE.md](NOTICE.md) for the projects it builds on.
+Korea TBT is a [NEMESIS](https://github.com/xwtk/hmg_nemesis) package for Korean-market Hyundai, Kia and Genesis Gen5W head units. It shows CarPlay and Android Auto turn-by-turn guidance on the instrument cluster and the HUD the way the built-in navigation does. **Version 0.0.2 is a beta: it has not been tested in any car yet, only on a PC.** Guidance may be wrong, so always follow the road and its signs. It was made by vibe coding: the owner directs and approves, and an AI (Claude) writes the code. Use it at your own risk. Licensed under AGPL-3.0; see [NOTICE.md](NOTICE.md) for the projects it builds on.
 
 </details>
