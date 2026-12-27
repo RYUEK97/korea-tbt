@@ -46,3 +46,4 @@ cd "$D/wifi"; rm -rf cls k.dex; mkdir cls
 java_ wifi *.java; step wifi-dx dalvik-exchange --dex --output=k.dex cls; [ -s k.dex ] || { echo "build.sh: no wifi k.dex" >&2; exit 1; }
 
 cd "$D"; rm -rf pkg; mkdir pkg; cd pkg; python3 ../make.py
+python3 ../access.py files/porter/delta/*.delta
