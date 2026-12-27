@@ -1210,7 +1210,8 @@ public final class KorTbt {
 
     /**
      * 0.3.0 (approval 195): "guidance 0/1" as the phone's guidance begins and ends (e/u.nR and nS), as epp/KorNavi does for Android Auto: with the
-     * drive recorder off svc/record.sh goes by this line alone and need not read the app's own ones
+     * drive recorder off svc/record.sh goes by this line alone and need not read the app's own ones. 0.3.1 (approval 223): with the guidance
+     * switched off (tbt=0), where neither runs, from the phone's state in e/u.a itself, and from e/u.disconnected
      */
     public static synchronized void guiding(boolean on) {
         int n = on ? 1 : 0;

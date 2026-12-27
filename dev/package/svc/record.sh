@@ -190,7 +190,8 @@ sum_line() {
 # 1.7.2 (approvals 66, 68): whether a guidance runs, from the lines: the phone's (mRouteGuidanceState not 0) or the car's own (its turn
 # picture neither 0 nor the compass 8; the search picture 9 alone, as for 2 s after the car starts, changes nothing), or Android Auto's
 # (0.0.1, epp/KorNavi: "aa guidance 0/1"). nav, stk, aa: 0 or 1. 0.3.0 (approval 195): with the recorder off the phone's comes from our own
-# line of a start or an end alone (epp/KorTbt: "guidance 0/1"), and the phone app's many lines are not asked for at all.
+# line of a start or an end alone (epp/KorTbt: "guidance 0/1"), and the phone app's many lines are not asked for at all. 0.3.1 (approval
+# 223): that line comes with the guidance switched off (tbt=0) as well.
 # When the last of them ends the wireless fetch opens for AFTER s, when one starts it closes (svc/logs.sh; the car's own navigation has
 # no end signal: its picture goes to 8). Not for lines from before the recorder started (logcat gives its buffer first).
 ofnow() { # <a line's minute of the day>: within a minute of the clock (K7_ANY: any, for the tests)

@@ -380,6 +380,7 @@ public final class KorTurn {
             if (now - zeroAt < ZERO_MS) return prev;
         }
         if (!going && (m > 0 || told.length() > 0) && !(m == staleM && told.equals(stale))) going = true;
+        boolean stop = stopping;
         stopping = false;
         if (state == REROUTING_AA) {
             drop();
@@ -400,7 +401,10 @@ public final class KorTurn {
         blankAt = -1;
         guided = r.index;
         // the turn shown at 0 m for a moment: neither its own distance nor a new turn's
-        if (state == GUIDING && m == 0 && k == key && prev != null) return prev;
+        if (state == GUIDING && m == 0 && k == key && prev != null) {
+            stopping = stop; // 0.3.1 (approval 222): still ahead when it is a stopover: the next one's number counts on from it
+            return prev;
+        }
 
         boolean same = was != null && state == GUIDING && wasOwn && r.index != was.index && r.same(was) && text.trim().length() > 0
                 && wasM > LAST_M && m <= wasM && wasM - m <= CARRY_M && r.between > 0 && wasM - r.between <= CARRY_M;

@@ -346,6 +346,20 @@ public final class KorTest {
         is("stopovers", c.pic + " " + c.list[3], "115 118");
         say(1, 4300, 680, t(4, 12, 0, 700, "", "경유지"));
         is("the second", c.pic, 118);
+        // 0.3.1 (approval 222): the stopover once more with 0 m: the one after it keeps its number, in the list too, and so does a third
+        for (int third = 0; third < 2; third++) {
+            fresh();
+            Object[] s1 = t(3, 12, 0, 0, "", "경유지"), s2 = t(4, 12, 0, 700, "", "경유지"), s3 = t(5, 12, 0, 900, "", "경유지");
+            Object[][] l = third == 0 ? new Object[][] {s1, s2} : new Object[][] {s1, s2, s3};
+            say(1, 5000, 40, l);
+            String before = c.pic + " " + Arrays.toString(c.list);
+            for (int i = 0; i < 3; i++) {
+                say(1, 5000, 0, l);
+                is("a stopover repeated at 0 m, " + l.length + " rows", c.pic + " " + Arrays.toString(c.list), before);
+            }
+            say(1, 4300, 680, s2);
+            is("the second after 0 m", c.pic, 118);
+        }
     }
 
     /** e/u.clearRoute */

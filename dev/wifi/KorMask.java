@@ -116,7 +116,9 @@ public final class KorMask {
         // 0.3.0 (approval 210): two letters are a name too, and a name of an XML file has its marks written out
         String plain = n.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&#39;", "'").replace("&amp;", "&");
         if (!plain.equals(n)) name(plain);
-        if (n.length() < 2 || n.length() > 64 || NAMES.size() >= 64 || n.contains(GONE) || COMMON.matcher(n).matches()) return;
+        // 0.3.1 (approval 224): and so is a single letter, "x" as well; a single mark or digit is not
+        boolean letter = n.length() == 1 && Character.isLetter(n.charAt(0));
+        if (!letter && (n.length() < 2 || n.length() > 64 || n.contains(GONE) || COMMON.matcher(n).matches()) || NAMES.size() >= 64) return;
         NAMES.add(n);
     }
 
@@ -207,7 +209,9 @@ public final class KorMask {
         {"D Wifi: ssid: MyHomeNet, psk=secret99 channel 36", "MyHome|secret99|36", "ssid"},
         {"D Wifi: joined MyHomeNet again", "MyHome", "joined *** again"},
         {"D BTCMService: deviceName=minsu state 2", "minsu", "deviceName"},
-        {"D BTCMService: minsu connected, com.minsu.app stays", " minsu ", "connected, com.minsu.app stays"},
+        // 0.3.1 (approval 225): "minsu" stands first in its line; until 0.3.0 it was looked for with a space before it, which no line has there
+        {"D BTCMService: deviceName=minsu, state 2", "minsu", "deviceName=***, state 2"},
+        {"D BTCMService: minsu connected, com.minsu.app stays", "minsu connected", "*** connected, com.minsu.app stays"},
         {"D Wifi: ssid: myhome, hidden=false", "myhome", "hidden=false"},
         {"D BTCMService: remote_name = kim.phone, class 5a", "kim|phone", "class 5a"},
         {"D BTCMService: friendlyName: null, name=audio", GONE, "friendlyName: null, name=audio"},
@@ -219,6 +223,9 @@ public final class KorMask {
         {"D BTCMService: linked Tom & Jane now", "Tom|Jane", "linked *** now"},
         {"D BTCMService: friendlyName=QX, state 2", "QX", "friendlyName=***, state 2"},
         {"D BTCMService: linked QX now, com.b.QXtra stays", "QX now", "linked *** now, com.b.QXtra stays"},
+        // 0.3.1 (approval 224): a name of one letter, only by itself
+        {"D BTCMService: friendlyName=J, state 2", "J", "friendlyName=***, state 2"},
+        {"D BTCMService: linked J now, com.b.J and Jx stay", "J now", "linked *** now, com.b.J and Jx stay"},
         {"I Iap2Service: serial F2LXK1ABCD12 imei 351234567890123", "F2LX|3512", "serial"},
         {"I ActivityManager: START u0 {act=android.intent.action.VIEW dat=tel:01012345678 cmp=com.a.b/.C}", "0101|tel:", "act=android.intent.action.VIEW"},
         {"I Iap2Service: mail minsu.kim@pskhome.com sent", "minsu|kim|home", "mail ***"},

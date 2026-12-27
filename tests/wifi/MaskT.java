@@ -63,7 +63,8 @@ public final class MaskT {
     static String own() {
         String n;
         if (met.size() < 60 && r.nextInt(50) == 0) {
-            n = r.nextInt(3) == 0 ? pick("x", "q", "z") + of(ABC, 6) : r.nextInt(2) == 0 ? "Net" + of(ABC, 5) + of("123456789", 3) : of(ABC, 4) + "." + pick("q", "z") + of(ABC, 5);
+            // 0.3.1 (approval 224): of one letter too
+            n = r.nextInt(8) == 0 ? pick("j", "k", "J", "K", "X") : r.nextInt(3) == 0 ? pick("x", "q", "z") + of(ABC, 6) : r.nextInt(2) == 0 ? "Net" + of(ABC, 5) + of("123456789", 3) : of(ABC, 4) + "." + pick("q", "z") + of(ABC, 5);
             met.add(n);
         } else if (met.isEmpty()) return own();
         else n = met.get(r.nextInt(met.size()));
@@ -156,7 +157,8 @@ public final class MaskT {
             String body = got.substring(got.indexOf(": ") + 2);
             for (String x : secret) {
                 met2++;
-                if (!body.contains(x)) continue;
+                // one letter: as a word of its own, others have it in them
+                if (x.length() == 1 ? !java.util.regex.Pattern.compile("(?<!\\w)" + x + "(?!\\w)").matcher(body).find() : !body.contains(x)) continue;
                 if (through++ < 20) System.out.println("WRONG " + KIND[k] + ": \"" + x + "\" came through: " + t + " -> " + body);
                 kinds.merge(KIND[k], 1, Integer::sum);
             }
