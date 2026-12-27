@@ -187,7 +187,7 @@ public final class KorTurn {
         try {
             s = rows[0] == null ? plain(icon) : turn(now);
         } catch (RuntimeException e) {
-            Log.i(TAG, "turn failed: " + e);
+            Log.i(TAG, "turn failed: " + e + KorErr.at(e));
             s = plain(icon);
         }
         prev = s;
@@ -199,6 +199,7 @@ public final class KorTurn {
             NavigationCluster.CrossroadName n = new NavigationCluster.CrossroadName();
             n.name = s.name;
             c.updateTPCrossroadName(n);
+            KorRaw.name(s.name);
             sent = s.name;
         }
         frame(c, s, miles);
@@ -654,6 +655,7 @@ public final class KorTurn {
         NavigationCluster.CrossroadName n = new NavigationCluster.CrossroadName();
         n.name = flagName;
         c.updateTPCrossroadName(n);
+        KorRaw.name(flagName);
         flagFrame(c);
         byte[] w;
         try {
@@ -698,6 +700,7 @@ public final class KorTurn {
         NavigationCluster.CrossroadName e = new NavigationCluster.CrossroadName();
         e.name = "";
         c.updateTPCrossroadName(e);
+        KorRaw.name("");
         clear(c);
         byte[] b = new byte[2];
         b[0] = (byte) 0xf2;

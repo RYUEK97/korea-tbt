@@ -21,4 +21,8 @@ public class M181{static int bad;static void ck(String w,boolean ok,String g){Sy
   lay(60,-90);g=go(440,0);ck("116 no junction at that distance after the bend: none",g.startsWith("none"),g);
   lay(20,-90);g=go(370,0);ck("116 up to 30 degrees: as before, nothing told",g.equals("at 370 matched-hop-1"),g);
   lay(20,-30);g=go(370,0);ck("116 two alike: ended, as before",g.equals("none ambiguous-forward-continuation bend 20/30 stop"),g);
+  // 0.1.1, approval 190: the junctions a walk came to, metres from the car and roads there
+  lay(60,-90);go(440,0);g=StockMapLookahead.nodes+" to "+Math.round(StockMapLookahead.reached);ck("190 none at that distance: the fork and the junction it came to, and how far",g.equals(" 300/3 370/3 to 570"),g);
+  lay(60,-79);go(370,0);g=StockMapLookahead.nodes+" to "+Math.round(StockMapLookahead.reached);ck("190 ended at the fork: that one",g.equals(" 300/3 to 300"),g);
+  StockMapLookahead.find(null,1,127,37,100,1,0,RD);g=StockMapLookahead.nodes+" to "+Math.round(StockMapLookahead.reached);ck("190 not begun: nothing of the walk before",g.equals(" to -1"),g);
   System.out.println(bad==0?"M181 ok":"M181 "+bad+" WRONG");System.exit(bad==0?0:1);}}

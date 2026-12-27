@@ -99,6 +99,7 @@ public final class KorTest {
         KorAaTest.run();
         ForkTest.run();
         NaviTest.run();
+        RawTest.run();
         System.out.println(checks + " checks, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }
