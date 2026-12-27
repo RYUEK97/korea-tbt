@@ -69,6 +69,21 @@ public final class KorOneStore {
         return a;
     }
 
+    /** 0.3.2 (approval 226): a switch that is off without a line in the settings file */
+    static boolean on(String key) {
+        try {
+            BufferedReader b = new BufferedReader(new InputStreamReader(new FileInputStream(set), "UTF-8"));
+            try {
+                for (String l; (l = b.readLine()) != null;) if (l.trim().equals(key + "=1")) return true;
+            } finally {
+                b.close();
+            }
+        } catch (IOException e) {
+            // nothing chosen: off
+        }
+        return false;
+    }
+
     /** the phone that has the link now, for the page: boot id, this app's pid, address, name; addr null: none */
     public static void now(File f, int pid, String addr, String name) {
         try {

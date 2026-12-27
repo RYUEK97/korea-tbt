@@ -63,7 +63,7 @@ if [ -n "$1" ]; then
         tbt_syslog=0)
             sh "$H/../svc/syslog.sh" off >/dev/null 2>&1 && exit 0
             print -r -- "시스템 로그를 끄지 못했습니다"; exit 1 ;;
-        tbt=[01]|tbt_map=[01]|tbt_side=[01]|tbt_lane_words=[01]|tbt_lane_ahead=[01]|tbt_angle=[01]|tbt_one=[01]|tbt_record=[01]|tbt_units=[012]|tbt_offset=[0-4]) ;;
+        tbt=[01]|tbt_map=[01]|tbt_side=[01]|tbt_lane_words=[01]|tbt_lane_ahead=[01]|tbt_angle=[01]|tbt_one=[01]|tbt_offer=[01]|tbt_record=[01]|tbt_units=[012]|tbt_offset=[0-4]) ;;
         carplay_scale=*|aa_scale=*)
             size_no "$1" "$2"; v=$V
             [ -n "$v" ] || { print -r -- "이 크기는 쓸 수 없습니다"; exit 1; } ;;
@@ -77,8 +77,10 @@ for k in tbt tbt_map tbt_side tbt_lane_words tbt_lane_ahead tbt_angle tbt_one; d
     field "$S" $k
     [ "${V%%[!0-9]*}" = 0 ] && print -r -- "$k=0" || print -r -- "$k=1"
 done
-field "$S" tbt_record # 이것만 값이 없으면 꺼짐
-[ "${V%%[!0-9]*}" = 1 ] && print -r -- "tbt_record=1" || print -r -- "tbt_record=0"
+for k in tbt_offer tbt_record; do # 이 둘은 값이 없으면 꺼짐
+    field "$S" $k
+    [ "${V%%[!0-9]*}" = 1 ] && print -r -- "$k=1" || print -r -- "$k=0"
+done
 [ -e "${K7_SD:-/data/nemesis/tbt-syslog}/.on" ] && print -r -- "tbt_syslog=1" || print -r -- "tbt_syslog=0"
 field "$S" tbt_units; V=${V%%[!0-9]*}
 case $V in 1|2) ;; *) V=0 ;; esac

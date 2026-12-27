@@ -3,7 +3,7 @@
 
 aa/HKMC_GPM.base.delta is what projection.turn-by-turn 1.4.6 (xwtk, AGPL-3.0) changes in the app's own classes, with the calls into epp/KorAa,
 epp/KorTurn and epp/KorFork, changed for Korea TBT on 2026-12-26 (GpmNaviTBTManager: updateTBTInfo, onNextTurn, setDistanceValue, onStatus, onAhead,
-onAheadEnd, onUnitTick, scheduleUnitTick, releaseGuidance, sendLanes, clearHudExtras) and 2026-12-27 (onStatus: the arrival flag again; resendDest,
+onAheadEnd, onUnitTick, scheduleUnitTick, releaseGuidance, sendLanes, clearHudExtras) and 2026-12-27 (onStatus: the arrival flag again; GalConnectionSession$4 onStatus and stop: epp/KorAa.heard; resendDest,
 which nothing called, left out: put it back when a package of xwtk's calls it). The added classes, epp/Gate, epp/Nav and epp/ArHud too, are all
 built here from source, and the list of members the smali uses ("R" lines) is made here.
 """

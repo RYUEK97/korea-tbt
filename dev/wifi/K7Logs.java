@@ -881,7 +881,8 @@ public final class K7Logs {
     }
 
     // ---- 1.8.2 (approval 124): this package's switches. The file is EPP's own, one <key>=<number> a line, read by the patched apps when they
-    // start, by svc/record.sh when it starts, tbt_one at every link. All but the drive records are on without a line, off with 0.
+    // start, by svc/record.sh when it starts, tbt_one and tbt_offer at every link. All but the drive
+    // records and tbt_offer are on without a line, off with 0.
     // 1.8.3 (approval 127): tbt, the guidance as a whole, and the choices below. The page in NEMESIS Manager (scripts/settings.sh) has the same.
 
     static final String SET = System.getProperty("k7.set", "/data/nemesis/epp/settings");
@@ -894,6 +895,7 @@ public final class K7Logs {
         {"tbt_lane_ahead", "전방교차로 차로 표시", "회전 전에 직진으로 지나는 교차로의 차로도 보여 줍니다. 차로를 글자로 보여 주기가 켜져 있을 때만 됩니다.", ""},
         {"tbt_angle", "회전 각도 보내기 (AR HUD용)", "회전 그림이 떠 있는 동안 도는 각도를 나침반 값으로 보냅니다. 계기판 나침반이 이상하면 끄세요.", ""},
         {"tbt_one", "내 폰만 카플레이", "등록한 폰만 무선 카플레이에 붙습니다. 등록한 폰이 없으면 모든 폰이 붙습니다.", "모든 폰이 카플레이에 붙을 수 있게 됩니다."},
+        {"tbt_offer", "카플레이 다시 연결 요청", "무선으로 연결됐는데 45초가 지나도 카플레이 화면이 안 뜨면 한 번 더 연결을 요청합니다(최대 2번). 등록한 폰만 됩니다.", "", "0"},
         {"tbt_side", "묶은 교차로 곁길을 순정처럼", "여러 지점이 묶인 교차로의 곁길을 순정 내비와 같은 순서로 골라 그립니다.", ""}};
 
     /** as the apps and the recorder read it: only its own word against the default counts */
@@ -904,7 +906,7 @@ public final class K7Logs {
 
     /** when a change counts */
     static String counts(String key) {
-        return key.equals("tbt_one") ? "다음 연결부터" : "차 시동을 다시 건 뒤부터";
+        return key.equals("tbt_one") || key.equals("tbt_offer") ? "다음 연결부터" : "차 시동을 다시 건 뒤부터";
     }
 
     /** 1.8.3 (approval 127): a setting with choices; in the file it is the number of the one chosen */

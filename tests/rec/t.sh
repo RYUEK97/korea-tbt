@@ -289,7 +289,7 @@ fresh; now boot-abc; echo tbt_record=0 > $W/settings; : > $W/feed; B2; ok "the r
 rm -f $N
 
 echo "-- 0.1.1 (approvals 189, 192, 193): the settings in log.txt, the one-phone lines, Android Auto's turns counted"
-S1="settings tbt=1 tbt_map=1 tbt_side=1 tbt_lane_words=1 tbt_lane_ahead=1 tbt_angle=1 tbt_one=1 tbt_record=1 tbt_syslog=0 tbt_units=0 tbt_offset=0"
+S1="settings tbt=1 tbt_map=1 tbt_side=1 tbt_lane_words=1 tbt_lane_ahead=1 tbt_angle=1 tbt_one=1 tbt_offer=0 tbt_record=1 tbt_syslog=0 tbt_units=0 tbt_offset=0"
 fresh; { nav 10:00:00.000 1; } > $W/feed; run
 ok "189 no line in the file but the recorder's: the defaults, once" '[ "$(grep "^settings" $W/car/*/log.txt)" = "$S1" ]'
 fresh; printf 'tbt_record=1\ntbt_offset=2\ntbt_units=1\ntbt_side=0\nother_secret=x\ncarplay_scale=1\n' > $W/settings; mkdir -p $W/switches; echo 'choices=80%|90%|100%' > $W/switches/carplay_scale; { nav 10:00:00.000 1; } > $W/feed; run

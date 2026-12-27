@@ -27,16 +27,16 @@ for x in "projection.turn-by-turn 1.8.2 conflict" "projection.turn-by-turn 1.4.6
 echo "-- 2. a first install in a car without any settings"
 fresh; ck "installs" install
 ck "no settings file is made up" '[ ! -e $S ]'
-ck "the Manager's page: seven switches on, the drive record and the system log off, the unit the car's, no sizes" 'N list --read korea.tbt > $W/l; [ $(grep -c "^type=checkbox" $W/l) = 9 ] && [ $(grep -c "^value=1" $W/l) = 7 ] && [ "$(V tbt_record) $(V tbt_syslog)" = "0 0" ] && [ "$(V tbt_units) $(V tbt_offset)" = "0 0" ] && ! grep -q "scale\|화면 크기" $W/l'
+ck "the Manager's page: seven switches on, the drive record, the system log and CarPlay offered again off, the unit the car's, no sizes" 'N list --read korea.tbt > $W/l; [ $(grep -c "^type=checkbox" $W/l) = 10 ] && [ $(grep -c "^value=1" $W/l) = 7 ] && [ "$(V tbt_record) $(V tbt_syslog) $(V tbt_offer)" = "0 0 0" ] && [ "$(V tbt_units) $(V tbt_offset)" = "0 0" ] && ! grep -q "scale\|화면 크기" $W/l'
 ck "nothing changed, nothing waits for a restart" '! grep -q "^changed=\|^pending=" $W/l'
-ck "ten switch files, all naming this package" '[ $(ls $W/epp/switches | wc -l) = 10 ] && [ $(grep -l "^package=korea.tbt$" $W/epp/switches/* | wc -l) = 10 ]'
+ck "eleven switch files, all naming this package" '[ $(ls $W/epp/switches | wc -l) = 11 ] && [ $(grep -l "^package=korea.tbt$" $W/epp/switches/* | wc -l) = 11 ]'
 # 0.0.2 (approval 163): the same names, texts, defaults, choices and "applies" in post.sh's files and on the Manager's page
 said() { sed -n "/^key=$1\$/,/^\$/p" $W/apps/korea.tbt/NEMESIS.data | grep -E "^(title|summary|default|choices|applies)=" | sed "s/^title=/name=/; /^choices=/{s/[0-9]:\([^|]*\)/\1/g; s/^/default=0\n/}" | sort; }
 ck "the switch files say what the page says" 'for k in $(ls $W/epp/switches); do said $k > $W/a; grep -v "^package=" $W/epp/switches/$k | sort > $W/b; [ $(wc -l < $W/b) -ge 4 ] && cmp -s $W/a $W/b || { echo "   $k"; diff $W/a $W/b; exit 1; }; done'
 
-# 0.1.0 (approval 186): eight rows on the first screen, the others on their pages; without sizes that page is not there
+# 0.1.0 (approval 186): eight rows on the first screen (0.3.2: tbt_offer too, while tbt_one is on), the others on their pages; without sizes that page is not there
 rows() { awk -v p="$1" '/^\[/{if(k!=""&&g==p&&t!="hidden")print k; k=substr($0,2,length($0)-2); g=t=""} /^page=/{g=substr($0,6)} /^type=/{t=substr($0,6)} END{if(k!=""&&g==p&&t!="hidden")print k}' $W/l | tr "\n" " "; }
-ck "the first screen without sizes" '[ "$(rows "")" = "tbt tbt_units tbt_offset tbt_one p_turn p_lane p_logs " ]'
+ck "the first screen without sizes" '[ "$(rows "")" = "tbt tbt_units tbt_offset tbt_one tbt_offer p_turn p_lane p_logs " ]'
 ck "the pages" '[ "$(rows p_turn)" = "tbt_map tbt_side tbt_angle " ] && [ "$(rows p_lane)" = "tbt_lane_words tbt_lane_ahead " ] && [ "$(rows p_logs)" = "tbt_record tbt_syslog syslog_clear " ]'
 
 echo "-- 3. a first install where EPP and 1.8.2 had been: the values in use come over, the file stays as it was"
@@ -45,11 +45,11 @@ ck "installs" install; ck "the file as it was" 'cmp -s $S $W/was'
 ck "the page has them at once, also before it is opened" '[ "$(V tbt) $(V tbt_units) $(V tbt_map) $(V tbt_one) $(V tbt_record) $(V tbt_side) $(V carplay_scale) $(V aa_scale)" = "1 2 0 0 1 1 120 70" ]'
 N list --read korea.tbt > $W/l; ck "the sizes show; nothing waits for a restart" '[ $(grep -c "^type=slider" $W/l) = 2 ] && grep -q "화면 크기" $W/l && ! grep -q "^pending=" $W/l'
 
-ck "the first screen's eight rows, the sizes on their page" '[ "$(rows "")" = "tbt tbt_units tbt_offset tbt_one p_turn p_lane p_size p_logs " ] && [ "$(rows p_size)" = "carplay_scale aa_scale " ]'
+ck "the first screen's eight rows (tbt_one is off: tbt_offer is not shown), the sizes on their page" '[ "$(rows "")" = "tbt tbt_units tbt_offset tbt_one p_turn p_lane p_size p_logs " ] && [ "$(rows p_size)" = "carplay_scale aa_scale " ]'
 
 echo "-- 4. a change in the Manager goes into the file, the other lines as they were"
 ck "tbt_map on" 'N set korea.tbt tbt_map 1 | grep -q ok && [ "$(tail -1 $S)" = "tbt_map=1" ] && [ $(grep -c "^tbt_map=" $S) = 1 ] && [ $(wc -l < $S) = 9 ] && grep -q "^projection_net=1$" $S && [ $(stat -c %a $S) = 644 ]'
-ck "each switch off and on" 'for k in tbt tbt_map tbt_side tbt_lane_words tbt_lane_ahead tbt_angle tbt_one tbt_record; do N set korea.tbt $k 0 >/dev/null; N set korea.tbt $k 1 > /dev/null; N set korea.tbt $k 0 >/dev/null || { echo "  $k"; exit 1; }; grep -q "^$k=0$" $S && N set korea.tbt $k 1 >/dev/null && grep -q "^$k=1$" $S || { echo "  $k"; exit 1; }; done'
+ck "each switch off and on" 'for k in tbt tbt_map tbt_side tbt_lane_words tbt_lane_ahead tbt_angle tbt_one tbt_offer tbt_record; do N set korea.tbt $k 0 >/dev/null; N set korea.tbt $k 1 > /dev/null; N set korea.tbt $k 0 >/dev/null || { echo "  $k"; exit 1; }; grep -q "^$k=0$" $S && N set korea.tbt $k 1 >/dev/null && grep -q "^$k=1$" $S || { echo "  $k"; exit 1; }; done'
 ck "the unit by its number" 'N set korea.tbt tbt_units 1 >/dev/null && grep -q "^tbt_units=1$" $S'
 ck "the distance's shift by its number, no other" 'for i in 4 1 2 3; do N set korea.tbt tbt_offset $i >/dev/null; grep -q "^tbt_offset=$i$" $S || exit 1; done; ! N set korea.tbt tbt_offset 5 2>/dev/null && N set korea.tbt tbt_offset 0 >/dev/null && grep -q "^tbt_offset=0$" $S'
 ck "lane words off: the crossroad ahead's switch is not shown" 'N set korea.tbt tbt_lane_words 0 >/dev/null; N list --read korea.tbt > $W/l; ! grep -q "^\[tbt_lane_ahead\]" $W/l && grep -q "^\[tbt_lane_words\]" $W/l; r=$?; N set korea.tbt tbt_lane_words 1 >/dev/null; [ $r = 0 ]'
@@ -96,7 +96,7 @@ touch $W/sys/kor-100001.log $W/sys/kor-100002.log.gz $W/sys/sys-100001.log.gz; c
 
 echo "-- 11. an update keeps the records and the log, a removal deletes them (approvals 138, 139)"
 P=$W/apps/korea.tbt/scripts/postun.sh; sed -i "s#/data/#$W/data/#g" $P
-data() { rm -rf $W/data; mkdir -p $W/data/nemesis/tbt-record/20260101-000000 $W/data/nemesis/tbt-syslog $W/data/nemesis/epp/switches $W/data/dalvik-cache $W/tmp; echo tbt=1 > $W/data/nemesis/epp/settings; for k in tbt tbt_units tbt_offset tbt_map tbt_side tbt_lane_words tbt_lane_ahead tbt_angle tbt_one tbt_record; do touch $W/data/nemesis/epp/switches/$k; done; touch $W/data/nemesis/epp/tbt-one $W/data/nemesis/epp/tbt-one-all $W/data/nemesis/epp/switches/logging; NOW=$W/data/data/com.daudio.app.dipo/files; mkdir -p $NOW; touch $NOW/tbt-now $NOW/tbt-now.new $NOW/other; }
+data() { rm -rf $W/data; mkdir -p $W/data/nemesis/tbt-record/20260101-000000 $W/data/nemesis/tbt-syslog $W/data/nemesis/epp/switches $W/data/dalvik-cache $W/tmp; echo tbt=1 > $W/data/nemesis/epp/settings; for k in tbt tbt_units tbt_offset tbt_map tbt_side tbt_lane_words tbt_lane_ahead tbt_angle tbt_one tbt_offer tbt_record; do touch $W/data/nemesis/epp/switches/$k; done; touch $W/data/nemesis/epp/tbt-one $W/data/nemesis/epp/tbt-one-all $W/data/nemesis/epp/switches/logging; NOW=$W/data/data/com.daudio.app.dipo/files; mkdir -p $NOW; touch $NOW/tbt-now $NOW/tbt-now.new $NOW/other; }
 data; mkdir -p $W/data/nemesis/stage/korea.tbt; (cd $W/apps/korea.tbt; sh $P); ck "an update, from its own folder" '[ -e $W/data/nemesis/epp/tbt-one ] && [ -d $W/data/nemesis/tbt-record/20260101-000000 ] && [ -d $W/data/nemesis/tbt-syslog ] && [ -e $NOW/tbt-now ]'
 cp $P $W/tmp/postun-korea.tbt.sh; (cd $W/apps/korea.tbt; sh $W/tmp/postun-korea.tbt.sh); ck "a new version waits: nothing deleted either way" '[ -e $W/data/nemesis/epp/tbt-one ] && [ -d $W/data/nemesis/tbt-record ] && [ -e $NOW/tbt-now ]'
 data; (cd $W/apps/korea.tbt; sh $W/tmp/postun-korea.tbt.sh); ck "a removal: both gone and the registered phone (approval 164), the values and the others' switches stay" '! ls $W/data/nemesis/epp/tbt-one* 2>/dev/null && [ ! -e $W/data/nemesis/tbt-record ] && [ ! -e $W/data/nemesis/tbt-syslog ] && [ -s $W/data/nemesis/epp/settings ] && [ "$(ls $W/data/nemesis/epp/switches)" = logging ]'

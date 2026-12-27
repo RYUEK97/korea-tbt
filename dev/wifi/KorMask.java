@@ -118,7 +118,7 @@ public final class KorMask {
         if (!plain.equals(n)) name(plain);
         // 0.3.1 (approval 224): and so is a single letter, "x" as well; a single mark or digit is not
         boolean letter = n.length() == 1 && Character.isLetter(n.charAt(0));
-        if (!letter && (n.length() < 2 || n.length() > 64 || n.contains(GONE) || COMMON.matcher(n).matches()) || NAMES.size() >= 64) return;
+        if (!letter && (n.length() < 2 || n.length() > 64 || n.contains(GONE) || COMMON.matcher(n).matches()) || NAMES.size() >= 128) return;
         NAMES.add(n);
     }
 
@@ -131,6 +131,18 @@ public final class KorMask {
 
     /** after a comma: another value of the line, not more of the name before it */
     private static final Pattern FIELD = Pattern.compile("\\s*(?:[A-Za-z_][\\w. ]*(?:=>|[:=])|[a-z]+ \\w*\\d\\w*\\s*(?:[,;)\\]}]|$)).*");
+
+    /**
+     * 0.3.2 (approval 227): without a comma another value of the line looks like more of the name ("minsu state 2", "minsu state=2"). The words before
+     * it are learnt as well as the whole, which may be the name after all
+     */
+    private static final Pattern MORE = Pattern.compile("^(.*?\\S)\\s+(?:[A-Za-z_]\\w* ?(?:=>|[:=])|[a-z]+ -?\\w*\\d\\w*(?:\\s|$))");
+
+    private static void names(String n) {
+        Matcher m = MORE.matcher(n);
+        if (m.find()) name(m.group(1));
+        name(n);
+    }
 
     /** 0.3.0 (approval 210): the end of a name that begins at from: past commas and brackets that are its own ("iPhone (Minsu)", "Kim, Minsu") */
     private static int nameEnd(String s, int from) {
@@ -182,7 +194,7 @@ public final class KorMask {
             boolean whose = WHOSE.matcher(m.group(1)).find(), code = (whose ? NO_NAME : CODE).matcher(v).matches();
             int end = m.end();
             if (!code && (whose || NAMED.matcher(m.group(1)).find())) end = Math.max(end, nameEnd(s, m.start(2)));
-            if (!code && whose) name(s.substring(m.start(2), end));
+            if (!code && whose) names(s.substring(m.start(2), end));
             b.append(s, at, m.start()).append(code ? m.group() : m.group(1) + GONE);
             at = end;
         }
@@ -212,6 +224,11 @@ public final class KorMask {
         // 0.3.1 (approval 225): "minsu" stands first in its line; until 0.3.0 it was looked for with a space before it, which no line has there
         {"D BTCMService: deviceName=minsu, state 2", "minsu", "deviceName=***, state 2"},
         {"D BTCMService: minsu connected, com.minsu.app stays", "minsu connected", "*** connected, com.minsu.app stays"},
+        // 0.3.2 (approval 227): the same after a value without a comma
+        {"D BTCMService: friendlyName=jisoo state 2", "jisoo", "friendlyName=***"},
+        {"D BTCMService: jisoo in state 2, com.jisoo.app stays", "jisoo in", "*** in state 2, com.jisoo.app stays"},
+        {"D BTCMService: remote_name=Han Areum rssi=-50", "Han|Areum", "remote_name=***"},
+        {"D BTCMService: linked Han Areum now", "Han|Areum", "linked *** now"},
         {"D Wifi: ssid: myhome, hidden=false", "myhome", "hidden=false"},
         {"D BTCMService: remote_name = kim.phone, class 5a", "kim|phone", "class 5a"},
         {"D BTCMService: friendlyName: null, name=audio", GONE, "friendlyName: null, name=audio"},

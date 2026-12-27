@@ -123,14 +123,26 @@ public final class KorAa {
 
     // ---- from the phone
 
+    /**
+     * 0.3.2 (approval 228): the navigation's state while the guidance is switched off (tbt=0), when status() is not called: only the line that the
+     * wireless page goes by. 0: the phone is gone
+     */
+    public static void heard(int s) {
+        if (!Gate.tbt()) KorNavi.guiding(guided(s));
+    }
+
+    private static boolean guided(int s) {
+        return s == ACTIVE || s == REROUTING;
+    }
+
     public static synchronized void status(int s) {
         status(s, now());
     }
 
     static synchronized void status(int s, long now) {
         KorRaw.status(s);
-        KorNavi.guiding(s == ACTIVE || s == REROUTING);
-        if (s != ACTIVE && s != REROUTING) {
+        KorNavi.guiding(guided(s));
+        if (!guided(s)) {
             if (live) route++;
             live = rerouting = switched = false;
             turn = null;

@@ -93,7 +93,7 @@ public final class MaskT {
             case 13: return pick("title=", "mArtist: ", "albumName = ") + s(pick(FAMILY) + " " + of(ABC, 5));
             case 14: return "hello " + s(pick(FAMILY)) + pick("'s ", "\u2019s ") + s(pick("iPhone", "Galaxy", "iPad"));
             case 15: return pick("linkKey: ", "psk=", "passphrase = ", "password:") + s(of(ABC + HEX, 10));
-            case 16: return pick("deviceName=", "ssid: ", "remote_name = ", "phoneName: ") + own() + ", state " + r.nextInt(9);
+            case 16: return pick("deviceName=", "ssid: ", "remote_name = ", "phoneName: ") + own() + pick(", state ", " state ", " state=") + r.nextInt(9); // 0.3.2 (approval 227): also without a comma
             case 17: return met.isEmpty() ? "nothing" : "joined " + s(met.get(r.nextInt(met.size()))) + " again";
             case 18: {
                 StringBuilder x = new StringBuilder();
