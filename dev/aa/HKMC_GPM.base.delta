@@ -884,7 +884,7 @@ A laneByte(Ljava/lang/String;I)I 56
 
     return v0
 .end method
-A sendLanes(Ljava/lang/String;)V 139
+A sendLanes(Ljava/lang/String;)V 141
 .method private sendLanes(Ljava/lang/String;)V
     .registers 12
 
@@ -939,6 +939,8 @@ A sendLanes(Ljava/lang/String;)V 139
     if-le v1, v3, :lanes_frame
 
     :lanes_drop
+    invoke-static {p1}, Lepp/KorFork;->dropped(Ljava/lang/String;)V
+
     return-void
 
     :lanes_frame

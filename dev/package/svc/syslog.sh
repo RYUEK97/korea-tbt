@@ -2,7 +2,8 @@
 # 시스템 로그: 폰 연결과 길안내에 쓰이는 프로그램의 줄만, 개인정보를 가린 뒤 차 안에 남긴다(files/k7logs.jar의 KorMask). 다른 앱은 종료
 #  오류만. 기본 꺼짐: NEMESIS Manager의 설정이나 무선 받기 화면(K7Logs)에서 켜고 끄고 지운다. 받기는 화면에서만 한다.
 #  주행 기록(svc/record.sh)과 따로 /data/nemesis/tbt-syslog에 둔다. 패키지를 지우면 함께 지운다.
-#  가리기를 스스로 시험해 보고, 되지 않는 차에서는 켜지지 않고 아무것도 남기지 않는다. 가리지 않은 줄은 어디에도 쓰지 않는다.
+#  가리기를 스스로 시험해 보고, 되지 않는 차에서는 켜지지 않고 아무것도 남기지 않는다. 가리지 않고 쓰는 것은
+#  제품 이름, 펌웨어 버전, 다른 지도 엔진 파일의 SHA-256뿐이다(승인 183).
 #  용량: 모두 합쳐 MAXKB(50 MB)까지, 넘으면 오래된 것부터 지운다. 한 파일 SEGKB(4 MB)씩, 다 찬 것은 gzip으로 줄인다. 200 MB가 비어 있어야 켜진다.
 #  저절로 꺼짐: 켠 뒤 헤드유닛이 새로 켜지는 것까지 세어 STARTS(3)번의 시동 동안만 남긴다. 네 번째 시동에는 끈다. 남긴 파일은 그대로 둔다.
 #  가려도 빠진 것이 있을 수 있다. 공개된 곳에 올리지 마세요.
@@ -49,6 +50,8 @@ next() { # SEG = 새 파일, 이름의 번호는 계속 는다
 }
 lc() { # 새 logcat은 버퍼에 있던 줄부터 다시 적는다: 파일이 바뀌는 곳에서 줄이 겹칠 수는 있어도 빠지지 않는다
     MARK=${SEG##*-}; MARK=${MARK%.log}
+    # 새 파일의 첫 줄(KorMask가 적는다): 제품 이름과 펌웨어 버전, 주행 기록의 log.txt와 같다(0.1.0, 승인 183)
+    export K7_HEAD="Korea TBT system log package $(getprop ro.build.product 2>/dev/null </dev/null) / $(getprop ro.build.display.id 2>/dev/null </dev/null)"
     jmask run "$SEG" "K7TBTSYS$MARK" >/dev/null 2>&1 </dev/null &
     LC=$!
 }

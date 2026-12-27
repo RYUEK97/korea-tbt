@@ -146,6 +146,18 @@ public final class KorLanes {
         keep();
     }
 
+    /**
+     * 0.1.0 (approval 181): an enlarged picture is up, which says the lanes itself: the road's name when say() gave the lanes' words out in this
+     * very update, before the picture was decided; null when the name stands already
+     */
+    static synchronized String alone() {
+        if (out == null || said == null || !out.equals(lane) || out.equals(said)) return null;
+        out = said;
+        lane = null;
+        keep();
+        return out;
+    }
+
     /** whether the phone shows lanes now, and which set: from each route guidance update */
     public static synchronized void now(boolean on, int index) {
         now(on, index, -1);

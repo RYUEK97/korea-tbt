@@ -34,18 +34,25 @@ ck "ten switch files, all naming this package" '[ $(ls $W/epp/switches | wc -l) 
 said() { sed -n "/^key=$1\$/,/^\$/p" $W/apps/korea.tbt/NEMESIS.data | grep -E "^(title|summary|default|choices|applies)=" | sed "s/^title=/name=/; /^choices=/{s/[0-9]:\([^|]*\)/\1/g; s/^/default=0\n/}" | sort; }
 ck "the switch files say what the page says" 'for k in $(ls $W/epp/switches); do said $k > $W/a; grep -v "^package=" $W/epp/switches/$k | sort > $W/b; [ $(wc -l < $W/b) -ge 4 ] && cmp -s $W/a $W/b || { echo "   $k"; diff $W/a $W/b; exit 1; }; done'
 
+# 0.1.0 (approval 186): eight rows on the first screen, the others on their pages; without sizes that page is not there
+rows() { awk -v p="$1" '/^\[/{if(k!=""&&g==p&&t!="hidden")print k; k=substr($0,2,length($0)-2); g=t=""} /^page=/{g=substr($0,6)} /^type=/{t=substr($0,6)} END{if(k!=""&&g==p&&t!="hidden")print k}' $W/l | tr "\n" " "; }
+ck "the first screen without sizes" '[ "$(rows "")" = "tbt tbt_units tbt_offset tbt_one p_turn p_lane p_logs " ]'
+ck "the pages" '[ "$(rows p_turn)" = "tbt_map tbt_side tbt_angle " ] && [ "$(rows p_lane)" = "tbt_lane_words tbt_lane_ahead " ] && [ "$(rows p_logs)" = "tbt_record tbt_syslog syslog_clear " ]'
+
 echo "-- 3. a first install where EPP and 1.8.2 had been: the values in use come over, the file stays as it was"
 fresh; sizes 3 "$SEV"; printf 'logging=0\ntbt=1\ntbt_units=2\ntbt_map=0\nprojection_net=1\ncarplay_scale=5\naa_scale=0\ntbt_one=0\ntbt_record=1\r\n' > $S; cp $S $W/was
 ck "installs" install; ck "the file as it was" 'cmp -s $S $W/was'
 ck "the page has them at once, also before it is opened" '[ "$(V tbt) $(V tbt_units) $(V tbt_map) $(V tbt_one) $(V tbt_record) $(V tbt_side) $(V carplay_scale) $(V aa_scale)" = "1 2 0 0 1 1 120 70" ]'
 N list --read korea.tbt > $W/l; ck "the sizes show; nothing waits for a restart" '[ $(grep -c "^type=slider" $W/l) = 2 ] && grep -q "화면 크기" $W/l && ! grep -q "^pending=" $W/l'
 
+ck "the first screen's eight rows, the sizes on their page" '[ "$(rows "")" = "tbt tbt_units tbt_offset tbt_one p_turn p_lane p_size p_logs " ] && [ "$(rows p_size)" = "carplay_scale aa_scale " ]'
+
 echo "-- 4. a change in the Manager goes into the file, the other lines as they were"
 ck "tbt_map on" 'N set korea.tbt tbt_map 1 | grep -q ok && [ "$(tail -1 $S)" = "tbt_map=1" ] && [ $(grep -c "^tbt_map=" $S) = 1 ] && [ $(wc -l < $S) = 9 ] && grep -q "^projection_net=1$" $S && [ $(stat -c %a $S) = 644 ]'
 ck "each switch off and on" 'for k in tbt tbt_map tbt_side tbt_lane_words tbt_lane_ahead tbt_angle tbt_one tbt_record; do N set korea.tbt $k 0 >/dev/null; N set korea.tbt $k 1 > /dev/null; N set korea.tbt $k 0 >/dev/null || { echo "  $k"; exit 1; }; grep -q "^$k=0$" $S && N set korea.tbt $k 1 >/dev/null && grep -q "^$k=1$" $S || { echo "  $k"; exit 1; }; done'
 ck "the unit by its number" 'N set korea.tbt tbt_units 1 >/dev/null && grep -q "^tbt_units=1$" $S'
 ck "the distance's shift by its number, no other" 'for i in 4 1 2 3; do N set korea.tbt tbt_offset $i >/dev/null; grep -q "^tbt_offset=$i$" $S || exit 1; done; ! N set korea.tbt tbt_offset 5 2>/dev/null && N set korea.tbt tbt_offset 0 >/dev/null && grep -q "^tbt_offset=0$" $S'
-ck "lane words off: the crossroad ahead's switch is not shown" 'N set korea.tbt tbt_lane_words 0 >/dev/null; N list --read korea.tbt > $W/l; ! grep -q "전방교차로" $W/l; r=$?; N set korea.tbt tbt_lane_words 1 >/dev/null; [ $r = 0 ]'
+ck "lane words off: the crossroad ahead's switch is not shown" 'N set korea.tbt tbt_lane_words 0 >/dev/null; N list --read korea.tbt > $W/l; ! grep -q "^\[tbt_lane_ahead\]" $W/l && grep -q "^\[tbt_lane_words\]" $W/l; r=$?; N set korea.tbt tbt_lane_words 1 >/dev/null; [ $r = 0 ]'
 ck "each size by its place in the list" 'i=0; for p in 70 80 90 100 110 120 130; do N set korea.tbt carplay_scale $p >/dev/null; grep -q "^carplay_scale=$i$" $S || { echo "  $p"; exit 1; }; i=$((i+1)); done; N set korea.tbt aa_scale 100 >/dev/null; grep -q "^aa_scale=3$" $S'
 ck "changed here: waits for a restart; tbt_one does not" 'N list --read korea.tbt > $W/l; sed -n "/^\[carplay_scale\]/,/^\[/p" $W/l | grep -q "^pending=1" && ! sed -n "/^\[tbt_one\]/,/^\[/p" $W/l | grep -q "^pending=1"'
 ck "a value that is none: refused, the file as it was" 'cp $S $W/was; ! N set korea.tbt tbt_units 3 2>/dev/null && ! N set korea.tbt carplay_scale 75 2>/dev/null && ! N set korea.tbt tbt 2 2>/dev/null && cmp -s $S $W/was'

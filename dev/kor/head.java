@@ -1403,7 +1403,7 @@ public final class KorTbt {
             boolean fit = KorLanes.fits(jType, index), through = !fit && KorLanes.through(index) && KorLanes.aheadOn();
             KorLanes.now(on && routeState == 1 && !blank && !away && (fit || through), index, through ? KorLanes.THROUGH : jType);
             if (enlarged(c)) {
-                KorLanes.now(false, index);
+                nameOnly(index);
                 return;
             }
             // the car's map has this exit: its own picture or, as the stock, none. The one by the lanes is only for an exit the map does not give
@@ -1431,10 +1431,20 @@ public final class KorTbt {
                 forkArrow = p[1];
                 Log.i("EPP-TBT", "fork " + p[0] + " " + p[1] + " type " + jType + " up at " + jRemain);
             }
-            KorLanes.now(false, index);
+            nameOnly(index);
         } catch (Throwable e) {
             // the turn itself is shown
         }
+    }
+
+    /**
+     * beside an enlarged picture the road's name alone. 0.1.0 (approval 181): from the update that brings the picture up on; until 0.0.2 the
+     * lanes' words that had gone out just before it stood there until the next one (about 1 s). The glue sends name after this
+     */
+    private static void nameOnly(int index) {
+        KorLanes.now(false, index);
+        String road = KorLanes.alone();
+        if (road != null) name = road;
     }
 
     /**

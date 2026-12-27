@@ -397,7 +397,8 @@ final class MapRead {
         }
         String sum = sha256(new File(enginePath));
         if (!ENGINE.equals(sum)) {
-            stop("other map engine " + sum.substring(0, 12));
+            // 0.1.0 (approval 183): all of it, to tell the engines of other cars apart; the system log's masking (KorMask) lets this line through
+            stop("other map engine " + sum);
             return;
         }
         if (LoadedEngineRanges.read(enginePath).length == 0) {

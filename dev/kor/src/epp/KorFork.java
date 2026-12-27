@@ -1,5 +1,7 @@
 package epp;
 
+import android.util.Log;
+
 /*
  * Korea TBT. AGPL-3.0, see LICENSE and NOTICE.md.
  *
@@ -41,6 +43,36 @@ final class KorFork {
         int[] l = new int[n < 0 || n >= MOST ? 0 : n];
         for (int i = 0; i < l.length; i++) l[i] = lane(f[STATUS + i], f[FIRST + 3 * i], f[FIRST + 3 * i + 1], f[FIRST + 3 * i + 2], true);
         lanes = l;
+        given(f, n);
+    }
+
+    private static String logged = "";
+
+    /**
+     * 0.1.0 (approval 184), log only: the lanes Android Auto gave, as they go to the cluster, for the record: "lanes auto COUNT" and for each
+     * status:picture,picture,picture (KorLane's pictures; two bits of the status for each). The same as before: no line
+     */
+    private static void given(byte[] f, int n) {
+        try {
+            StringBuilder s = new StringBuilder("lanes auto ").append(n);
+            for (int i = 0; i < n && i < MOST; i++)
+                s.append(' ').append(f[STATUS + i] & 255).append(':').append(f[FIRST + 3 * i] & 255).append(',').append(f[FIRST + 3 * i + 1] & 255)
+                        .append(',').append(f[FIRST + 3 * i + 2] & 255);
+            once(s.toString());
+        } catch (Throwable e) {
+            // the lanes without the record
+        }
+    }
+
+    /** 0.1.0 (approval 184), log only: lanes that came but do not go to the cluster (more than 8, or not to be read), as the phone's message has them */
+    public static synchronized void dropped(String s) {
+        once("lanes auto not shown " + (s.length() > 200 ? s.substring(0, 200) : s));
+    }
+
+    private static void once(String s) {
+        if (s.equals(logged)) return;
+        logged = s;
+        Log.i("EPP-TBT", s);
     }
 
     /** where one lane leads: its status byte and pictures. blue: only a blue arrow is on the route (Android Auto), else every one but the grey */
