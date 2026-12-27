@@ -19,9 +19,7 @@ public final class MaskT {
     static String of(String from, int n) {
         StringBuilder s = new StringBuilder();
         for (int i = 0; i < n; i++) s.append(from.charAt(r.nextInt(from.length())));
-        // left as it is (listed with 0.0.2): the masking takes a word that begins with "psk" for the key's name wherever it stands, so in a mail address
-        // of a host "psk..." the name before the @ stays
-        return s.indexOf("psk") >= 0 ? of(from, n) : s.toString();
+        return s.toString();
     }
 
     static String s(String x) {
@@ -73,7 +71,7 @@ public final class MaskT {
     }
 
     static final String[] KIND = {"hardware address", "address without marks", "udid", "serial", "imei", "place", "place in whole numbers", "telephone", "mail", "link", "Hangul name", "road",
-            "destination", "song", "whose phone", "key", "own name with its key", "own name again", "bytes", "escaped", "quoted", "IPv6", "account", "nothing in it"};
+            "destination", "song", "whose phone", "key", "own name with its key", "own name again", "bytes", "escaped", "quoted", "IPv6", "account", "mail or link with a key's name in it", "map engine", "nothing in it"};
 
     /** level, tag and text of a line of this kind */
     static String text(int k) {
@@ -105,6 +103,16 @@ public final class MaskT {
             case 20: return "text \"" + s(pick(FAMILY) + " " + of("123456789", 2)) + "\" shown";
             case 21: return "neighbour fe80::" + s(of("123456789", 3) + ":" + of(HEX, 4) + ":" + of(HEX, 4) + ":" + of(HEX, 4)) + " up";
             case 22: return pick("account=", "userAccount: ") + s(pick(FAMILY) + "_" + of("123456789", 2));
+            // approval 182: the masking goes from such a word to the end of the line; what stands before it must go as well
+            case 23: {
+                String w = pick("psk", "password", "passphrase", "linkkey", "passkey", "pincode"), host = s(of(ABC, 6));
+                switch (r.nextInt(4)) {
+                    case 0: return "mail " + s(of(ABC, 7) + "." + of(ABC, 4)) + "@" + w + host + ".com sent";
+                    case 1: return "mail " + s(of(ABC, 7)) + "@" + s(of(ABC, 5)) + "-" + w + "." + host + ".net";
+                    case 2: return "mail " + s(of(ABC, 7)) + "." + w + s(of(ABC, 4)) + "@" + host + ".com sent";
+                    default: return "open https://" + s(of(ABC, 9)) + ".net/" + w + host;
+                }
+            }
             default: return null;
         }
     }
@@ -114,7 +122,8 @@ public final class MaskT {
     static String plain() {
         switch (r.nextInt(6)) {
             case 0: return "turn " + r.nextInt(99) + " type " + r.nextInt(54) + " side 0 junction 0 exit " + (r.nextInt(360) - 180) + " state 1 -> 70 / 13 streets 9 dir 24 bar 90 remain " + r.nextInt(9999);
-            case 1: return "\tat com." + of(ABC, 5) + "." + of(ABC, 4) + ".C$D.run(C.java:" + r.nextInt(999) + ")";
+            // a package that begins with "psk" is taken for the key's name: more is masked than need be, nothing less
+            case 1: return "\tat com.x" + of(ABC, 4) + ".x" + of(ABC, 3) + ".C$D.run(C.java:" + r.nextInt(999) + ")";
             case 2: return "START u0 {act=android.intent.action.MAIN cmp=com.a.b/.C} from pid " + r.nextInt(9999);
             case 3: return "state changed " + r.nextInt(9) + " to " + r.nextInt(9) + " after " + r.nextInt(99999) + " ms";
             case 4: return "lanes index " + r.nextInt(500) + " count 3 status 1,2,0 way 3,40,10";
@@ -130,9 +139,9 @@ public final class MaskT {
             secret = new ArrayList<String>();
             int k = r.nextInt(KIND.length);
             String t = text(k);
-            boolean clean = t == null;
-            if (clean) t = plain();
-            String tag = pick(TAG), head = String.format("12-%02d %02d:%02d:%02d.%03d %5d %5d ", 1 + r.nextInt(28), r.nextInt(24), r.nextInt(60), r.nextInt(60), r.nextInt(1000), r.nextInt(30000), r.nextInt(30000));
+            boolean clean = t == null, engine = k == 24;
+            if (clean) t = engine ? "stopped: other map engine " + of(HEX, 64) : plain();
+            String tag = engine ? "W EPP-MAP" : pick(TAG), head = String.format("12-%02d %02d:%02d:%02d.%03d %5d %5d ", 1 + r.nextInt(28), r.nextInt(24), r.nextInt(60), r.nextInt(60), r.nextInt(1000), r.nextInt(30000), r.nextInt(30000));
             String got = KorMask.line(head + tag + ": " + t);
             if (got == null) {
                 if (dropped++ < 5) System.out.println("WRONG not kept: " + tag + ": " + t);

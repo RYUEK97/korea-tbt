@@ -1,7 +1,7 @@
 # ⚠️ 베타버전입니다. 아직 차에서 테스트하지 못했습니다
 
 > [!CAUTION]
-> **0.0.2는 어떤 차에서도 실제로 돌려 보지 않은 베타버전입니다.** PC 시험만 마쳤습니다.
+> **0.1.0은 어떤 차에서도 실제로 돌려 보지 않은 베타버전입니다.** PC 시험만 마쳤습니다.
 >
 > - 틀린 안내가 나오거나, 계기판·HUD·순정 내비가 이상하게 동작할 수 있습니다.
 > - 안내가 표지판이나 실제 도로와 다르면 **반드시 표지판과 도로를 따르세요.**
@@ -59,7 +59,7 @@ flowchart LR
 
 | 차 | 헤드유닛 펌웨어 | 카플레이 | 안드로이드 오토 | 차 지도 |
 | --- | --- | --- | --- | --- |
-| 기아 K7 프리미어 (국내형) | V039 260902 | 바탕이 된 판(1.8.0까지)을 차에서 확인, 0.0.2는 확인 전 | 확인 전 | 바탕이 된 판을 차에서 확인 |
+| 기아 K7 프리미어 (국내형) | V039 260902 | 바탕이 된 판(1.8.0까지)을 차에서 확인, 0.1.0은 확인 전 | 확인 전 | 바탕이 된 판을 차에서 확인 |
 
 다른 차에도 설치할 수 있지만 시험용입니다. 써 보셨다면 [차에서 써 본 결과](../../issues/new?template=car-report.yml)를 남겨 주세요. 확인되면 이 표에 넣습니다.
 
@@ -81,20 +81,19 @@ NEMESIS 1.18.0 이상, `projection.carplay-aa`, `wireless.projection`이 필요�
 
 자세한 순서, 지우는 법, 문제가 생겼을 때 할 일은 [설치 안내](docs/install.md)에 있습니다.
 
-## 설정 화면 (예상)
+## 설정 화면
 
 | 첫 화면 | "차로 안내"를 눌렀을 때 |
 | --- | --- |
 | ![Korea TBT 설정 첫 화면: 길안내 표시, 거리 단위, 거리 보정, 내 폰만 카플레이](docs/images/settings-main.png) | ![차로 안내 설정: 차로를 글자로 보여 주기, 전방교차로 차로 표시](docs/images/settings-lanes.png) |
 
-다음 버전(0.1)의 NEMESIS Manager 화면을 PC에서 띄운 것입니다. 차에서 찍은 사진이 아니며 실제와 조금 다를 수 있습니다. 설정마다 하는 일은 [설정 안내](docs/settings.md)에 있습니다.
+0.1.0의 NEMESIS Manager 화면을 PC에서 띄운 것입니다. 차에서 찍은 사진이 아니며 실제와 조금 다를 수 있습니다. 설정마다 하는 일은 [설정 안내](docs/settings.md)에 있습니다.
 
 ## 알려진 한계
 
 - 네이버 지도로 가장 많이 시험했습니다. 카카오내비와 TMAP은 실제 주행 기록으로 시험하지 못했습니다.
 - 갈림 바로 뒤에 지하차도 갈림이 또 있으면 1 km 밖에서 틀린 지하차도 그림이 나올 수 있습니다. 1 km 안쪽에서 바로잡힙니다.
 - 회전이 바뀐 뒤에도 폰이 지난 회전의 거리를 2초 넘게 보내면, 잠시 그 거리가 새 회전의 거리로 나올 수 있습니다.
-- 차 지도가 없는 차에서 고속도로 갈림 그림이 뜰 때 차로 글자가 1초쯤 함께 남을 수 있습니다.
 - 거리 보정과 회전 각도 보내기는 AR HUD가 있는 차에서 확인하지 않았습니다.
 
 ## 기록과 개인정보
@@ -131,6 +130,6 @@ Korea TBT는 먼저 길을 열어 주신 분들 덕분에 만들 수 있었습�
 <details>
 <summary>English summary</summary>
 
-Korea TBT is a [NEMESIS](https://github.com/xwtk/hmg_nemesis) package for Korean-market Hyundai, Kia and Genesis Gen5W head units. It shows CarPlay and Android Auto turn-by-turn guidance on the instrument cluster and the HUD the way the built-in navigation does. **Version 0.0.2 is a beta: it has not been tested in any car yet, only on a PC.** Guidance may be wrong, so always follow the road and its signs. It was made by vibe coding: the owner directs and approves, and an AI (Claude) writes the code. Use it at your own risk. Licensed under AGPL-3.0; see [NOTICE.md](NOTICE.md) for the projects it builds on.
+Korea TBT is a [NEMESIS](https://github.com/xwtk/hmg_nemesis) package for Korean-market Hyundai, Kia and Genesis Gen5W head units. It shows CarPlay and Android Auto turn-by-turn guidance on the instrument cluster and the HUD the way the built-in navigation does. **Version 0.1.0 is a beta: it has not been tested in any car yet, only on a PC.** Guidance may be wrong, so always follow the road and its signs. It was made by vibe coding: the owner directs and approves, and an AI (Claude) writes the code. Use it at your own risk. Licensed under AGPL-3.0; see [NOTICE.md](NOTICE.md) for the projects it builds on.
 
 </details>

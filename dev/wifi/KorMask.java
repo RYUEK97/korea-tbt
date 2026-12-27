@@ -50,8 +50,12 @@ public final class KorMask {
         Matcher m = LINE.matcher(l);
         if (!m.find()) return null;
         String tag = m.group(3).trim();
+        if (tag.equals("EPP-MAP") && ENGINE.matcher(m.group(4)).matches()) return m.group(1) + tag + ": " + m.group(4);
         return kept(m.group(2), tag) ? m.group(1) + mask(tag) + ": " + mask(m.group(4)) : null;
     }
+
+    /** 0.1.0 (approval 183): epp/MapRead's line of a map engine it does not know: the file's SHA-256 is the same in every car with that engine */
+    private static final Pattern ENGINE = Pattern.compile("stopped: other map engine [0-9a-f]{64}");
 
     private static final String HEX = "[0-9A-Fa-f]";
     /** a package, class or file name is no person's */
@@ -111,6 +115,24 @@ public final class KorMask {
         return CODE.matcher(n).matches() ? s.replaceAll("(?<![\\w.])" + Pattern.quote(n) + "(?![\\w.])", Matcher.quoteReplacement(GONE)) : s.replace(n, GONE);
     }
 
+    /**
+     * REST masks from a value's name to the end of the line. 0.1.0 (approval 182): the name may be a piece of a link or a mail address ("psk..."
+     * as its host), and what stands before it there is a person's as well: then all of the link or address goes, not only what comes after
+     */
+    private static String rest(String s) {
+        Matcher m = REST.matcher(s);
+        if (!m.find()) return s;
+        int from = m.start();
+        String key = m.group(1);
+        for (int i = 0; i < 2; i++) // links and mail addresses
+            for (Matcher w = PLAIN[i].matcher(s); w.find() && w.start() < m.start();)
+                if (w.end() > m.start() && w.start() < from) {
+                    from = w.start();
+                    key = "";
+                }
+        return s.substring(0, from) + key + GONE;
+    }
+
     static String mask(String s) {
         Matcher m = VALUE.matcher(s);
         StringBuffer b = new StringBuffer();
@@ -121,7 +143,7 @@ public final class KorMask {
             m.appendReplacement(b, Matcher.quoteReplacement(code ? m.group() : m.group(1) + GONE));
         }
         s = m.appendTail(b).toString();
-        s = REST.matcher(s).replaceAll("$1" + Matcher.quoteReplacement(GONE));
+        s = rest(s);
         m = QUOTED.matcher(s);
         b = new StringBuffer();
         while (m.find()) m.appendReplacement(b, Matcher.quoteReplacement(CODE.matcher(m.group(1)).matches() ? m.group() : "\"" + GONE + "\""));
@@ -149,6 +171,9 @@ public final class KorMask {
         {"D BTCMService: friendlyName: null, name=audio", GONE, "friendlyName: null, name=audio"},
         {"I Iap2Service: serial F2LXK1ABCD12 imei 351234567890123", "F2LX|3512", "serial"},
         {"I ActivityManager: START u0 {act=android.intent.action.VIEW dat=tel:01012345678 cmp=com.a.b/.C}", "0101|tel:", "act=android.intent.action.VIEW"},
+        {"I Iap2Service: mail minsu.kim@pskhome.com sent", "minsu|kim|home", "mail ***"},
+        {"I EPP-MAP: stopped: other map engine 00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff", GONE,
+                "stopped: other map engine 00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"},
         {"I EPP-TBT: turn 13 type 2 side 0 junction 0 exit 0 state 1 -> 70 / 13 streets 9 dir 24 bar 90 remain 300", GONE, "turn 13 type 2 side 0 junction 0 exit 0 state 1 -> 70 / 13 streets 9 dir 24 bar 90 remain 300"},
         {"E AndroidRuntime: \tat com.a.b.C$D.run(C.java:123)", GONE, "at com.a.b.C$D.run(C.java:123)"},
     };
@@ -193,6 +218,7 @@ public final class KorMask {
         if (a.length == 2 && a[0].equals("check")) System.exit(new File(a[1]).getUsableSpace() < ROOM ? 4 : 0);
         if (a.length != 3 || !a[0].equals("run")) System.exit(1);
         known();
+        head(new File(a[1]), System.getenv("K7_HEAD"));
         Process p = new ProcessBuilder("logcat", "-v", "threadtime", "-b", "main", "-b", "system", "*:V", a[2] + ":S").redirectErrorStream(true).start();
         p.getOutputStream().close();
         try {
@@ -201,6 +227,17 @@ public final class KorMask {
             p.destroy();
         }
         System.exit(0);
+    }
+
+    /** 0.1.0 (approval 183): the first line of a new file, as it is: the unit's product and firmware (svc/syslog.sh), which tell the kind of car only */
+    static void head(File to, String l) throws IOException {
+        if (l == null || to.length() > 0) return;
+        BufferedWriter w = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(to, true), "UTF-8"));
+        try {
+            w.write(l + "\n");
+        } finally {
+            w.close();
+        }
     }
 
     static void copy(InputStream in, File to) throws IOException {

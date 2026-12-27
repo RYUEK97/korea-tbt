@@ -150,7 +150,7 @@ echo "   $(P)"
 st boot-1 "stopped: the app died twice after a lookup"; ck "stopped by the guard (twice after)" 'P | grep -q "꺼짐 (순정 내비 앱이 지도 조회 뒤 두 번 종료되어 꺼 둠"'
 st boot-1 "stopped: error IllegalStateException 3 in a row"; ck "three errors in a row (approval 48): off until the next start" 'P | grep -q "꺼짐 (조회 오류가 3번 이어져 다음 시동까지 꺼 둠)"'
 st boot-1 "off by switch"; ck "off by switch" 'P | grep -q "꺼짐 (스위치로 끔)"'
-st boot-1 "stopped: other map engine 0123456789ab"; ck "another map engine" 'P | grep -q "꺼짐 (차의 지도 엔진이 다른 버전)"'
+st boot-1 "stopped: other map engine $(printf "0123456789abcdef%.0s" 1 2 3 4)"; ck "another map engine" 'P | grep -q "꺼짐 (차의 지도 엔진이 다른 버전)"'
 st boot-1 "stopped: <b>x</b> & y"; ck "any other reason as it is, escaped" 'P | grep -q "꺼짐 (&lt;b&gt;x&lt;/b&gt; &amp; y)" || $C/ | grep -q "꺼짐 (&lt;b&gt;x&lt;/b&gt; &amp; y)"'
 st boot-0 "stopped: the app died in a lookup before"; ck "a line from another start of the car does not count" 'P | grep -q "아직 시작 전"'
 echo "tbt_map=0" > $W/set; ck "no line, the switch off in the settings: off by switch" 'P | grep -q "꺼짐 (스위치로 끔)"'
@@ -396,6 +396,7 @@ ck "only reads were asked of NEMESIS, without the class path of our program" '! 
 echo "-- 19. 1.8.3 (approval 129): the system log"
 # logcat as in the car: the lines from before, then on until it is ended
 printf '#!/bin/sh\ni=0; while [ $i -lt 40 ]; do echo "12-26 10:00:00.000  1  1 I EPP-TBT: before $i"; i=$((i+1)); done; while :; do echo "12-26 10:00:01.000  1  1 I EPP-TBT: more"; echo "12-26 10:00:01.000  1  1 I TccCarPlay: from 0A:1B:2C:3D:4E:5F name=Somebody"; echo "12-26 10:00:01.000  1  1 I ContactsProvider: private"; sleep 0.1; done\n' | b logcat
+printf '#!/bin/sh\n[ "$1" = sys.boot_completed ] && echo 1\n[ "$1" = ro.build.product ] && echo ABCDE12345678\n[ "$1" = ro.build.display.id ] && echo ABC.KOR.0123456789.V001\nexit 0\n' | b getprop
 sed "s#^export PATH=.*#export PATH=$W/bin:/usr/bin:/bin#; s#^export LD_LIB.*##" $S/syslog.sh > $W/svc/syslog.sh; export K7_SD=$W/sys K7_SSTEP=1 K7_SSEG=2 K7_SMAX=12
 L stop; L open 600 auto; up; $C/ > $W/page
 ck "off at first: said so, nothing to fetch or delete; what may be in it is told" '[ ! -e $W/sys ] && grep -q "시스템 로그</b><span class=t>꺼짐" $W/page && ! grep -q "syslog.zip" $W/page && grep -q "빠진 것이 있을 수 있으니" $W/page && [ "$($C/syslog.zip -o /dev/null -w "%{http_code}")" = 404 ]'
@@ -408,6 +409,7 @@ ck "full ones are packed, all together stay at the cap (and the one being writte
 ck "nothing for others to read" '[ "$(find $W/sys -type f -perm /077 | wc -l)" = 0 ] && [ "$(stat -c %a $W/sys)" = 700 ]'
 $C"/syslog.zip?t=sys1" -o $W/sys.zip -D $W/hdr; ck "fetched: whole, its name, told as sent; the list of fetched drives untouched" 'unzip -tq $W/sys.zip >/dev/null && unzip -l $W/sys.zip | grep -q "syslog/kor-1" && grep -q "K7-syslog-2" $W/hdr && is sys1 2 && ! grep -qs sys $W/car/.got'
 q=$(cat $W/sys/.seq); ck "deleted while it is on: it goes on in a new file" '[ "$(P /syslog/delete)" = 200 ] && sleep 2.5 && [ -s "$(ls $W/sys/kor-*.log | tail -1)" ] && [ $(cat $W/sys/.seq) -gt $q ]'
+ck "the first line of a file: product and firmware, not masked (approval 183)" '[ "$(head -1 "$(ls $W/sys/kor-*.log | tail -1)")" = "Korea TBT system log package ABCDE12345678 / ABC.KOR.0123456789.V001" ]'
 ck "one logcat runs" '[ $(pgrep -f "logcat -v threadtime .*K7TBTSYS" | wc -l) = 1 ]'
 ck "masked, and only the chosen programs' lines" 'cat $W/sys/kor-*.log > $W/k; for g in $W/sys/kor-*.gz; do [ -f $g ] && zcat $g >> $W/k; done; grep -q "TccCarPlay: from \*\*\* name=\*\*\*" $W/k && grep -q "EPP-TBT: more" $W/k && ! grep -q "Somebody\|0A:1B\|private\|Contacts" $W/k'
 ck "turned off: ends, no logcat left, the files stay" '[ "$(P /syslog/off)" = 200 ] && sleep 1.5 && ! pgrep -f "$SL" >/dev/null && ! pgrep -f K7TBTSYS >/dev/null && ls $W/sys/kor-* >/dev/null && $C/ | grep -q "시스템 로그</b><span class=t>꺼짐"'

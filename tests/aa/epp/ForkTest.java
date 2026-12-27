@@ -100,6 +100,16 @@ final class ForkTest {
         return c.big.toString();
     }
 
+    static String said() {
+        try {
+            java.lang.reflect.Field l = KorFork.class.getDeclaredField("logged");
+            l.setAccessible(true);
+            return (String) l.get(null);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
     static void run() {
         KorMap.test = new KorMap.Link() {
             @Override public String send(String line) {
@@ -176,6 +186,14 @@ final class ForkTest {
         KorFork.auto(auto(1, 1, 1, 1, 1, 3));
         say(3, 23, "", 220, 0, 0);
         is("Android Auto's lanes without a route", c.big, "");
+        // the record's line of them (approval 184)
+        is("the lanes' line", said(), "lanes auto 3 1:1,0,0 1:1,0,0 1:3,0,0");
+        KorFork.auto(auto());
+        is("no lanes any more", said(), "lanes auto 0");
+        KorFork.dropped("09" + "01");
+        is("more than eight: not shown, but told", said(), "lanes auto not shown 0901");
+        KorFork.auto(null);
+        is("nothing", said(), "lanes auto 0");
 
         town();
         map();
