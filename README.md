@@ -72,9 +72,24 @@ NEMESIS 1.18.0 이상과 `projection.carplay-aa`가 필요합니다.
 
 주행 기록과 시스템 로그는 **꺼진 채로 시작하고, 어디로도 저절로 보내지 않습니다.** 켜면 지나간 길이 남으니 받은 파일을 공개된 곳에 올리지 마세요. 자세한 내용은 [기록과 개인정보](docs/privacy.md)에 있습니다.
 
+## 감사의 말
+
+Korea TBT는 먼저 길을 열어 주신 분들 덕분에 만들 수 있었습니다. 오랜 시간 연구하고 만든 것을 소스까지 공개해 주신 모든 개발자와 기여자 여러분께 진심으로 감사드립니다.
+
+- **xwtk**와 기여자 여러분: 이 패키지가 돌아가는 바탕인 [NEMESIS](https://github.com/xwtk/hmg_nemesis), 출발점이 된 [projection.turn-by-turn](https://github.com/xwtk/projection.turn-by-turn), 폰과 차를 이어 주는 [projection.carplay-aa](https://github.com/xwtk/projection.carplay-aa)
+- **VysseCodes**, **StopDragon**: 한국 길에 맞는 그림과 옆길 규칙을 만들어 주신 [HMG-API korea-build](https://github.com/StopDragon/HMG-API/tree/korea-build) (Korea Projection)
+- **ch0iiih**: 차에 있는 지도로 교차로 모양을 읽는 길을 열어 주신 [HMG Phone Projection TBT](https://github.com/ch0iiih/HMG_Phone_Projection_TBT)
+- **seogaemo**: 차로 화살표와 고속도로 갈림 그림의 규칙을 정리해 주신 [HMG-Seogaemo](https://github.com/seogaemo/hmg-seogaemo)
+- **BeegSchmooze**: 도로 각도를 나누는 계산을 만들어 주신 [Lambda-Carplay-AA-Bridge](https://github.com/BeegSchmooze/Lambda-Carplay-AA-Bridge)
+- **Open-HMG**: 도로 위 차 위치를 읽는 방법을 알려 주신 [hmgapi-wireless-cp-aa](https://github.com/Open-HMG/hmgapi-wireless-cp-aa)
+- **lunenk**: 지하차도와 고가차도 옆길을 가리키는 낱말을 모아 주신 [DL3-Suite](https://github.com/lunenk/DL3-Suite)
+- **WSLE816**: 코드를 가져오지는 않았지만 남은 거리를 이어 세는 방식을 배운 [Danpung](https://github.com/WSLE816/Danpung)
+
+이 패키지에 문제가 있으면 위 프로젝트가 아니라 [이 저장소의 Issues](../../issues)에 알려 주세요.
+
 ## 라이선스와 출처
 
-[AGPL-3.0](LICENSE)입니다. xwtk, StopDragon과 VysseCodes, seogaemo, ch0iiih, BeegSchmooze, Open-HMG, lunenk의 프로젝트에서 코드를 가져왔습니다. 무엇을 어디서 가져왔는지는 [NOTICE.md](NOTICE.md)에 있습니다.
+[AGPL-3.0](LICENSE)입니다. 어떤 파일을 어느 버전에서 가져와 무엇을 고쳤는지는 [NOTICE.md](NOTICE.md)에 적었습니다.
 
 현대자동차, 기아, 제네시스, Apple, Google과 관계가 없는 비공식 패키지입니다.
 
