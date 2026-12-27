@@ -81,6 +81,14 @@ NEMESIS 1.18.0 이상, `projection.carplay-aa`, `wireless.projection`이 필요�
 
 자세한 순서, 지우는 법, 문제가 생겼을 때 할 일은 [설치 안내](docs/install.md)에 있습니다.
 
+## 설정 화면 (예상)
+
+| 첫 화면 | "차로 안내"를 눌렀을 때 |
+| --- | --- |
+| ![Korea TBT 설정 첫 화면: 길안내 표시, 거리 단위, 거리 보정, 내 폰만 카플레이](docs/images/settings-main.png) | ![차로 안내 설정: 차로를 글자로 보여 주기, 전방교차로 차로 표시](docs/images/settings-lanes.png) |
+
+다음 버전(0.1)의 NEMESIS Manager 화면을 PC에서 띄운 것입니다. 차에서 찍은 사진이 아니며 실제와 조금 다를 수 있습니다. 설정마다 하는 일은 [설정 안내](docs/settings.md)에 있습니다.
+
 ## 알려진 한계
 
 - 네이버 지도로 가장 많이 시험했습니다. 카카오내비와 TMAP은 실제 주행 기록으로 시험하지 못했습니다.
