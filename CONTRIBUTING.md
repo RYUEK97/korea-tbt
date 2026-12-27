@@ -4,6 +4,8 @@
 
 가장 도움이 되는 것은 다른 차에서 써 본 결과입니다. 잘 된 것도 적어 주세요. [차에서 써 본 결과](../../issues/new?template=car-report.yml)에 차종, 연식, 헤드유닛 펌웨어 버전, 된 것과 안 된 것을 남기면 됩니다.
 
+안드로이드 오토로 달려 보셨다면 [테스트 안내](docs/android-auto-test.md)를 읽고 [안드로이드 오토 테스트 결과](../../issues/new?template=android-auto-test.yml)에 적어 주세요. 아직 차에서 확인한 적이 없어 가장 필요한 결과입니다.
+
 ## 문제 알리기
 
 [문제 알리기](../../issues/new?template=problem.yml)에 적어 주세요. 어떤 내비 앱을 썼는지, 무엇이 나와야 했고 무엇이 나왔는지 알려 주시면 찾기 쉽습니다.
