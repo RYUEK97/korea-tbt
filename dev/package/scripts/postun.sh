@@ -3,10 +3,11 @@
 for k in tbt tbt_units tbt_offset tbt_map tbt_side tbt_lane_words tbt_lane_ahead tbt_angle tbt_one tbt_record; do rm -f /data/nemesis/epp/switches/$k; done
 # the page's optimised copy (app_process makes it)
 rm -f /data/dalvik-cache/*k7logs.jar@classes.dex
-# The drive records, the system log and the registered phone are deleted when the package is removed, never when it is updated. NEMESIS runs this script from a copy
+# The drive records, the system log, the registered phone and the note of the phone that has the link (0.3.0, approval 206; left behind when the
+# power went while it was connected) are deleted when the package is removed, never when it is updated. NEMESIS runs this script from a copy
 # named postun-<id>.sh for a removal, and the old version's own from its folder, with the new one in stage/, for an update.
 case "$0" in
     */postun-korea.tbt.sh|postun-korea.tbt.sh)
-        [ -e /data/nemesis/stage/korea.tbt ] || rm -rf /data/nemesis/tbt-record /data/nemesis/tbt-syslog /data/nemesis/epp/tbt-one /data/nemesis/epp/tbt-one-all ;;
+        [ -e /data/nemesis/stage/korea.tbt ] || rm -rf /data/nemesis/tbt-record /data/nemesis/tbt-syslog /data/nemesis/epp/tbt-one /data/nemesis/epp/tbt-one-all /data/data/com.daudio.app.dipo/files/tbt-now /data/data/com.daudio.app.dipo/files/tbt-now.new ;;
 esac
 exit 0

@@ -8,7 +8,7 @@ public class MapT172{static int bad;
  static Method PASS,ANS,KIND;static MapRead.Ask ask(int id){MapRead.Ask a=new MapRead.Ask();a.id=id;a.type=13;a.meters=300;a.limit=650;a.at=MapRead.now();return a;}
  static String pass(MapRead.Ask a,boolean fresh)throws Exception{catchLog();PASS.invoke(null,a,fresh);return logged();}
  static void setL(String f,long v)throws Exception{Field x=MapRead.class.getDeclaredField(f);x.setAccessible(true);x.setLong(null,v);}
- public static void main(String[] z)throws Exception{MapRead.Guard g=MapRead.Guard.open(Sim.c);g.begin();g.active();Sim.set("guard",g);Sim.set("ctx",MapT.c);KorTbt.heading(0);
+ public static void main(String[] z)throws Exception{MapRead.places=Boolean.TRUE;MapRead.Guard g=MapRead.Guard.open(Sim.c);g.begin();g.active();Sim.set("guard",g);Sim.set("ctx",MapT.c);KorTbt.heading(0);
   PASS=MapRead.class.getDeclaredMethod("passage",MapRead.Ask.class,boolean.class);PASS.setAccessible(true);
   ANS=MapRead.class.getDeclaredMethod("answer",MapRead.Ask.class,float[].class);ANS.setAccessible(true);
   KIND=MapRead.class.getDeclaredMethod("kind",long[].class,MapRead.Ask.class);KIND.setAccessible(true);

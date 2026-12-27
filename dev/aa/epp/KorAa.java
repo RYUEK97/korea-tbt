@@ -460,13 +460,13 @@ public final class KorAa {
             // from where the phone counts a later turn's distance is not known
             KorTurn.row(i + 1, index + i + 1, a[0], a[1], a[2], a[3], a[4] != 0, KorTurn.APART, "", ahead[i].text, null);
         }
-        KorTurn.show(c, 0, miles, -1f, 0, now);
+        KorTurn.show(c, 0, miles, now);
         shown = KorTurn.shownName();
     }
 
     /** the words say nothing of a toll gate, rest area, underpass or overpass: another name does not change the picture */
     private static boolean plain(int[] k, String text) {
-        return k[2] != 0 || KorWords.facility(k[0], text) == null && !KorWords.rest(k[0], text)
+        return k[2] != 0 || KorStruct.facility(k[0], text) == null && !KorWords.rest(k[0], text)
                 && !(KorWords.ahead(k[0]) && KorWords.toll(text));
     }
 

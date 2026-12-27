@@ -11,8 +11,8 @@ public class MapT177{static int bad;
  /** one update, the car real metres before fork A, the phone saying shown: F / c / - / . (not asked) and the far picture */
  static String frame(int k,int real,int shown)throws Exception{MapT168.at(-real);MapT168.ask=null;KorTbt.seen(shown,shown+" m");KorTbt.between(0);KorTbt.trip(-1);
   KorTbt.turn(71,k,13,0,0,0,shown,1,"","가 방면",null);KorTbt.send(MapT168.c);KorTbt.junction(MapT168.CL,false,-1);String r=".";
-  if(MapT168.ask!=null){MapRead.onAsk(MapT168.ask);java.lang.reflect.Field af=MapRead.class.getDeclaredField("ask");af.setAccessible(true);MapRead.Ask a=(MapRead.Ask)af.get(null);af.set(null,null);
-   if(a!=null){float[] f=MapRead.look(a);java.lang.reflect.Method m=MapRead.class.getDeclaredMethod("answer",MapRead.Ask.class,float[].class);m.setAccessible(true);m.invoke(null,a,f);
+  if(MapT168.ask!=null){Sim.ask(MapT168.ask);
+   if(Sim.looked){float[] f=Sim.found;
     r=f!=null?"F"+(int)f[0]:state().equals("confirming-node")?"c":"-";}}
   Thread.sleep(MapT168.gap);return r+"/"+KorTbt.far;}
  /** fork A at north 0: ways to the left (code 1), straight on (the underpass code) and to the right; two: fork B of the same kind 38 m on */

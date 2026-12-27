@@ -10,8 +10,6 @@ import android.util.Log;
 
 import com.hkmc.cluster.NavigationCluster;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Korea TBT. AGPL-3.0, see LICENSE and NOTICE.md. Changed December 2026.
@@ -547,6 +545,12 @@ public final class KorTbt {
             i.putExtra("stepage", (int) Math.max(0, Math.min(600000L, t - askStepAt)));
             i.putExtra("step", askStep);
             i.putExtra("chain", askChain);
+            // 0.3.0 (approvals 216, 219), for the drive record alone: which route and where in its list, and the phone's name of the road taken
+            if (places()) {
+                i.putExtra("route", routeNo + 1);
+                i.putExtra("place", jKey);
+                if (askType != ROAD_ONLY && jRoad.length() > 0) i.putExtra("name", jRoad);
+            }
             if (pId != 0) {
                 i.putExtra("nid", pId);
                 i.putExtra("ntype", pAsk);
@@ -864,6 +868,8 @@ public final class KorTbt {
     private static int bigId, bigRoad, bigArrow, upRoad, upArrow;
     private static boolean bigMay, bigNone;
     private static int upId, nearNow;
+    /** the turn shown came once more, at 0 m (turned): everything stays as it is for this update */
+    private static boolean still;
 
     static synchronized void big(int id, int road, int arrow) {
         if (id == 0) return;
@@ -885,7 +891,7 @@ public final class KorTbt {
      * alone. True while it is up.
      */
     private static boolean enlarged(NavigationCluster c) {
-        if (held) return upRoad != 0; // turn() repeated its last picture for one update
+        if (held || still) return upRoad != 0; // turn() repeated its last picture for one update
         // once up at a motorway exit it stays with the exit's near picture, also when the map stops answering
         boolean stays = upRoad != 0 && upId == askId && (nearNow >= EXIT_RIGHT && nearNow <= COMBO_LEFT); // 1.6.5: 19, 20 too
         boolean show = c != null && routeState == 1 && on && (bigMay || stays) && bigRoad != 0 && bigId == askId && askId != 0 && !picturesOff();
@@ -1182,19 +1188,52 @@ public final class KorTbt {
         end(c, System.nanoTime() / 1000000L);
     }
 
+    /**
+     * 0.3.0 (approval 200): the phone's guidance is over while the car's own navigation guides: the app leaves the cluster to that one and does
+     * not come to end() (e/u.nS returns before clearRoute). Only what was kept here goes, and our enlarged picture if it is up: until 0.1.1 it
+     * stayed beside the car's own pictures, and the next guidance began with the old turn and its count of stopovers. No clearing frame, no flag
+     */
+    public static synchronized void left(Context c) {
+        try {
+            end(c);
+            flagOff();
+            flagKept = 0;
+            flagName = flagKeptName = "";
+            endText = null;
+            Log.i("EPP-TBT", "guidance over, the car's own goes on");
+        } catch (Throwable e) {
+            KorErr.log("the end beside the car's own guidance", e);
+        }
+    }
+
+    private static int told = -1;
+
+    /**
+     * 0.3.0 (approval 195): "guidance 0/1" as the phone's guidance begins and ends (e/u.nR and nS), as epp/KorNavi does for Android Auto: with the
+     * drive recorder off svc/record.sh goes by this line alone and need not read the app's own ones
+     */
+    public static synchronized void guiding(boolean on) {
+        int n = on ? 1 : 0;
+        if (n == told) return;
+        told = n;
+        Log.i("EPP-TBT", "guidance " + n);
+    }
+
     static synchronized void end(Context c, long now) {
         KorErr.clear();
         // on the turn just before the destination: its flag afterwards (arrived)
         // 1.5.9.10: the next turn as it was read for this very turn (nextOf): in the car it is read only while a far picture is sent
-        int icon = routeState == 1 && !blank && !away && busy == 0 && fill == 0 && cText != null && cMine && jType != 12 && nextOf == jKey
-                && nextType == 12 && nextFar >= 64 && nextDist >= 0 && nextDist <= ARRIVE_GAP_M && jRemain > 0 && jRemain + nextDist <= ARRIVE_M ? nextFar : 0;
+        // 0.3.0 (approval 204): the last update can have come with 0 m: the turn's distance before it counts then (until 0.1.1 no flag)
+        int m = jRemain > 0 ? jRemain : jRemain == 0 && cKey == jKey * 64 + jType && cMine ? cRemain : 0;
+        int icon = routeState == 1 && !blank && !away && busy == 0 && fill == 0 && cText != null && cMine && !arrives(jType) && nextOf == jKey
+                && arrives(nextType) && nextFar >= 64 && nextDist >= 0 && nextDist <= ARRIVE_GAP_M && m > 0 && m + nextDist <= ARRIVE_M ? nextFar : 0;
         String flag = icon != 0 ? nextName : "";
         // 1.7.3 (approval 79): the turn shown is the destination itself (its flag 112 up) and the guidance ends with
         // ARRIVE_GAP_M or less left by the turn's own distance: the 3 as well (K7: 11 such arrivals, the 112 went at 2 to
         // 30 m and no 3 came; Naver Map never sent the state "arrived"; the stock: 112, then 3 for about 3 s). An end farther away (the
         // driver ends the guidance) shows nothing, as before. A stopover (its blue flag) as before
-        if (icon == 0 && routeState == 1 && !blank && !away && busy == 0 && fill == 0 && cText != null && cMine && jType == 12 && !jStop
-                && far >= DEST && far < STOP && jRemain > 0 && jRemain <= ARRIVE_GAP_M) {
+        if (icon == 0 && routeState == 1 && !blank && !away && busy == 0 && fill == 0 && cText != null && cMine && arrives(jType) && !jStop
+                && far >= DEST && far < STOP && m > 0 && m <= ARRIVE_GAP_M) {
             icon = far;
             flag = jName;
         }
@@ -1259,7 +1298,7 @@ public final class KorTbt {
         paKey = paOf = -1;
         paKept = false;
         key = last = putKey = tollKey = -1;
-        held = false;
+        held = still = false;
         prev = null;
         leftM = leftKey = -1;
         zeroAt = -1;
@@ -1322,12 +1361,22 @@ public final class KorTbt {
             if (rowStop) f = stopFar(stops + (jStop ? 1 : 0) + (n == 2 && nextStop ? 1 : 0) + 1);
             if (n == 1) nextStop = rowStop;
             int i = n == 1 ? 0 : 3;
-            // as the stock shows a distance (shown)
-            int sh = shown(dist);
-            boolean km = sh >= 1000;
-            more[i] = km ? 1 : 0;
-            more[i + 1] = km ? sh / 100 % 10 : 0;
-            more[i + 2] = km ? Math.min(sh / 1000, 4095) : sh;
+            if (miles) {
+                // 0.3.0 (approval 205): as the turn ahead's distance, and as Android Auto's list has them (epp/KorTurn.distance): below 290 m
+                // feet in tens, else miles with a tenth
+                int tenths = Math.round(dist / 160.9344f);
+                boolean feet = dist < 290;
+                more[i] = feet ? 3 : 2;
+                more[i + 1] = feet ? 0 : tenths % 10;
+                more[i + 2] = feet ? (int) (Math.max(dist, 0) * 3.28084f) / 10 * 10 : Math.min(tenths / 10, 4095);
+            } else {
+                // as the stock shows a distance (shown)
+                int sh = shown(dist);
+                boolean km = sh >= 1000;
+                more[i] = km ? 1 : 0;
+                more[i + 1] = km ? sh / 100 % 10 : 0;
+                more[i + 2] = km ? Math.min(sh / 1000, 4095) : sh;
+            }
             if (n == 1) {
                 // the phone's words say nothing of their own about it: the map may (ahead)
                 nextPlain = f == picture(icon, type, side, junction, exit);
@@ -1377,7 +1426,7 @@ public final class KorTbt {
         rowStop = false;
         boolean plain = ahead(type) && junction == 0;
         if (plain && tollGate(text)) return TOLL;
-        int[] f = junction != 0 || side != 0 ? null : facility(type, text);
+        int[] f = junction != 0 || side != 0 ? null : KorStruct.facility(type, text);
         if (f != null) return f[0];
         rowStop = stop(type, text);
         return rowStop ? STOP : picture(icon, type, side, junction, exit);
@@ -1387,7 +1436,7 @@ public final class KorTbt {
     private static NavigationCluster cluster;
     private static int routeState, jKey, jType, jRemain;
     /** 1.7.3 (approval 79): the name of the turn shown (its road, else its words), for the arrival picture after the destination's flag */
-    private static String jName = "";
+    private static String jName = "", jRoad = "";
     private static boolean jMay;
 
     /**
@@ -1406,6 +1455,10 @@ public final class KorTbt {
             KorLanes.now(on && routeState == 1 && !blank && !away && (fit || through), index, through ? KorLanes.THROUGH : jType);
             if (enlarged(c)) {
                 nameOnly(index);
+                return;
+            }
+            if (still) {
+                if (forkRoad != 0) nameOnly(index);
                 return;
             }
             // the car's map has this exit: its own picture or, as the stock, none. The one by the lanes is only for an exit the map does not give
@@ -1606,6 +1659,7 @@ public final class KorTbt {
     public static synchronized int[] plain(int icon) {
         flagOff();
         flagQuiet = false;
+        still = false;
         angle = -1;
         if (!going && icon >= 64) icon = 0;
         on = farUp = false;
@@ -1667,6 +1721,7 @@ public final class KorTbt {
         flagOff();
         flagQuiet = false;
         lastAt = now;
+        still = false;
         if (index != 0) zeroAt = -1;
         else if (state == 1 && routeState == 1 && jKey > 0 && !blank && prev != null) {
             if (zeroAt < 0) zeroAt = now;
@@ -1684,6 +1739,7 @@ public final class KorTbt {
         // the road's name went out before this (KorLanes.say), empty while blank: with the first picture it is sent again
         name = blank ? "" : road.length() == 0 && desc.length() > 0 ? KorLanes.say(desc, now) : was && road.length() > 0 ? road : null;
         busy = search(state);
+        boolean wasStop = jStop;
         jStop = false;
         askId = pId = tId = 0;
         bigMay = false;
@@ -1692,6 +1748,7 @@ public final class KorTbt {
         jType = type;
         jRemain = remain;
         jName = road.length() > 0 ? road : desc;
+        jRoad = road;
         if (busy == 0 && !blank) lost = false;
         else another();
         if (busy != 0) {
@@ -1747,6 +1804,10 @@ public final class KorTbt {
                 zeroSameKey = k;
                 mark("same 0 m " + prev[0], index, now);
             }
+            // 0.3.0 (approvals 201, 203): the enlarged picture stays as well (until 0.1.1 it went down and came up again), and a stopover is
+            // still one (the next stopover's number was one too low)
+            still = true;
+            jStop = wasStop;
             return prev;
         }
         zeroSameKey = -1;
@@ -1792,8 +1853,8 @@ public final class KorTbt {
         int[] disp = state == 2 ? null : toll ? new int[] {TOLL, -1, 0} : rest ? restNear(type) : display(type, side, junction, exit, icon);
         boolean words = !(toll || rest || state == 2 || junction != 0 || side != 0);
         // what the phone says outright ("underpass entry", "road beside the overpass") comes before the car's map; a mere name after it
-        int[] spoken = words ? said(type, text) : null;
-        int[] f = spoken != null ? spoken : words ? facility(type, text) : null;
+        int[] spoken = words ? KorStruct.said(type, text) : null;
+        int[] f = spoken != null ? spoken : words ? KorStruct.named(type, text) : null;
         // arrived: the stock table's 3 (K7 DiPO e/u.a, type 12 and state 2)
         jStop = state != 2 && !toll && f == null && !rest && stop(type, text);
         far = state == 2 ? ARRIVED : toll ? TOLL : f != null ? f[0] : rest ? REST : jStop ? stopFar(stops + 1) : picture(icon, type, side, junction, exit);
@@ -1817,7 +1878,7 @@ public final class KorTbt {
         if (waits && remain <= LAST_M) busy = 1;
         // 1.7.1 (approval 59): while the old turn's last metres stand in, the map is asked about the car's road only, so that its
         // answers bring the car's speed (MapRead.kmh); nothing of the answer but the speed is used for this turn
-        if (waits && remain <= LAST_M && type != 12) {
+        if (waits && remain <= LAST_M && !arrives(type)) {
             askId = id(k, junction, exit);
             askType = ROAD_ONLY;
             askHas = false;
@@ -1867,7 +1928,7 @@ public final class KorTbt {
             // drives once 3.9 km for 385 m, for 0.1 s)
             if (betweenM > 0 && betweenM < 100000 && !spent && since <= FILL_MS)
                 fill = est;
-            else if (since > FILL_MS && remain <= LAST_M && heading >= 0 && type != 12 && (stood(now) || !wasAway && !going(now))) {
+            else if (since > FILL_MS && remain <= LAST_M && heading >= 0 && !arrives(type) && (stood(now) || !wasAway && !going(now))) {
                 // 1.7.1 (approval 59): the old turn's last metres stand still for FILL_MS. The car stands, or its speed is
                 // not known (a red light right after the turn; until 1.7.0 the K7 showed the compass there, for 61 s): not off the route,
                 // the new turn's picture stays. 1.7.9.1 (approval 105): nor before the car is seen going for GOING_MS on end
@@ -1876,7 +1937,7 @@ public final class KorTbt {
                     stoodLogged = true;
                     Log.i("EPP-TBT", "turn " + index + " car " + (now >= carAt && now - carAt <= CAR_MS ? (carV > STOP_KMH ? "goes " : "stands ") + carV + " kmh" : "speed not known") + ": picture kept");
                 }
-            } else if (since > FILL_MS && remain <= LAST_M && heading >= 0 && type != 12) {
+            } else if (since > FILL_MS && remain <= LAST_M && heading >= 0 && !arrives(type)) {
                 stoodLogged = false;
                 // 1.7.1 (approval 59): the car is seen going on (more than STOP_KMH) and the phone's distance does not come: most often the
                 // car left the route (K7) and the phone looks for another. The stock's search picture 9 (K7:
@@ -2061,7 +2122,7 @@ public final class KorTbt {
         // with 49 m left, the phone's far picture for 0.7 and 0.9 s)
         // 1.7.5 (approval 89): the underpass / overpass answer from before: its near picture at once too
         boolean preGrade = !mine && pre && quickFork(type) && gradePic(paNear) && spoken == null;
-        if (!mine && r == null && fill > 0 && state == 1 && remain <= QUICK_M && disp != null && f == null && !toll && !rest && type != 12
+        if (!mine && r == null && fill > 0 && state == 1 && remain <= QUICK_M && disp != null && f == null && !toll && !rest && !arrives(type)
                 && (!mayBeGrade(type) || quickFork(type)) && !motorway(type)
                 && (!(paKey == k && paNear != 0 && paNear != NEAR_TURN) || preGrade) && fill <= D_GENERAL) {
             // 1.8.0 (approvals 110 and 113): the distance its bar counts from is set once, as the picture comes
@@ -2156,8 +2217,8 @@ public final class KorTbt {
         String s = "turn " + index + " type " + type + " side " + side + " junction " + junction + " exit " + exit + " state " + state
                 + " -> " + far + " / " + r[0] + " streets " + r[1] + " dir " + r[2] + " bar " + r[3] + " toll " + toll
                 + " road " + (road.length() > 0 ? 1 : 0) + " text " + (desc.length() > 0 ? 1 : 0)
-                + " under " + (has(text, UNDERPASS_WORDS) ? 1 : 0) + " over " + (has(text, OVERPASS_WORDS) ? 1 : 0)
-                + " said " + (said(type, text) != null && side == 0 && junction == 0 ? 1 : 0)
+                + " under " + (KorStruct.under(text) ? 1 : 0) + " over " + (KorStruct.over(text) ? 1 : 0)
+                + " said " + (KorStruct.said(type, text) != null && side == 0 && junction == 0 ? 1 : 0)
                 + (city && r[3] > 0 ? (cityOwn ? " city own" : " city") : "") + (r[3] > 0 && nearByRoad ? " into " + nearInto : "") + (r[3] > 0 ? " from " + nearD + " kmh " + nearV + (nearCar ? " car" : "") : "") + " map " + (askId != 0 && askId == mapId ? mapType : 0) + (pId != 0 ? " next " + pType + "+" + pDist : "") + (fill > 0 ? " fill " + fill : "");
         if (!s.equals(logged)) {
             logged = s;
@@ -2272,9 +2333,13 @@ public final class KorTbt {
         return m <= 7 ? 5 : m <= 10 ? 10 : m / 10 * 10;
     }
 
+    /** the car counts in miles and feet, as the turn ahead was last given (rawUnit 1, 3, 4): the turns after it then too (ahead) */
+    private static boolean miles;
+
     /** for the glue: the metres as shown, where the car counts in km and m (e/u.rawUnit 0 and 2); miles, feet and yards as they are */
     public static int shown(int m, int rawUnit) {
         try {
+            miles = rawUnit != 0 && rawUnit != 2;
             m = KorSet.shift(m);
             return rawUnit == 0 || rawUnit == 2 ? shown(m) : m;
         } catch (Throwable e) {
@@ -2334,6 +2399,14 @@ public final class KorTbt {
         leftKey = key;
     }
 
+    /**
+     * 0.3.0 (approval 218): the phone's kinds of arrival: at the end of the guidance, at the destination, there on the left or the right, or by a
+     * roundabout (iAP2 10, 12, 24, 25, 27), as epp/KorTurn has them. Until 0.1.1 only 12, the one Naver Map sends
+     */
+    static boolean arrives(int type) {
+        return type == 10 || type == 12 || type == 24 || type == 25 || type == 27;
+    }
+
     /** a turn that goes on under a new number (same): its distance is its own, and the near picture stays as it is */
     private static boolean adopt(int k, int remain) {
         leftM = -1;
@@ -2360,103 +2433,6 @@ public final class KorTbt {
         putKey = -1;
         last = remain;
         return true;
-    }
-
-    private static final String SIDE_OF = ".*(?:지하차도|지하도로|고가차도|고가도로)";
-    private static final String[] BESIDE_WORDS = {"옆길", "측도"}, ENTER_WORDS = {"진입", "이용", "통과", "올라"};
-
-    /**
-     * An underpass or overpass in the phone's words: {far picture, near display, direction} or null. The triples are the
-     * engine's (RGIconIDToClusterDispType, SetCaseUnderPass, SetCaseOverPass). K7 stock drives had only four of them: 91/46 and
-     * 88/44 to the left (into it, 12 of 12), 84/46 and 81/44 to the right (the road beside it, 5 of 5); a keep right or slight
-     * right with just the name takes the latter. The map's answer goes before a mere name (named), not before said(). Words as in Korea Projection (facilityWord) and HMG_Phone_Projection_TBT
-     * (FacilityGlyphs).
-     */
-    static int[] facility(int type, String said) {
-        int[] s = said(type, said);
-        return s != null ? s : named(type, said);
-    }
-
-    /** the structure and right after it what to do there; not "entry road", "after the entry", "do not enter", "before the entry" */
-    private static final Pattern SAID = Pattern.compile("(?:(지하차도|지하도로)|고가차도|고가도로)(?:으로|로|를|을|에)?(?:(진입|이용|통과|올라)|옆|측도)"
-            + "(?!로|하지|금지|불가|후|한후|한뒤|한다음|해|하여|전|지점)");
-
-    private static final Pattern AROUND = Pattern.compile("(?:지하차도|지하도로|고가차도|고가도로)(?:으로|로|를|을|에)?"
-            + "(?:(?:진입|이용|통과)(?:로|후|한후|한뒤|한다음|해|하여|전|지점)|옆)");
-
-    /**
-     * The phone's own words for this turn, in the same form as named(), or null: "'나래교' 방면으로 왼쪽 고가차도 진입", "지하차도 옆 도로". Only the
-     * structure the words act on counts, not one in a place's name before it. The side is the turn's, for a straight one the words' own.
-     */
-    static int[] said(int type, String said) {
-        String text = said.replace(" ", "");
-        Matcher m = SAID.matcher(text);
-        // "beside the overpass, into the underpass": going in counts before passing beside
-        int from = -1;
-        while (m.find()) {
-            if (from < 0) from = m.start();
-            if (m.group(2) != null) {
-                from = m.start();
-                break;
-            }
-        }
-        if (from < 0 || !m.find(from)) return null;
-        boolean under = m.group(1) != null, enter = m.group(2) != null;
-        boolean left = type == 1 || type == 13 || type == 20 || type == 49 || type == 52;
-        boolean right = type == 2 || type == 14 || type == 21 || type == 50 || type == 53;
-        if (!left && !right) {
-            if (type != 0 && type != 3 && type != 5 && type != 51) return null;
-            int at = text.lastIndexOf("방면", m.start());
-            String near = text.substring(Math.max(0, at), m.start()) + text.substring(m.end(), Math.min(text.length(), m.end() + 6));
-            boolean l = near.contains("왼쪽") || near.contains("좌측"), r = near.contains("오른쪽") || near.contains("우측");
-            left = l && !r;
-            right = r && !l;
-            if (!enter && !left && !right) return null;
-        }
-        return way(under, enter, enter ? !right : left);
-    }
-
-    /** {far picture, near display, direction}: into the structure or the road beside it, to the left or the right */
-    private static int[] way(boolean under, boolean enter, boolean left) {
-        if (enter) return under ? (left ? new int[] {91, 46, 36} : new int[] {90, 45, 12}) : left ? new int[] {88, 44, 36} : new int[] {87, 43, 12};
-        return under ? (left ? new int[] {85, 45, 36} : new int[] {84, 46, 12}) : left ? new int[] {82, 43, 36} : new int[] {81, 44, 12};
-    }
-
-    /** a structure in the words, with or without what to do there */
-    static int[] named(int type, String said) {
-        // "before the underpass entry", "entry road", or beside it with no side known: not the way in
-        if (AROUND.matcher(said.replace(" ", "")).find()) return null;
-        String text = said.replace(" ", "");
-        boolean under = has(text, UNDERPASS_WORDS), over = has(text, OVERPASS_WORDS);
-        if (under == over) return null;
-        boolean beside = has(text, BESIDE_WORDS), enter = has(text, ENTER_WORDS);
-        for (String n : FACILITY_NOT_WORDS)
-            if (text.indexOf(n.replace(" ", "")) >= 0 && !(beside && has(n, BESIDE_WORDS))) return null;
-        boolean left = type == 1 || type == 13 || type == 20 || type == 49, straight = type == 3 || type == 5;
-        boolean right = type == 2 || type == 14 || type == 21 || type == 50;
-        // "underpass, right side": the road beside it, whatever the arrow (the words of DL3-Suite's CarPlay module, lunenk, AGPL-3.0)
-        if (!enter) {
-            boolean l = text.matches(SIDE_OF + "(?:좌측|왼쪽).*"), g = text.matches(SIDE_OF + "(?:우측|오른쪽).*");
-            if (l && g) return null;
-            if (l || g) {
-                beside = true;
-                left = l;
-                right = g;
-                straight = false;
-            }
-        }
-        if (!left && !right && !straight) return null;
-        // "turn left, Hyomok underpass crossing", "stopover ... underpass": a place's name, not the way
-        if (!beside && !enter && (type == 1 || type == 20 || straight && text.contains("경유지"))) return null;
-        if (!beside && !enter && right) {
-            if (type != 14 && type != 50) return null;
-            beside = true;
-        }
-        if (beside) {
-            if (straight) return null;
-            return way(under, false, left);
-        }
-        return way(under, true, !right);
     }
 
     /** a stopover with no side known, as 112 is the destination's (the engine's SetCaseDestWayPoint); Naver Map gives both as type 12 */

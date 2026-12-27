@@ -1,0 +1,13 @@
+#!/bin/bash
+# epp/MapRead's own thread with a made-up engine, after dev/build.sh: bash tests/work/t.sh <out dir>. About 20 s, real time; ends with 1 when something is wrong.
+# The program's sources as they are, but for the loading of the native helper; the engine is the simulated drives' (tests/sim/src/MapLib.java)
+R=$(cd "$(dirname "$0")/../.." && pwd); W=$R/dev; S=$R/tests/sim; mkdir -p "$1" && O=$(cd "$1" && pwd) || exit 1; unset JAVA_TOOL_OPTIONS _JAVA_OPTIONS
+rm -rf "$O/o" "$O/src" "$O/dir"; mkdir -p "$O/o" "$O/src" "$O/dir"
+cp $R/tests/work/WorkT.java $S/src/Sim.java $W/kor/src/epp/Kor*.java $(ls $W/map/src/epp/*.java | grep -v "/MapLib.java\|LoadedEngine") $W/stk/src/epp/Stock.java $S/src/LoadedEngineRanges.java "$O/src/"
+sed -i 's/System\.load(/MapLib.load(/' "$O/src/MapRead.java"; grep -q 'MapLib\.load(' "$O/src/MapRead.java" || { echo "WRONG no System.load in MapRead"; exit 1; }
+# the engine notes each read with its time
+sed 's/static long\[\] query(long\[\] r){/static int loads;static void load(String p){loads++;WorkT.E.add(new Object[]{"load",WorkT.now()});}\n &WorkT.E.add(new Object[]{"query",WorkT.now()});/; s/static long\[\] where(){/&WorkT.E.add(new Object[]{"where",WorkT.now()});/; s/static long\[\] kind(long p,long l){/&WorkT.E.add(new Object[]{"kind",WorkT.now()});/' $S/src/MapLib.java > "$O/src/MapLib.java"
+javac -encoding UTF-8 --release 8 -nowarn -Xlint:-options -d "$O/o" "$O"/src/*.java $S/SimClock.java $(find $S/st -name "*.java") \
+    $(cd $W/kor/stub && find . -name "*.java" | while read f; do [ -e $S/st/$f ] || echo $W/kor/stub/$f; done) $W/stk/stub/com/mnsoft/navi/NativeCall.java || exit 1
+for x in on off; do ( cd "$O"; java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Deppdir="$O/dir/$x" -cp o epp.WorkT $x > $x.out 2>&1; echo $? > $x.rc ) & done; wait
+cat "$O/on.out" "$O/off.out"; [ "$(cat "$O/on.rc" "$O/off.rc" | tr -d '\n')" = 00 ] && ! grep -q "^ *WRONG" "$O"/*.out

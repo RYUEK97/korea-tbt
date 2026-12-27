@@ -9,8 +9,7 @@ public class MapT170{static int bad;
  /** one update: the car real metres before the turn at north 0, the phone's turn k saying shown, the HUD list's next turn (nType -1 none) */
  static int[] frame(int k,int type,int real,int shown,int nType,int nDist,String nRoad)throws Exception{MapT168.at(-real);MapT168.ask=null;KorTbt.seen(shown,shown+" m");KorTbt.between(0);KorTbt.trip(-1);
   int[] r=KorTbt.turn(71,k,type,0,0,0,shown,1,"","가 방면",null);KorTbt.none();if(nType>=0)KorTbt.ahead(1,71,nType,0,0,0,nDist,nDist+"m",nRoad);KorTbt.send(MapT168.c);KorTbt.junction(MapT168.CL,false,-1);
-  MapRead.Ask a=take();
-  if(a!=null){float[] f=MapRead.look(a);java.lang.reflect.Method m=MapRead.class.getDeclaredMethod("answer",MapRead.Ask.class,float[].class);m.setAccessible(true);m.invoke(null,a,f);}
+  if(MapT168.ask!=null)Sim.ask(MapT168.ask);
   Thread.sleep(MapT168.gap);return r;}
  /** from..to by 10 m: "far@m" each time the far picture changes, the first near bar */
  static String drive(int k,int type,int from,int to,int nType,int nDist,String nRoad)throws Exception{String s="";int pf=-1,near=-1;

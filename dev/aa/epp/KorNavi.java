@@ -96,6 +96,19 @@ final class KorNavi {
     private static int stepTurn, step, stepM, stepV;
     private static long stepAt;
 
+    /** 0.3.0 (approval 219), for the drive record: the phone's text of the turn asked about, sent with the question only while the recorder is on */
+    private static int roadTurn;
+    private static String road = "";
+
+    static synchronized void road(int turn, String text) {
+        roadTurn = turn;
+        road = text;
+    }
+
+    private static synchronized String road(int turn) {
+        return turn == roadTurn ? road : "";
+    }
+
     /**
      * KorMap's question, "2 turn type side junction exit known metres own step at way ntype nexit nknown nmetres", put to epp/MapRead, and its
      * answer as KorMap reads it: "2 turn far near streets direction road arrow kind link", then the next turn's "far near streets direction road
@@ -172,6 +185,8 @@ final class KorNavi {
             i.putExtra("step", step);
             i.putExtra("chain", TURNS | q[1]);
         }
+        String text = road(q[1]);
+        if ((plain || fork) && text.length() > 0 && !KorRaw.off()) i.putExtra("name", text);
         if (q[12] != 0) {
             i.putExtra("nid", NEXT | (q[1] & 0xfff) << 16 | ((q[12] * 31 + q[13]) * 31 + q[15]) & 0xffff);
             i.putExtra("ntype", q[12]);

@@ -13,8 +13,7 @@ public class MapT168{static int bad,idx=0;static Intent lastAnswer,ask;static lo
  static int[] frame(int k,int type,int real,int shown,String road)throws Exception{return frame(k,type,real,shown,road,0);}
  static int[] frame(int k,int type,int real,int shown,String road,int between)throws Exception{at(-real);ask=null;lastAnswer=null;KorTbt.seen(shown,shown+" m");KorTbt.between(between);KorTbt.trip(-1);
   int[] r=KorTbt.turn(71,k,type,0,0,0,shown,1,"",road,null);KorTbt.send(c);KorTbt.junction(CL,false,-1);
-  if(ask!=null){MapRead.onAsk(ask);java.lang.reflect.Field af=MapRead.class.getDeclaredField("ask");af.setAccessible(true);MapRead.Ask a=(MapRead.Ask)af.get(null);af.set(null,null);
-   if(a!=null){float[] f=MapRead.look(a);java.lang.reflect.Method m=MapRead.class.getDeclaredMethod("answer",MapRead.Ask.class,float[].class);m.setAccessible(true);m.invoke(null,a,f);
+  if(ask!=null){Sim.ask(ask);if(Sim.looked){
     if(GuideFork.earlyNote.length()>0)early+=" "+real+"m:"+GuideFork.earlyNote.replace("early step ","s").replace(" marked ","/");}}
   Thread.sleep(gap);return r;}
  static void clear()throws Exception{Sim.wipe();java.lang.reflect.Field kf=MapRead.class.getDeclaredField("KINDS");kf.setAccessible(true);((Map)kf.get(null)).clear();MapLib.CODE.clear();MapLib.N.clear();MapLib.R.clear();MapLib.PICS.clear();MapLib.KINDS.clear();MapLib.KIND=5;MapLib.LINK=0;MapLib.PIC=new long[]{-43,0,0,0,3};MapLib.node("m0",0,-3000);}

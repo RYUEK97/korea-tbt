@@ -8,8 +8,7 @@ public class MapT170N{static int bad;
  static int[] frame(int k,int type,double y,int shown,int between,int nType,int nDist,String road)throws Exception{MapT168.at(y);MapT168.ask=null;KorTbt.seen(shown,shown+" m");KorTbt.between(between);KorTbt.trip(-1);
   int[] r=KorTbt.turn(71,k,type,0,0,0,shown,1,"",road,null);KorTbt.none();if(nType>=0)KorTbt.ahead(1,71,nType,0,0,0,nDist,nDist+"m","공항");KorTbt.send(MapT168.c);KorTbt.junction(MapT168.CL,false,-1);
   android.content.Intent q=MapT168.ask;
-  if(q!=null){MapRead.onAsk(q);java.lang.reflect.Field af=MapRead.class.getDeclaredField("ask");af.setAccessible(true);MapRead.Ask a=(MapRead.Ask)af.get(null);af.set(null,null);
-   if(a!=null){float[] f=MapRead.look(a);java.lang.reflect.Method m=MapRead.class.getDeclaredMethod("answer",MapRead.Ask.class,float[].class);m.setAccessible(true);m.invoke(null,a,f);}}
+  if(q!=null)Sim.ask(q);
   Thread.sleep(MapT168.gap);return r;}
  /** D: the phone's distance of the next turn (from the first fork); off: the map's fork this much nearer than the phone says */
  static String run(int k,int nType,int D,int off)throws Exception{StringBuilder s=new StringBuilder();int pf;

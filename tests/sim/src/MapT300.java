@@ -1,0 +1,36 @@
+package epp;
+import android.content.*;import java.io.*;import java.util.*;
+/** 0.3.0, approvals 216 and 219: what the drive record gets of a turn: how it went against its arrow, and the names of the roads. Through the real
+ *  epp/KorTbt and epp/MapRead; nothing of it with the recorder off, and the pictures the same */
+public class MapT300{static int bad;static ByteArrayOutputStream log=new ByteArrayOutputStream();
+ static void ck(String what,Object got,Object want){boolean ok=String.valueOf(got).equals(String.valueOf(want));System.out.println((ok?"  ok   ":"  WRONG ")+what+"  ["+got+(ok?"":"], not ["+want)+"]");if(!ok)bad++;}
+ static List<String> lines(String with){List<String> r=new ArrayList<>();for(String s:new String(log.toByteArray(),java.nio.charset.StandardCharsets.UTF_8).split("\n"))if(s.contains(with))r.add(s.trim().replaceAll("turn \\d+ ","turn N ").replaceAll("^.*EPP-MAP ",""));return r;}
+ static void names()throws Exception{java.lang.reflect.Method m=MapRead.class.getDeclaredMethod("names");m.setAccessible(true);m.invoke(null);}
+ /** crossroads at north 0; the way right leaves at so many degrees */
+ static MapLib.L[] world(double right)throws Exception{MapT11.clear();MapLib.node("m1",0,0);MapLib.node("w1",-200,0);MapLib.node("m2",0,400);double a=Math.toRadians(right);MapLib.node("e1",200*Math.sin(a),200*Math.cos(a));
+  return new MapLib.L[]{MapLib.road("m0","m1"),MapLib.road("m1","w1"),MapLib.road("m1","m2"),MapLib.road("m1","e1")};}
+ static double lat(double n){return 37+n/6371000*180/Math.PI;}static double lon(double e){return 127+e/(6371000*Math.cos(Math.toRadians(37)))*180/Math.PI;}
+ static void place(double e,double n)throws Exception{TurnCheck.place(lat(n),lon(e),MapRead.now());Thread.sleep(1000);}
+ /** right turn "가나대로" from 300 m to 10 m, then the car goes off at so many degrees; next: the phone goes on to a later turn */
+ static List<String> drive(int idx,double off,boolean next,boolean rec)throws Exception{MapT11.rest();Thread.sleep(130000);for(int i=0;i<2;i++)TurnCheck.place(lat(5000+i),lon(0),MapRead.now());log.reset();MapRead.places=KorTbt.places=rec;MapT11.idx=idx;List<String> a=new ArrayList<>();
+  for(int m=300;m>=10;m-=10){a.add(Arrays.toString(MapT11.frame(67,2,m,"가나대로")));names();if(rec)place(0,-m);}
+  double r=Math.toRadians(off);if(rec)for(int m=10;m<=120;m+=10)place(m*Math.sin(r),m*Math.cos(r));
+  if(next){MapT11.idx=idx+3;MapT11.at(100);MapT11.frame(67,2,250,"다라로");}return a;}
+ public static void main(String[] z)throws Exception{MapRead.Guard g=MapRead.Guard.open(Sim.c);g.begin();g.active();Sim.set("guard",g);Sim.set("ctx",MapT11.c);KorTbt.heading(0);MapT11.gap=420;android.util.Log.out=new PrintStream(log,true,"UTF-8");
+  System.out.println("-- 216");world(90);
+  List<String> on=drive(10,90,true,true);ck("right turn, driven right",lines("check turn"),"[check turn N arrow 90 car 90 right]");
+  drive(20,0,true,true);ck("driven straight on, the phone goes on to its next turn: the arrow was not the way",lines("check turn"),"[check turn N arrow 90 car 0 different]");
+  drive(30,0,false,true);ck("driven straight on, nothing more of the phone: not judged yet",lines("check turn"),"[]");
+  log.reset();for(int i=0;i<190;i++)place(0,130+i);ck("and never",lines("check turn"),"[check turn N arrow 90 car 0 not known: route]");
+  drive(40,20,true,true);ck("20 degrees off to the right: not the arrow's way",lines("check turn"),"[check turn N arrow 90 car 20 different]");
+  drive(50,70,true,true);ck("one step of the arrow off: right",lines("check turn"),"[check turn N arrow 90 car 70 right]");
+  System.out.println("-- 219");MapLib.L[] w=world(90);MapLib.NAMES.put(w[3].id,"가나 대로");MapLib.NAMES.put(w[1].id,"마바로");MapLib.names=0;
+  List<String> named=drive(60,90,true,true);ck("the way taken has the phone's name, but for a blank: once",lines("names turn"),"[names turn N type 2 taken same lang 3 road name 가나대로 | 가나 대로]");ck("reads",MapLib.names,1);
+  MapLib.NAMES.put(w[3].id,"사아길");drive(70,90,true,true);ck("another one",lines("names turn"),"[names turn N type 2 taken other lang 3 road name 가나대로 | 사아길]");
+  MapLib.NAMES.remove(w[3].id);drive(80,90,true,true);ck("none",lines("names turn"),"[names turn N type 2 taken none lang -1 road name 가나대로 |]");
+  w=world(70);MapLib.node("e2",200*Math.sin(Math.toRadians(112)),200*Math.cos(Math.toRadians(112)));MapLib.L two=MapLib.road("m1","e2");MapLib.NAMES.put(w[3].id,"자차로");MapLib.NAMES.put(two.id,"가나대로");MapLib.NAMES.put(w[2].id,"마바로");
+  drive(90,90,true,true);ck("two ways to the right: neither picked, all named with their angles",lines("names turn").toString().replaceAll("^\\[|\\]$",""),"names turn N type 2 no way lang 3 road name 가나대로 | -90  | 0 마바로 | 70 자차로 | 112 가나대로");
+  System.out.println("-- the recorder off");names();world(90);MapLib.names=0;
+  List<String> off=drive(100,90,true,false);ck("no such lines, no reads",""+lines("check turn")+lines("names turn")+MapLib.names,"[][]0");
+  ck("the pictures are the same",off.equals(on)&&named.equals(on),true);
+  System.out.println(bad==0?"MapT300 ok":"MapT300: "+bad+" WRONG");System.exit(bad==0?0:1);}}

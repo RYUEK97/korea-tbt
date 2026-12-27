@@ -11,6 +11,8 @@ final class CompoundJunction {
  /** 1.8.0 (approvals 107 to 109): as StockMapJunction.streets(), refused(); (approval 112): the plain junction just drawn, else null */
  static String streets,refused;
  static Plain plain;
+ /** 0.3.0 (approval 219): as StockMapJunction.arms() */
+ static long[][] ways;
  /** the road into it (parcel, link, travel direction), its direction, and how the way out was chosen */
  static final class Plain {long parcel,link;int direction;double approach,requested,chosen;boolean left,right,hasExit;}
  static double angle(double a){return StockMapJunction.angle(a);}
@@ -82,7 +84,7 @@ final class CompoundJunction {
   out.distance=g.distance-in.raw[3];ring.add(in.id);return out;
  }
  static float[] draw(long[] data,int target,double lon,double lat,int type,int junction,boolean hasExit,int exit,float meters,int limit,double heading){
-  reason="compound-invalid";node=null;out=null;streets=refused=null;plain=null;CompoundGeometry.Graph g=CompoundGeometry.decode(data);
+  reason="compound-invalid";node=null;out=null;streets=refused=null;plain=null;ways=null;CompoundGeometry.Graph g=CompoundGeometry.decode(data);
   if(g==null||g.target!=target)return fail("compound-target-or-format");
   boolean rotary=junction==1||type==6||type==7;
   double tolerance=Math.max(15,Math.min(40,meters*.10));
@@ -131,12 +133,18 @@ final class CompoundJunction {
   if(!rotary)for(Arm arm:arms)if(!arm.id.equals(g.incoming)){if(arm==selected)chosen=angles.size();angles.add(arm.road);}
   if(!rotary)refused=(best>(hasExit?35:60)?" far":"")+(second-best<15?" close":"")+(!hasExit&&(left||right)&&choices.size()!=1?" sides "+choices.size():"")
     +" roads "+arms.size()+" asked "+Math.round(requested)+" best "+Math.round(best)+" second "+Math.round(second)+" arms "+StockMapJunction.arms(angles,chosen);
+  if(!rotary){
+   ways=new long[angles.size()][];int n=0;
+   for(Arm arm:arms)if(!arm.id.equals(g.incoming))ways[n++]=new long[]{arm.way[0],arm.way[1],Math.round(arm.road)};
+   if(n==0)ways=null;
+  }
   // A divided physical road may have a paired entrance/exit in the same sector.
   if(selected==null||best>(hasExit?35:60)||(!hasExit&&(left||right)&&choices.size()!=1))return fail("compound-no-route-arm");
   if(second-best<15){
    for(Arm arm:arms)if(arm!=selected&&Math.abs(angle(arm.road-requested))-best<15
        &&arm.bit!=selected.bit)return fail("compound-ambiguous-route-arm");
   }
+  ways=null;
   if(roads==0)return fail("compound-no-external-arms");
   if(rotary&&Math.abs(g.distance-meters)>tolerance){
    CompoundGeometry.Edge exitEdge=g.edges.get(selected.id);

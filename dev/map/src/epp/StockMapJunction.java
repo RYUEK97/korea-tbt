@@ -20,6 +20,9 @@ public final class StockMapJunction {
  private static final ThreadLocal<String> STREETS=new ThreadLocal<String>(),REFUSED=new ThreadLocal<String>();
  static String streets(){return STREETS.get();}
  static String refused(){return REFUSED.get();}
+ // 0.3.0 (approval 219), for the record only: {parcel, link, angle} of the ways out of a junction where none could be picked, or null
+ private static final ThreadLocal<long[][]> ARMS=new ThreadLocal<long[][]>();
+ static long[][] arms(){return ARMS.get();}
  /** relative angles (0 straight on, right positive); chosen: the place of the way taken in them; {side streets, direction} by the engine's maths */
  static int[] engine(java.util.List<Double> angles,int chosen,double requested){
   int[] a=new int[angles.size()+1];a[0]=180;int n=2;
@@ -50,7 +53,7 @@ public final class StockMapJunction {
  static boolean same(long ax,long ay,long bx,long by){return ax==bx&&ay==by;}
  public static float[] drawTarget(String encoded,long now,double lon,double lat,double heading,
          String app,int type,int junction,boolean hasExit,int exit,float meters,int threshold,int targetId) {
-  DIAGNOSTIC.set("no-node-match");NODE.remove();OUT.remove();STREETS.remove();REFUSED.remove();
+  DIAGNOSTIC.set("no-node-match");NODE.remove();OUT.remove();STREETS.remove();REFUSED.remove();ARMS.remove();
   if(!allowedApp(app)|| threshold<=0 || (Float.isNaN(meters)||Float.isInfinite(meters)) || meters<0 || meters>threshold
       || (Double.isNaN(lon)||Double.isInfinite(lon))||(Double.isNaN(lat)||Double.isInfinite(lat))||(Double.isNaN(heading)||Double.isInfinite(heading))
       || Math.abs(lon)>180 || Math.abs(lat)>90 || heading<0 || heading>=360
@@ -61,7 +64,7 @@ public final class StockMapJunction {
     if(age<0||age>2500)return reject("snapshot-stale");
     long[] a=new long[f.length-1];for(int i=0;i<a.length;i++)a[i]=Long.parseLong(f[i+1]);
     float[] frame=CompoundJunction.draw(a,targetId,lon,lat,type,junction,hasExit,exit,meters,threshold,heading);
-    DIAGNOSTIC.set(CompoundJunction.reason);if(frame!=null){NODE.set(CompoundJunction.node);if(CompoundJunction.out!=null)OUT.set(CompoundJunction.out);}STREETS.set(CompoundJunction.streets);REFUSED.set(CompoundJunction.refused);return frame; // 1.7.0 (approval 46): the chosen arm is the way out (K7)
+    DIAGNOSTIC.set(CompoundJunction.reason);if(frame!=null){NODE.set(CompoundJunction.node);if(CompoundJunction.out!=null)OUT.set(CompoundJunction.out);}STREETS.set(CompoundJunction.streets);REFUSED.set(CompoundJunction.refused);if(CompoundJunction.ways!=null)ARMS.set(CompoundJunction.ways);return frame; // 1.7.0 (approval 46): the chosen arm is the way out (K7)
    }catch(IllegalArgumentException error){return reject("malformed-compound-snapshot");}
   }
   if(junction!=0)return reject("rotary-physical-graph-unavailable");
@@ -123,7 +126,7 @@ public final class StockMapJunction {
     if(keep){DIAGNOSTIC.set("keep-side-without-grade");continue;}
     if(rows.size()<3){DIAGNOSTIC.set("no-grade-boundary-or-junction");continue;}
     long[] selectedRoad=null;
-    ArrayList<Double> angles=new ArrayList<Double>();int chosen=-1;
+    ArrayList<Double> angles=new ArrayList<Double>();ArrayList<long[]> ways=new ArrayList<long[]>();int chosen=-1;
     int roads=0,count=0;boolean overlapping=false;double best=999,second=999,selected=0;int coarseChoices=0;
     for(long[] r:rows) {
      int near=-1;
@@ -134,7 +137,7 @@ public final class StockMapJunction {
      count++;
      // Current road is the incoming arm, already implied by the cluster layout.
      if(r==current)continue;
-     angles.add(relative);
+     angles.add(relative);ways.add(new long[]{r[0],r[1],Math.round(relative)});
      int bit=PhoneJunction.roadBit((int)Math.round(relative));
      if(bit==0 || (roads&bit)!=0){overlapping=true;continue;}
      roads|=bit;
@@ -148,7 +151,7 @@ public final class StockMapJunction {
        +" best "+Math.round(best)+" second "+Math.round(second)+" arms "+arms(angles,chosen));
     if(overlapping){DIAGNOSTIC.set("road-arms-overlap-display-sector");continue;}
     if(count<3||roads==0||best>(hasExit?30:60)||second-best<15||(!hasExit&&(left||right)&&coarseChoices!=1)){
-     DIAGNOSTIC.set("no-unambiguous-turn-branch");continue;
+     DIAGNOSTIC.set("no-unambiguous-turn-branch");if(!ways.isEmpty())ARMS.set(ways.toArray(new long[0][]));continue;
     }
     float[] candidate={13,roads,(float)((selected+360)%360),meters,0,0,0,0,0};
     float[] mapExit=forward?MapRoadAttributes.exit(rows,current,selectedRoad,x,y,approach,selected,meters,threshold):null;

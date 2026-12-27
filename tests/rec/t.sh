@@ -4,7 +4,14 @@
 # logcat, am, nemesis, getprop and date (approval 178). Z: the stub logcat's wait, a length no other program has, so that only it is stopped.
 B=/tmp/rt/bin; Z=1000.$$; export Z
 mkdir -p $B
-printf '%s\n' '#!/bin/sh' 'cat "${RT_FEED:-/dev/null}"; sleep $Z >/dev/null 2>&1 </dev/null' > $B/logcat
+# 0.3.0 (approval 214): as the car's, it gives only the lines of the tags it is asked for (-s TAG:LEVEL ...)
+cat > /tmp/rt/filter <<'X'
+#!/bin/sh
+exec awk -v want="$*" 'BEGIN { n = split(want, a, " "); for (i = 1; i <= n; i++) if (split(a[i], b, ":") == 2) lv[b[1]] = index("VDIWEFS", b[2]) }
+    { t = substr($0, 20); l = substr(t, 1, 1); sub(/^.\//, "", t); sub(/ *\(.*/, "", t); if (t in lv && index("VDIWEF", l) >= lv[t]) { print; fflush() } }'
+X
+chmod 755 /tmp/rt/filter
+printf '%s\n' '#!/bin/sh' '/tmp/rt/filter "$@" < "${RT_FEED:-/dev/null}"; sleep $Z >/dev/null 2>&1 </dev/null' > $B/logcat
 printf '%s\n' '#!/bin/sh' 'for a; do case "$p" in TOAST_MESSAGE) echo "$a" >> /tmp/rt/toasts;; esac; p=${a##*.}; done' > $B/am
 printf '%s\n' '#!/bin/sh' 'echo "nemesis $*" >> /tmp/rt/nemesis.log; [ "$1" = pkg-list ] && { echo "usb-handler|USB Handler|1|service|1.17.4|Runs NEMESIS packages and scripts from a USB stick.|"; echo "korea.tbt|Korea TBT|0|application,service|1.7.2|CarPlay directions on the cluster and HUD.|/data/nemesis/apps/korea.tbt/files/icon.png"; }; exit 0' > $B/nemesis
 # 1.7.2: the wireless fetch's script as the recorder calls it (approval 66): its calls noted, "open" leaves the window's file as the real one does
@@ -22,6 +29,7 @@ run(){ K7_CONF=${CONF:-$SH} K7_EPP=$W K7_SD=$W/syslog K7_LOGS=/tmp/rt/logs-stub 
 line(){ echo "12-20 $1 I/$2(  100): $3"; }
 # 1.7.2 (approval 68): a folder only once a guidance runs: the phone's state 1 first
 nav(){ line $1 CarPlay_ "[ u ] onRouteGuidanceUpdate => mRouteGuidanceState $2"; }
+own(){ line $1 EPP-TBT "guidance $2"; } # 0.3.0 (approval 195): our own line, the only one of the phone's guidance with the recorder off
 mkdrive(){ # name, KB of turns.txt, age in minutes
   mkdir -p $W/car/$1; echo log > $W/car/$1/log.txt; head -c $(($2*1024)) /dev/zero | tr '\0' 'x' > $W/car/$1/turns.txt
   touch -d "-$3 minutes" $W/car/$1/log.txt $W/car/$1/turns.txt; }
@@ -108,15 +116,22 @@ ok "the stuck one stays" '[ -e $W/car/20261201-000001 ]'
 echo "-- 8. Korea TBT 0.0.1 (approvals 133, 135): the recorder off, also without a line: it only watches"
 for x in tbt_record=0 other=1; do
 fresh; echo $x > $W/settings; echo boot-abc > /tmp/rt/boot
-{ line 09:59:59.000 EPP-MAP "ready"; nav 10:00:00.500 1; line 10:00:01.000 EPP-TBT "turn"; line 10:00:02.000 EPP-MAP "track 1.234567 2.345678 h 90 kmh 42"; } > $W/feed; K7_BOOT=/tmp/rt/boot run
+{ line 09:59:59.000 EPP-MAP "ready"; own 10:00:00.500 1; nav 10:00:00.510 1; line 10:00:01.000 EPP-TBT "turn"; line 10:00:02.000 EPP-MAP "track 1.234567 2.345678 h 90 kmh 42"; } > $W/feed; K7_BOOT=/tmp/rt/boot run
 ok "$x: no drive, nothing of the lines in any file" '[ $(ndirs) = 0 ] && ! grep -rqs "turn\|track\|1.234567" $W/car'
 ok "$x: whether a guidance runs and the map is read is known" '[ "$(sed -n 2p $W/car/.guiding)" = 1 ] && [ "$(sed -n 2p $W/car/.map-state)" = ready ]'
-nav 10:05:00.000 0 >> $W/feed; : > /tmp/rt/logs.calls; K7_BOOT=/tmp/rt/boot run
+nav 10:04:00.000 0 >> $W/feed; : > /tmp/rt/logs.calls; K7_BOOT=/tmp/rt/boot run
+ok "$x: the phone app's own lines are not asked for (approval 195)" '[ ! -s /tmp/rt/logs.calls ] && [ "$(sed -n 2p $W/car/.guiding)" = 1 ]'
+own 10:05:00.000 0 >> $W/feed; K7_BOOT=/tmp/rt/boot run
 ok "$x: the page opens when it ends" '[ "$(cat /tmp/rt/logs.calls)" = "open 420 auto" ]'
 ok "$x: the service goes on" '! grep -q "service stop" /tmp/rt/nemesis.log'
 done
 fresh; echo tbt_record=0 > $W/settings; mkdrive 20261201-000001 2 600; mkdrive 20261202-000001 2 500; echo $W/car/20261202-000001 > $W/car/.current; mkdir $W/usb1/Korea-TBT; : > $W/feed; LOOPS=2 run
 ok "what an earlier time left goes to the USB, the newest too" '[ $(ndirs) = 0 ] && [ -s $W/usb1/Korea-TBT/20261201-000001/turns.txt ] && [ -s $W/usb1/Korea-TBT/20261202-000001/turns.txt ]'
+
+fresh; echo tbt_record=0 > $W/settings; { line 10:00:00.000 EPP-TBT "aa guidance 1"; own 10:00:05.000 1; own 10:09:00.000 0; } > $W/feed; K7_BOOT=/tmp/rt/boot run
+ok "the recorder off, CarPlay after an Android Auto that went without a word: its end is the end" '[ "$(sed -n 2p $W/car/.guiding)" = 0 ] && [ "$(cat /tmp/rt/logs.calls)" = "open 420 auto" ]'
+fresh; { nav 10:00:00.000 1; own 10:00:00.010 1; line 10:00:01.000 EPP-TBT "turn 3"; own 10:04:00.000 0; line 10:04:01.000 EPP-TBT "turn 4"; } > $W/feed; K7_BOOT=/tmp/rt/boot run
+ok "the recorder on: the phone app's lines count as before, ours are only kept" '[ "$(sed -n 2p $W/car/.guiding)" = 1 ] && [ $(cat $W/car/*/turns.txt | wc -l) = 5 ]'
 
 echo "-- 8b. Android Auto's guidance (approval 147)"
 fresh; { line 10:00:00.000 EPP-TBT "aa guidance 1"; line 10:00:01.000 EPP-TBT "turn 5"; line 10:09:00.000 EPP-TBT "aa guidance 0"; } > $W/feed; K7_BOOT=/tmp/rt/boot run
@@ -144,6 +159,8 @@ fresh
   line 10:00:09.000 EPP-MAP "lookup error IllegalStateException 1"
   line 10:00:10.000 EPP-TBT "turn 4 type 13 side 0 junction 0 exit 0 state 1 -> 71 / 71 streets 0 dir 0 bar 0 remain 800"
   line 10:00:11.000 EPP-TBT "turn 5 type 2 side 0 junction 0 exit 0 state 1 -> 70 / 70 streets 0 dir 0 bar 0 remain 700"
+  line 10:00:11.100 EPP-MAP "check turn 3 arrow 90 car 95 right"; line 10:00:11.200 EPP-MAP "check turn 4 arrow -90 car -80 right"
+  line 10:00:11.300 EPP-MAP "check turn 5 arrow 90 car 10 different"; line 10:00:11.400 EPP-MAP "check turn 6 arrow 90 car 135 not known: the road bends"
   line 10:00:12.000 EPP-MAP "track 1.234567 2.345678 h 90 kmh 42 engine 41.8"; } > $W/feed
 mkdir $W/usb1/Korea-TBT; STEP=2 LOOPS=2 run
 S=$(ls -d $W/car/*/ | head -1)summary.txt; cat $S 2>/dev/null | sed "s/^/     /"
@@ -153,6 +170,7 @@ ok "lookups 30, mean (20x300+10x600)/30 = 400, most 900" 'grep -qx "lookups 30 m
 ok "map errors 1" 'grep -qx "map errors 1" $S'
 ok "compass 13.5 s -> 14 s" 'grep -qx "compass 14 s" $S'
 ok "jumps 1" 'grep -qx "jumps 1" $S'
+ok "0.3.0 (approval 216) the turns driven, by how they went" 'grep -qx "turns driven as shown 2 different 1 not known 1" $S'
 ok "the track line kept" 'grep -q "track 1.234567 2.345678" $W/car/*/turns.txt'
 ok "summary.txt on the USB" 'cmp -s $S $W/usb1/Korea-TBT/$(basename $(dirname $S))/summary.txt'
 

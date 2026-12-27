@@ -11,8 +11,7 @@ public class MapT179{static int bad;
  static String run(int k,int type,int icon)throws Exception{StringBuilder q=new StringBuilder();String p="";
   for(int m=400;m>=10;m-=15){MapT168.at(-m);MapT168.ask=null;KorTbt.seen(m,m+" m");KorTbt.between(0);KorTbt.trip(-1);int[] r=KorTbt.turn(icon,k,type,0,0,0,m,1,"","동가온역",null);
    KorTbt.send(MapT168.c);KorTbt.junction(MapT168.CL,false,-1);String x=r[3]>0?"near "+r[0]+"/"+r[2]:"FAR "+KorTbt.far;if(!x.equals(p)){q.append(" {"+m+"m} "+x);p=x;}
-   if(MapT168.ask!=null){MapRead.onAsk(MapT168.ask);java.lang.reflect.Field af=MapRead.class.getDeclaredField("ask");af.setAccessible(true);MapRead.Ask a=(MapRead.Ask)af.get(null);af.set(null,null);
-    if(a!=null){float[] f=MapRead.look(a);java.lang.reflect.Method n=MapRead.class.getDeclaredMethod("answer",MapRead.Ask.class,float[].class);n.setAccessible(true);n.invoke(null,a,f);}}
+   if(MapT168.ask!=null)Sim.ask(MapT168.ask);
    Thread.sleep(MapT168.gap);}return q.toString().trim();}
  public static void main(String[] z)throws Exception{MapRead.Guard g=MapRead.Guard.open(Sim.c);g.begin();g.active();Sim.set("guard",g);Sim.set("ctx",MapT168.c);Sim.set("started",true);KorTbt.heading(0);MapT168.gap=Long.getLong("gap",420);
   System.out.println("code from "+KorTbt.class.getProtectionDomain().getCodeSource().getLocation().getPath());String s;

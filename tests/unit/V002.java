@@ -50,14 +50,14 @@ public class V002{static int bad;static long t=9000000;
 
   System.out.println("-- 179: far picture by the map's near one, left and right");
   s="";for(int n:new int[]{43,44,45,46,17,18,13})s+=n+":"+call(KorTbt.class,"farBy",n,36)+"/"+call(KorTbt.class,"farBy",n,12)+" ";ck("farBy",s,"43:82/87 44:88/81 45:85/90 46:91/84 17:164/164 18:165/165 13:0/0 ");
-  s="";for(int i=0;i<8;i++)s+=call(KorTbt.class,"way",(i&4)==0,(i&2)==0,(i&1)==0)+" ";
+  s="";for(int i=0;i<8;i++)s+=call(KorStruct.class,"way",(i&4)==0,(i&2)==0,(i&1)==0)+" ";
   ck("the words' pictures: into or beside the underpass, onto or beside the overpass, left and right",s,"[91, 46, 36] [90, 45, 12] [85, 45, 36] [84, 46, 12] [88, 44, 36] [87, 43, 12] [82, 43, 36] [81, 44, 12] ");
-  ck("said: keep right into the underpass",Arrays.toString(KorTbt.said(14,"오른쪽 지하차도 진입")),"[90, 45, 12]");
-  s="";for(int ty:new int[]{3,5,13,14,1,2,20,21,49,50,4,8,0})s+=ty+":"+Arrays.toString(KorTbt.named(ty,"가나지하차도 진입"))+" ";
+  ck("said: keep right into the underpass",Arrays.toString(KorStruct.said(14,"오른쪽 지하차도 진입")),"[90, 45, 12]");
+  s="";for(int ty:new int[]{3,5,13,14,1,2,20,21,49,50,4,8,0})s+=ty+":"+Arrays.toString(KorStruct.named(ty,"가나지하차도 진입"))+" ";
   ck("named, with the way in",s,"3:[91, 46, 36] 5:[91, 46, 36] 13:[91, 46, 36] 14:[90, 45, 12] 1:[91, 46, 36] 2:[90, 45, 12] 20:[91, 46, 36] 21:[90, 45, 12] 49:[91, 46, 36] 50:[90, 45, 12] 4:null 8:null 0:null ");
-  s="";for(int ty:new int[]{3,5,13,14,1,2,49,50})s+=ty+":"+Arrays.toString(KorTbt.named(ty,"가나고가차도 측도"))+" ";
+  s="";for(int ty:new int[]{3,5,13,14,1,2,49,50})s+=ty+":"+Arrays.toString(KorStruct.named(ty,"가나고가차도 측도"))+" ";
   ck("named, beside it",s,"3:null 5:null 13:[82, 43, 36] 14:[81, 44, 12] 1:[82, 43, 36] 2:[81, 44, 12] 49:[82, 43, 36] 50:[81, 44, 12] ");
-  s="";for(int ty:new int[]{3,5,13,14,1,2})s+=ty+":"+Arrays.toString(KorTbt.named(ty,"가나지하차도"))+" ";ck("named, the name alone",s,"3:[91, 46, 36] 5:[91, 46, 36] 13:[91, 46, 36] 14:[84, 46, 12] 1:null 2:null ");
+  s="";for(int ty:new int[]{3,5,13,14,1,2})s+=ty+":"+Arrays.toString(KorStruct.named(ty,"가나지하차도"))+" ";ck("named, the name alone",s,"3:[91, 46, 36] 5:[91, 46, 36] 13:[91, 46, 36] 14:[84, 46, 12] 1:null 2:null ");
 
   System.out.println("-- 179: the phone's steps under a new number");
   call(KorTbt.class,"step",0,1300,1000L,false);call(KorTbt.class,"step",0,1200,4000L,false);Object ch=k("stepChain");call(KorTbt.class,"step",64,1100,7000L,true);ck("the turn of number 0 and kind 0 goes on in its chain",k("stepChain").equals(ch)+" "+k("stepN"),"true 2");

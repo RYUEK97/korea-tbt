@@ -10,7 +10,7 @@ public class MapT002 extends MapT173{
  /** the enlarged picture asked for five times with this answer: the reads, and what is known then */
  static int way=50;static String big(long... pic)throws Exception{MapLib.PIC=pic;int n=MapLib.pics;way++;for(int i=0;i<5;i++)call("big",q(5,23,400),new long[][]{{7,way,1,7,way+1}});return (MapLib.pics-n)+" none "+v("bigNone")+" "+v("bigRoad");}
  static void place(double s)throws Exception{MapT168.at(s);}
- public static void main(String[] z)throws Exception{MapRead.Guard g=MapRead.Guard.open(Sim.c);g.begin();g.active();Sim.set("guard",g);Sim.set("ctx",MapT168.c);Sim.set("started",true);KorTbt.heading(0);MapT168.gap=gap=420;
+ public static void main(String[] z)throws Exception{MapRead.places=Boolean.TRUE;MapRead.Guard g=MapRead.Guard.open(Sim.c);g.begin();g.active();Sim.set("guard",g);Sim.set("ctx",MapT168.c);Sim.set("started",true);KorTbt.heading(0);MapT168.gap=gap=420;
   System.out.println("-- the stock's enlarged picture");
   eq("there: read once",big(0,11,12163,12165,3),"1 none false 12163");eq("none in the map (-43, -41): not asked again",big(-43,0,0,0,3)+", "+big(-41,0,0,0,0),"1 none true 0, 1 none true 0");
   eq("could not be read: three times, and not taken for none",big(-5,0,0,0,0)+", "+big(-43)+", "+big(0,3,12163,12165,3),"3 none false 0, 3 none false 0, 3 none false 0");

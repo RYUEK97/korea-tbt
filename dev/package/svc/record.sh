@@ -6,7 +6,7 @@
 #   - 차 지도를 읽는지(.map-state)를 적는다. 받기 화면의 한 줄이 읽는다
 #  주행 기록을 켜면: 안내 줄을 차 안에 남기고, Korea-TBT 폴더(K7 TBT를 쓰던 USB의 K7-TBT 폴더도 받는다, 둘 다 있으면 Korea-TBT)가 있는 USB를 꽂으면 그리로 옮긴다.
 #   폴더는 길안내(카플레이, 안드로이드 오토, 순정 내비)가 시작될 때만 만든다. 시작 직전의 줄은 PRE줄까지 함께 적는다. 한 폴더 15만 줄,
-#   모두 합쳐 150 MB. 주행 폴더마다 summary.txt(판, 안내 수, 지도 조회 수·평균·최대 ms, 지도 예외 수, 나침반 총 초, 튐 표시 수).
+#   모두 합쳐 150 MB. 주행 폴더마다 summary.txt(판, 안내 수, 지도 조회 수·평균·최대 ms, 지도 예외 수, 나침반 총 초, 튐 표시 수, 좌우회전이 보여 준 화살표대로였는지).
 #   남기는 것: 폰이 보낸 안내(CarPlay_), 바꾼 그림(EPP-TBT), 순정 내비 값과 이름 칸의 글자(EPP-STOCK), 지도에서 읽은 값(EPP-MAP), 받기
 #    화면의 줄(EPP-LOGS, 숫자만), "내 폰만 카플레이"가 다른 폰을 끊은 일(EPP-ONE, 폰 이름과 주소 없이), 목적지까지 남은 거리, 차 위치(소수 6자리, 안내 중 1초마다와 안내가 바뀔 때).
 #    log.txt에는 설치된 패키지와 그때의 설정값.
@@ -136,7 +136,7 @@ total() { # KB of all the drives in the car
 # most ms), its exceptions ("lookup error", "stopped:"), the compass in all (s) and the jump marks (approval 57). Numbers only
 sum_reset() {
     local l
-    s_ver=; s_turn=; s_turns=0; s_looks=0; s_ms=0; s_most=0; s_err=0; s_cms=0; s_jumps=0
+    s_ver=; s_turn=; s_turns=0; s_looks=0; s_ms=0; s_most=0; s_err=0; s_cms=0; s_jumps=0; s_ok=0; s_bad=0; s_open=0
     # 1.7.2 (approval 71): the version field of the package's line, "id|name|n|type|version|..." (until 1.7.1.1 what came after the
     # last "turn-by-turn" of the line: the icon's path)
     while IFS= read -r l; do
@@ -152,6 +152,7 @@ sum_write() {
         print -r -- "map errors $s_err"
         print -r -- "compass $(((s_cms + 500) / 1000)) s"
         print -r -- "jumps $s_jumps"
+        print -r -- "turns driven as shown $s_ok different $s_bad not known $s_open"
     } > "$OUT/summary.txt" 2>/dev/null
 }
 sum_line() {
@@ -178,6 +179,9 @@ sum_line() {
             case "$m" in ''|*[!0-9]*) return 0 ;; esac
             s_looks=$((s_looks + n)); s_ms=$((s_ms + n * a)); [ "$m" -gt "$s_most" ] && s_most=$m ;;
         *EPP-MAP*"): lookup error "*|*EPP-MAP*"): stopped: "*) s_err=$((s_err + 1)) ;;
+        # 0.3.0 (approval 216): how the left and right turns really went against the arrow shown (epp/TurnCheck)
+        *EPP-MAP*"): check turn "*)
+            case "$l" in *" right") s_ok=$((s_ok + 1)) ;; *" different") s_bad=$((s_bad + 1)) ;; *) s_open=$((s_open + 1)) ;; esac ;;
         *) return 0 ;;
     esac
     sum_write
@@ -185,7 +189,8 @@ sum_line() {
 
 # 1.7.2 (approvals 66, 68): whether a guidance runs, from the lines: the phone's (mRouteGuidanceState not 0) or the car's own (its turn
 # picture neither 0 nor the compass 8; the search picture 9 alone, as for 2 s after the car starts, changes nothing), or Android Auto's
-# (0.0.1, epp/KorNavi: "aa guidance 0/1"). nav, stk, aa: 0 or 1.
+# (0.0.1, epp/KorNavi: "aa guidance 0/1"). nav, stk, aa: 0 or 1. 0.3.0 (approval 195): with the recorder off the phone's comes from our own
+# line of a start or an end alone (epp/KorTbt: "guidance 0/1"), and the phone app's many lines are not asked for at all.
 # When the last of them ends the wireless fetch opens for AFTER s, when one starts it closes (svc/logs.sh; the car's own navigation has
 # no end signal: its picture goes to 8). Not for lines from before the recorder started (logcat gives its buffer first).
 ofnow() { # <a line's minute of the day>: within a minute of the clock (K7_ANY: any, for the tests)
@@ -229,7 +234,9 @@ first_link() {
 }
 guide() {
     local n g=$((nav + stk + aa))
-    case "$1" in
+    case "${REC:-0}$1" in
+        0*EPP-TBT*"): guidance 0"*) nav=0 ;;
+        0*EPP-TBT*"): guidance 1"*) nav=1; aa=0 ;;
         *"mRouteGuidanceState 0"|*"mRouteGuidanceState = 0,"*) nav=0 ;;
         *"mRouteGuidanceState "[1-9]*|*"mRouteGuidanceState = "[1-9]*) nav=1; aa=0 ;; # one phone at a time: the other may have gone without a word
         *EPP-TBT*"): aa guidance 0"*) aa=0 ;;
@@ -374,7 +381,7 @@ n=0
 pipe=
 while :; do
     if [ -z "$pipe" ] || ! kill -0 "$pipe" 2>/dev/null; then
-        ( logcat -v time -s CarPlay_:V EPP-TBT:I EPP-STOCK:I EPP-MAP:I EPP-LOGS:I EPP-ONE:I K7TBTREC:S 2>/dev/null </dev/null | keep ) &
+        ( logcat -v time -s ${REC:+CarPlay_:V} EPP-TBT:I EPP-STOCK:I EPP-MAP:I EPP-LOGS:I EPP-ONE:I K7TBTREC:S 2>/dev/null </dev/null | keep ) &
         pipe=$!
     fi
     sleep "${K7_STEP:-10}"

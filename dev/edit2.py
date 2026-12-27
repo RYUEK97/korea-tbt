@@ -149,6 +149,15 @@ once('A g(Lcom/daudio/app/dipo/e/c;)I 7\n','A count(Lcom/daudio/app/dipo/e/c;)I 
 once('R Lcom/daudio/app/dipo/e/c; e(Lcom/daudio/app/dipo/e/c;)[I\n','R Lcom/daudio/app/dipo/e/c; be:I\nR Lcom/daudio/app/dipo/e/c; count(Lcom/daudio/app/dipo/e/c;)I\nR Lcom/daudio/app/dipo/e/c; e(Lcom/daudio/app/dipo/e/c;)[I\n')
 once('R Lepp/KorTbt; far:I\n','R Lepp/KorTbt; compass()F\nR Lepp/KorTbt; compassError()I\nR Lepp/KorTbt; shown(II)I\nR Lepp/KorTbt; unitOf(II)I\nR Lepp/KorLanes; begin()V\nR Lepp/KorLanes; end(I)V\nR Lepp/KorLanes; one(I[I[I)[I\nR Lepp/KorTbt; ahead(IIIIIIILjava/lang/String;Ljava/lang/String;)I\nR Lcom/hkmc/cluster/NavigationCluster; updateCluDataNew_14(IIIII)V\nR Lcom/hkmc/cluster/NavigationCluster; responseNaviAliveStatus(Z)V\nR Lcom/hkmc/cluster/NavigationCluster; updateOperationStatus(I)V\nR Lepp/KorTbt; junction(Lcom/hkmc/cluster/NavigationCluster;ZI)V\nR Lepp/KorTbt; more()[I\nR Lepp/KorTbt; none()V\nR Lepp/KorTbt; third:I\nR Lepp/KorTbt; far:I\n')
 
+# 0.3.0 (approvals 195, 200): "guidance 1/0" as the phone's guidance starts (nR) and ends (nS), and what KorTbt kept goes also where nS leaves
+# the cluster to the car's own guidance (eE) and returns before clearRoute
+u_='iput-boolean %s, p0, Lcom/daudio/app/dipo/e/u;->mNavOn:Z\n'; g_='invoke-static {%s}, Lepp/KorTbt;->guiding(Z)V\n'
+once('H 2 2 0 4 2c20e557772c1dd7 1\n'+u_%'v3','H 2 2 0 4 2c20e557772c1dd7 2\n'+u_%'v3'+g_%'v3')
+once('H 1 1 0 3 b8a25ca83f4d5a29 2\nconst/4 v0, 0x0\n'+u_%'v0','H 1 1 0 3 b8a25ca83f4d5a29 3\nconst/4 v0, 0x0\n'+u_%'v0'+g_%'v0')
+i=t.index('H 19 19 17 21 e2023e06dd94aaa0 8\n'); q=t[i:t.index(':nem_ns_clear\nH ',i)]; assert q.count('\n')==8 and q.endswith('if-eqz v2, :nem_ns_clear\nreturn-void\n'),q
+t=t.replace(q,q.replace('aaa0 8\n','aaa0 10\n')[:-len('return-void\n')]+'iget-object v2, p0, Lcom/daudio/app/dipo/e/u;->mContext:Landroid/content/Context;\ninvoke-static {v2}, Lepp/KorTbt;->left(Landroid/content/Context;)V\nreturn-void\n')
+once('R Lepp/KorTbt; far:I\n','R Lepp/KorTbt; far:I\nR Lepp/KorTbt; guiding(Z)V\nR Lepp/KorTbt; left(Landroid/content/Context;)V\n')
+
 # ---- the road's name on its way to the cluster: one more hunk in a(Integer, Object), before the instruction 1003 that hands the name to
 # updateTPCrossroadName. Its number and the hash of the instructions around it are the K7's stock app's (V039), as NEMESIS's porter counts them
 i,hh=1003,'6dc75e3d6f22832f'

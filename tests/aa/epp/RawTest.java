@@ -89,7 +89,7 @@ final class RawTest {
         lines();
         KorTurn.show(new com.hkmc.cluster.NavigationCluster() {
             @Override public void updateTPCrossroadName(CrossroadName n) { }
-        }, 0, false, 1f, 0, now += 1000);
+        }, 0, false, now += 1000);
         KorAa.status(1, now += 1000);
         KorAa.turn("가상로", 1, 4, -1, -1, now += 10);
         KorAa.distance(200, now += 10);

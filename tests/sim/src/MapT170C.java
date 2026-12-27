@@ -11,8 +11,7 @@ public class MapT170C{static int bad;
  static int[] frame(int k,int icon,int type,int shown,int between,int nType,int nDist)throws Exception{MapT168.ask=null;KorTbt.seen(shown,shown+" m");KorTbt.between(between);KorTbt.trip(-1);
   int[] r=KorTbt.turn(icon,k,type,0,0,0,shown,1,"","길",null);KorTbt.none();if(nType>=0)KorTbt.ahead(1,71,nType,0,0,0,nDist,nDist+"m","길");KorTbt.send(MapT168.c);KorTbt.junction(MapT168.CL,false,-1);
   android.content.Intent q=MapT168.ask;
-  if(q!=null){MapRead.onAsk(q);java.lang.reflect.Field af=MapRead.class.getDeclaredField("ask");af.setAccessible(true);MapRead.Ask a=(MapRead.Ask)af.get(null);af.set(null,null);
-   if(a!=null){float[] f=MapRead.look(a);java.lang.reflect.Method m=MapRead.class.getDeclaredMethod("answer",MapRead.Ask.class,float[].class);m.setAccessible(true);m.invoke(null,a,f);}}
+  if(q!=null)Sim.ask(q);
   lastNear=r[0];Thread.sleep(MapT168.gap);return r;}
  static MapLib.L in,arm;static int A;
  /** island junction: the car comes west along E0-J1; a 20 m square J1 mJ2 J3 J4; arms: north mJ2-mB (A m), west J3-W, south J4-S.

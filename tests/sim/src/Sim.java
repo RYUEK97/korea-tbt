@@ -7,8 +7,16 @@ public class Sim{ static void wipe(){try{java.lang.reflect.Field x=GuideFork.cla
  static void set(String f,Object v)throws Exception{java.lang.reflect.Field x=MapRead.class.getDeclaredField(f);x.setAccessible(true);x.set(null,v);}
  /** a question to the map as the app takes it: MapRead.onAsk's own checks, then the lookup and its answer (approval 168; until 0.0.1 the
   *  older drives held a copy of the checks, without approvals 37 and 45) */
- static void ask(Intent q)throws Exception{set("started",true);MapRead.onAsk(q);java.lang.reflect.Field f=MapRead.class.getDeclaredField("ask");f.setAccessible(true);MapRead.Ask a=(MapRead.Ask)f.get(null);f.set(null,null);if(a==null)return;
-  float[] r=MapRead.look(a);java.lang.reflect.Method m=MapRead.class.getDeclaredMethod("answer",MapRead.Ask.class,float[].class);m.setAccessible(true);m.invoke(null,a,r);}
+ static void ask(Intent q)throws Exception{set("started",true);MapRead.onAsk(q);if(!busy)work();}
+ /** approval 215: the lookup's answer LATE ms after the question (-Dlate=400: the car's average is 390 ms, its longest 1,704), as in the app: while
+  *  one lookup runs a new question waits, the last one alone, and is taken up when that lookup's answer is out. 0: at once, as until 0.1.1 */
+ static final long LATE=Long.getLong("late",0);private static boolean busy;
+ /** the last lookup: whether one was made, and what it found */
+ static boolean looked;static float[] found;
+ private static void work()throws Exception{looked=false;found=null;java.lang.reflect.Field f=MapRead.class.getDeclaredField("ask");f.setAccessible(true);final MapRead.Ask a=(MapRead.Ask)f.get(null);f.set(null,null);if(a==null)return;
+  final float[] r=MapRead.look(a);looked=true;found=r;if(LATE<=0){answer(a,r);return;}
+  busy=true;SimClock.later(LATE,a,new Runnable(){public void run(){busy=false;try{answer(a,r);work();}catch(Exception e){throw new RuntimeException(e);}}});}
+ private static void answer(MapRead.Ask a,float[] r)throws Exception{java.lang.reflect.Method m=MapRead.class.getDeclaredMethod("answer",MapRead.Ask.class,float[].class);m.setAccessible(true);m.invoke(null,a,r);}
  static double lat(double n){return 37+n/6371000*180/Math.PI;}
  static void drive(String name,int icon,int idx,int type,int junction,int exit,String desc,String road,int[] angles,double target,int phoneError)throws Exception{
   System.out.println("== "+name+": type "+type+" '"+desc+"' '"+road+"'");String prev="";MapLib.calls=0;int n=0;

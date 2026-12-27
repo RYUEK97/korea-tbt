@@ -122,8 +122,6 @@ final class KorRules {
         return side == SIDE_LEFT ? new int[] { NEAR_TURN, 1 | (1 << 14), 45 } : new int[] { NEAR_TURN, 1 | (1 << 1), 3 };
     }
 
-    static final String[] UNDERPASS_WORDS = { "지하차도", "지하도로" }, OVERPASS_WORDS = { "고가차도", "고가도로" };
-
     /** 요금소로 보는 낱말. 순정 이름 줄 21곳은 모두 "톨게이트"였다. "TG"는 다른 글에 섞일 수 있어 넣지 않는다 */
     static final String[] TOLL_WORDS = { "톨게이트", "요금소" };
 
