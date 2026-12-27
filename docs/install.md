@@ -7,7 +7,8 @@
 
 - 현대, 기아, 제네시스의 Gen5W 헤드유닛. 확인한 차는 [README](../README.md#확인한-차)에 있습니다.
 - NEMESIS 1.18.0 이상
-- `projection.carplay-aa`
+- Wireless CarPlay and Improved Android Auto (`projection.carplay-aa`) 1.0.0 이상. 1.0.27로 시험했습니다
+- Enable Wireless Features (`wireless.projection`) 2.0.10 이상. `projection.carplay-aa` 1.0.27이 요구합니다
 - 설치용 USB
 
 ## 함께 쓸 수 없는 패키지
