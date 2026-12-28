@@ -10,7 +10,7 @@
 | --- | --- | --- | --- |
 | 기아 K7 프리미어 (국내형) | V039 260902 | **설치됨** | 0.3.4 |
 | 기아 니로 플러그인 하이브리드 (국내형) ¹ | V039 260902 | **설치됨** | 0.3.3 |
-| 현대 쏘나타 하이브리드 (DN8, 국내형) | V040 261103 | **설치 안 됨.** `no override for com.mnsoft.navi.NativeCall.postMessage`로 멈춤 | 버전 모름 |
+| 현대 쏘나타 하이브리드 (DN8, 2022년식, 국내형) | V040 261103 | **설치 안 됨.** `no override for com.mnsoft.navi.NativeCall.postMessage`로 멈춤 ([#16](https://github.com/RYUEK97/korea-tbt/issues/16)) | 0.3.4 |
 
 ¹ 차종은 받은 기록 파일의 이름으로 적었습니다.
 
