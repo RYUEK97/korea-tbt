@@ -1,15 +1,15 @@
-# ⚠️ 베타버전입니다. 아직 차에서 테스트하지 못했습니다
+# ⚠️ 베타버전입니다. 차 두 대에서만 달려 봤습니다
 
 > [!CAUTION]
-> **0.3.4는 어떤 차에서도 실제로 돌려 보지 않은 베타버전입니다.** PC 시험만 마쳤습니다. 바로 앞의 0.3.3은 기아 K7 프리미어 한 대에서 카플레이로 세 번 주행했습니다.
+> **0.3.4는 기아 K7 프리미어 한 대에서 카플레이로 두 번 달려 본 베타버전입니다.** 안드로이드 오토는 바로 앞의 0.3.3으로 다른 차 한 대에서 한 번 달려 봤습니다. [차종별 확인표](docs/cars.md)
 >
 > - 틀린 안내가 나오거나, 계기판·HUD·순정 내비가 이상하게 동작할 수 있습니다.
 > - 안내가 표지판이나 실제 도로와 다르면 **반드시 표지판과 도로를 따르세요.**
 > - 순정 앱의 동작을 바꾸는 패키지입니다. 되돌리는 법을 [먼저 읽고](docs/install.md#지우기-되돌리기) 설치하세요. 설치와 사용의 책임은 설치하는 분에게 있습니다.
 >
-> 바탕이 된 개인용 버전은 기아 K7 프리미어 한 대에서만 테스트했습니다. 안드로이드 오토는 없던 기능이라 차에서 확인한 적이 없습니다.
+> 바탕이 된 개인용 버전은 기아 K7 프리미어 한 대에서만 테스트했습니다.
 >
-> **BETA: this version has not been tested in any car yet.** Guidance may be wrong. Always follow the road and its signs. Use at your own risk.
+> **BETA: this version has been driven in one car only.** Guidance may be wrong. Always follow the road and its signs. Use at your own risk.
 
 > [!IMPORTANT]
 > **설치하기 전에 아래 세 가지가 차에 있어야 합니다.**
@@ -20,7 +20,7 @@
 > | [Wireless CarPlay and Improved Android Auto](https://github.com/xwtk/projection.carplay-aa) (`projection.carplay-aa`) | 1.0.0 이상 (1.0.27로 시험) |
 > | [Enable Wireless Features](https://github.com/xwtk/wireless.projection) (`wireless.projection`) | 2.0.10 이상 (위 패키지 1.0.27이 요구) |
 >
-> **함께 쓸 수 없어 먼저 지워야 하는 것:** Turn-by-Turn (`projection.turn-by-turn`), K7 TBT (`k7.tbt`), Enhanced Phone Projection 3.x (`enhanced.projection`)
+> **함께 쓸 수 없어 먼저 지워야 하는 것:** Turn-by-Turn (`projection.turn-by-turn`), K7 TBT (`k7.tbt`), Enhanced Phone Projection 3.x (`enhanced.projection`), ccNC Gen5W LivePatch (`ccnc.gen5w-livepatch`)
 >
 > **HMG-API 1.1.0은 함께 설치하지 않는 것을 권합니다.** Korea TBT와 직접 충돌하지는 않지만, 위의 `projection.carplay-aa`가 있으면 HMG-API의 설치나 제거가 중간에 멈출 수 있습니다. [자세한 내용](docs/install.md#hmg-api를-쓰는-차)
 
@@ -30,7 +30,7 @@
 
 카플레이와 안드로이드 오토의 길안내를 현대, 기아, 제네시스 Gen5W의 **계기판과 HUD에 순정 내비에 가깝게** 보여 주는 [NEMESIS](https://github.com/xwtk/hmg_nemesis) 패키지입니다.
 
-[설치](docs/install.md) · [설정](docs/settings.md) · [기록과 개인정보](docs/privacy.md) · [바뀐 내용](CHANGELOG.md) · [빌드](docs/build.md) · [참여하기](CONTRIBUTING.md)
+[설치](docs/install.md) · [차종별 확인표](docs/cars.md) · [설정](docs/settings.md) · [기록과 개인정보](docs/privacy.md) · [바뀐 내용](CHANGELOG.md) · [빌드](docs/build.md) · [참여하기](CONTRIBUTING.md)
 
 ## 하는 일
 
@@ -62,9 +62,12 @@ flowchart LR
 
 | 차 | 헤드유닛 펌웨어 | 카플레이 | 안드로이드 오토 | 차 지도 |
 | --- | --- | --- | --- | --- |
-| 기아 K7 프리미어 (국내형) | V039 260902 | 0.3.3을 시내 주행 세 번으로 확인, 0.3.4는 확인 전 | 확인 전 | 바탕이 된 판을 차에서 확인 |
+| 기아 K7 프리미어 (국내형) | V039 260902 | 0.3.3 네 번, 0.3.4 두 번 주행 | 확인 전 | 읽힘 |
+| 기아 니로 플러그인 하이브리드 (국내형) | V039 260902 | 확인 전 | 0.3.3 한 번 주행 | 읽힘 |
 
-다른 차에도 설치할 수 있지만 시험용입니다. 써 보셨다면 [차에서 써 본 결과](../../issues/new?template=car-report.yml)를 남겨 주세요. 확인되면 이 표에 넣습니다.
+기능마다 어디까지 확인했는지와 설치가 멈춘 차는 [차종별 확인표](docs/cars.md)에 있습니다. **V040 펌웨어에서는 지금 버전의 설치가 멈춘 차가 있습니다.**
+
+다른 차에도 설치할 수 있지만 시험용입니다. 써 보셨다면 [차에서 써 본 결과](../../issues/new?template=car-report.yml)를 남겨 주세요. 설치가 멈춘 결과도 좋습니다.
 
 차가 확인한 것과 다르면 이렇게 됩니다.
 
@@ -78,7 +81,7 @@ flowchart LR
 
 NEMESIS 1.18.0 이상, `projection.carplay-aa`, `wireless.projection`이 필요합니다.
 
-1. Turn-by-Turn, K7 TBT, Enhanced Phone Projection 3.x가 있으면 먼저 지우고 헤드유닛을 다시 켭니다.
+1. Turn-by-Turn, K7 TBT, Enhanced Phone Projection 3.x, ccNC Gen5W LivePatch가 있으면 먼저 지우고 헤드유닛을 다시 켭니다.
 2. [Releases](../../releases)에서 USB 설치 zip을 받아 USB 맨 위에 풀고 NEMESIS에서 설치합니다.
 3. 헤드유닛을 다시 켭니다.
 
@@ -133,6 +136,6 @@ Korea TBT는 먼저 길을 열어 주신 분들 덕분에 만들 수 있었습�
 <details>
 <summary>English summary</summary>
 
-Korea TBT is a [NEMESIS](https://github.com/xwtk/hmg_nemesis) package for Korean-market Hyundai, Kia and Genesis Gen5W head units. It shows CarPlay and Android Auto turn-by-turn guidance on the instrument cluster and the HUD the way the built-in navigation does. **Version 0.1.1 is a beta: it has not been tested in any car yet, only on a PC.** Guidance may be wrong, so always follow the road and its signs. It was made by vibe coding: the owner directs and approves, and an AI (Claude) writes the code. Use it at your own risk. Installing HMG-API 1.1.0 alongside it is not recommended: with `projection.carplay-aa` 1.0.27 present, installing or uninstalling HMG-API can stop halfway ([#477](https://github.com/Open-HMG/HMG-API/issues/477)). Licensed under AGPL-3.0; see [NOTICE.md](NOTICE.md) for the projects it builds on.
+Korea TBT is a [NEMESIS](https://github.com/xwtk/hmg_nemesis) package for Korean-market Hyundai, Kia and Genesis Gen5W head units. It shows CarPlay and Android Auto turn-by-turn guidance on the instrument cluster and the HUD the way the built-in navigation does. **Version 0.3.4 is a beta: it has been driven in one car only (Kia K7 Premier, CarPlay).** It cannot be installed together with ccNC Gen5W LivePatch, and the install stopped on a car with firmware V040; see the [car list](docs/cars.md) (Korean). Guidance may be wrong, so always follow the road and its signs. It was made by vibe coding: the owner directs and approves, and an AI (Claude) writes the code. Use it at your own risk. Installing HMG-API 1.1.0 alongside it is not recommended: with `projection.carplay-aa` 1.0.27 present, installing or uninstalling HMG-API can stop halfway ([#477](https://github.com/Open-HMG/HMG-API/issues/477)). Licensed under AGPL-3.0; see [NOTICE.md](NOTICE.md) for the projects it builds on.
 
 </details>

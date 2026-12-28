@@ -1,1 +1,8 @@
 blank_issues_enabled: true
+contact_links:
+  - name: 설치가 멈췄어요
+    url: https://github.com/RYUEK97/korea-tbt/blob/main/docs/install.md#%EC%84%A4%EC%B9%98%EA%B0%80-%EB%A9%88%EC%B7%84%EC%9D%84-%EB%95%8C
+    about: 오류의 뜻과 보낼 로그를 꺼내는 법입니다. 먼저 읽어 주세요.
+  - name: 제 차에서 되나요?
+    url: https://github.com/RYUEK97/korea-tbt/blob/main/docs/cars.md
+    about: 지금까지 확인한 차종과 펌웨어, 기능입니다.

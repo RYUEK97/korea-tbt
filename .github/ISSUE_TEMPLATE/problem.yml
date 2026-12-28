@@ -5,6 +5,8 @@ body:
   - type: markdown
     attributes:
       value: |
+        설치가 멈춘 것은 [차에서 써 본 결과](https://github.com/RYUEK97/korea-tbt/issues/new?template=car-report.yml)에 적어 주세요.
+
         **주행 기록이나 로그 파일은 올리지 마세요.** 다닌 길이 들어 있습니다. 정확한 장소 대신 "세 갈래 지하차도 앞"처럼 길의 모양을 적어 주세요.
   - type: input
     id: car
@@ -50,6 +52,21 @@ body:
       placeholder: 예) 회전까지 300 m쯤에서 오른쪽 화살표가 나옴
     validations:
       required: true
+  - type: input
+    id: time
+    attributes:
+      label: 나타난 날짜와 시각
+      description: 주행 기록에서 그 순간을 찾을 때 씁니다. 장소는 적지 마세요.
+      placeholder: 예) 12월 28일 14:20쯤
+  - type: dropdown
+    id: record
+    attributes:
+      label: 그때의 주행 기록
+      description: 파일은 올리지 마세요. 필요하면 받는 방법을 따로 알려 드립니다.
+      options:
+        - 있음
+        - 꺼져 있었음
+        - 모르겠음
   - type: checkboxes
     id: again
     attributes:
