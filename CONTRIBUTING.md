@@ -2,9 +2,9 @@
 
 ## 차에서 써 본 결과
 
-가장 도움이 되는 것은 다른 차에서 써 본 결과입니다. 잘 된 것도 적어 주세요. [차에서 써 본 결과](../../issues/new?template=car-report.yml)에 차종, 연식, 헤드유닛 펌웨어 버전, 된 것과 안 된 것을 남기면 됩니다.
+가장 도움이 되는 것은 다른 차에서 써 본 결과입니다. 잘 된 것도 적어 주세요. [차에서 써 본 결과](../../issues/new?template=car-report.yml)에 차종, 연식, 헤드유닛 펌웨어 버전, 된 것과 안 된 것을 남기면 됩니다. 지금까지의 결과는 [차종별 확인표](docs/cars.md)에 있습니다. 설치가 멈췄다면 [보낼 로그](docs/install.md#보낼-로그-꺼내기)를 봐 주세요.
 
-안드로이드 오토로 달려 보셨다면 [테스트 안내](docs/android-auto-test.md)를 읽고 [안드로이드 오토 테스트 결과](../../issues/new?template=android-auto-test.yml)에 적어 주세요. 아직 차에서 확인한 적이 없어 가장 필요한 결과입니다.
+안드로이드 오토로 달려 보셨다면 [테스트 안내](docs/android-auto-test.md)를 읽고 [안드로이드 오토 테스트 결과](../../issues/new?template=android-auto-test.yml)에 적어 주세요. 아직 차 한 대에서 한 번만 달려 봐서 가장 필요한 결과입니다.
 
 ## 문제 알리기
 
