@@ -1014,7 +1014,7 @@ final class MapRead {
                     preAt = now();
                     // this walk's own fork, not one that is still held
                     if ("matched-stable".equals(AHEAD.state) && into != null) {
-                        preRoad = (int) into[1];
+                        preRoad = registered(into, GuideFork.intoParcel, GuideFork.intoLink);
                         preLink = (int) into[6];
                     }
                 }
@@ -1037,7 +1037,7 @@ final class MapRead {
                     preFar = far;
                     preAt = now();
                     if (into != null) {
-                        preRoad = (int) into[1];
+                        preRoad = registered(into, GuideFork.intoParcel, GuideFork.intoLink);
                         preLink = (int) into[6];
                     }
                 } else
@@ -1322,6 +1322,22 @@ final class MapRead {
     private static long tgtAsked = -100000L;
     private static boolean walked;
 
+    /** 0.4.0 (approval 237): the road type of kindOk()'s answer, or an urban expressway's for a name the driver registered */
+    private static int registered(long[] r, long parcel, long link) {
+        try {
+            return KorRoads.type((int) r[1], (int) r[6], parcel, link, new KorRoads.Names() {
+                @Override
+                public String of(long p, long l) {
+                    if (guard.namesOff()) return null;
+                    String n = name(p, l);
+                    return n.startsWith("?") ? null : n;
+                }
+            });
+        } catch (RuntimeException e) {
+            return (int) r[1];
+        }
+    }
+
     private static void into(Ask a, long[] road, double lo, double la) {
         if (a.id != tgtId) {
             tgtId = a.id;
@@ -1354,9 +1370,10 @@ final class MapRead {
         if (r == null) return;
         tgtKey = k;
         tgtHow = how;
-        tgtRoad = (int) r[1];
+        tgtRoad = registered(r, GuideFork.intoParcel, GuideFork.intoLink);
         tgtLink = (int) r[6];
-        String s = "type " + r[1] + " link " + r[6] + " class " + r[2] + " rank " + r[3] + " lanes " + r[5] + (how == 2 ? " at the fork" : " by the distance");
+        String s = "type " + r[1] + " link " + r[6] + " class " + r[2] + " rank " + r[3] + " lanes " + r[5] + (how == 2 ? " at the fork" : " by the distance")
+                + (tgtRoad != r[1] ? " registered" : "");
         if (s.equals(tgtLogged)) return;
         tgtLogged = s;
         Log.i("EPP-MAP", "road into the turn " + s + " turn " + a.id + " m " + (int) a.meters);
@@ -1508,6 +1525,9 @@ final class MapRead {
     private static String pointNode = "", pointState = "";
     private static int pointId;
     private static long pointAt;
+    /** 0.4.0 (approval 131): the last question whose junction is certain (matched-stable), and where that is */
+    private static int sureId;
+    private static double sureLat, sureLon;
 
     private static void point(Ask a, String found, double map) {
         String n = DISPLAY.node();
@@ -1526,6 +1546,14 @@ final class MapRead {
             } catch (RuntimeException e) {
                 // a key of another form: no place for the record
             }
+        }
+        if (n.equals(found) && stable()) try {
+            String[] k = n.split(":");
+            sureLat = Long.parseLong(k[2]) / MMS8;
+            sureLon = Long.parseLong(k[1]) / MMS8;
+            sureId = a.id;
+        } catch (RuntimeException e) {
+            sureId = 0; // a key of another form
         }
         if (st.equals(pointState) && t - pointAt < 1000L) return;
         pointState = st;
@@ -1639,6 +1667,12 @@ final class MapRead {
         i.putExtra("tfar", th ? tooFar : 0);
         // 1.5.9.9: the car's speed
         i.putExtra("kmh", kmh());
+        // 0.4.0 (approval 131): the junction found for certain, for how long the turn's picture stays
+        if (sureId == a.id) {
+            i.putExtra("node", a.id);
+            i.putExtra("nlat", sureLat);
+            i.putExtra("nlon", sureLon);
+        }
         ctx.sendBroadcast(i);
     }
 

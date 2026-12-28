@@ -44,14 +44,14 @@ public class V16{static int bad;static long t=9000000;static Intent ask;
   ck("up at 1050 m by the road into it, then no answers for 24 s: stays, counted from 1050 m (the phone's kind alone would say 350 m)",f<=1050&&r[3]>0&&fi("nearD")==1050,"from "+f+" bar "+b0+" -> "+r[3]+" "+st());
   t+=20000;idx+=3;icon=66;f=-1;for(double m=400;m>=300;m-=8){r=up(idx,52,(int)m,"r",1000);if(r[3]>0&&f<0)f=(int)m;if(id()!=0)KorTbt.road(id(),5,0,2,0,t);}
   b0=r[3];for(double m=292;m>=150;m-=8)r=up(idx,52,(int)m,"r",1000);
-  ck("52 first by its kind (1050 m, at 400 m before the road was told), then by road type 2, then no answers: stays by 350 m",f==400&&fi("nearD")==350&&fb("nearByRoad")&&r[3]>0&&r[3]<=50,"from "+f+" bar "+b0+" -> "+r[3]+" "+st());
+  ck("52 first by its kind (1050 m, at 400 m before the road was told), then by road type 2, then no answers: stays by the 1050 m it came up by (235)",f==400&&fi("nearD")==1050&&!fb("nearByRoad")&&r[3]>0&&r[3]<=b0,"from "+f+" bar "+b0+" -> "+r[3]+" "+st());
   icon=70;
   t+=20000;idx+=3;r=up(idx,13,300,"r",1000);b0=r[3];KorTbt.road(id(),5,0,0,2,t);r=up(idx,13,292,"r",1000);
   ck("up at 300 m by 350 m before any answer, then the road into it is a motorway: counted anew from 1050 m (1.5.9.11 kept 350 m)",b0==80&&r[3]==20&&fi("nearD")==1050,"bar "+b0+" -> "+r[3]+" "+st());
   t+=20000;idx+=3;icon=66;r=up(idx,53,112,"r",1000);b0=r[3];int n1=fi("nearD");KorTbt.road(id(),5,0,2,2,t);r=up(idx,53,100,"r",1000);
   ck("K7: a 53 comes up at 112 m by 1050 m, 1 s later the road into it is type 2: counted anew from 350 m (the stock: bar 2 at 70 m)",n1==1050&&b0==10&&fi("nearD")>=350&&fi("nearD")<360&&r[3]==20,"bar "+b0+" by "+n1+" -> "+r[3]+" "+st());
   t+=20000;idx+=3;r=up(idx,53,900,"r",1000);b0=r[3];KorTbt.road(id(),5,0,2,2,t);r=up(idx,53,880,"r",1000);
-  ck("the same 900 m ahead: the near picture goes, the far one until 350 m",b0>0&&r[3]==0&&KorTbt.far==66,"bar "+b0+" -> "+r[3]+" far "+KorTbt.far);
+  ck("the same 900 m ahead: the near picture stays (235; until 0.3.4 down until 350 m)",b0>0&&r[3]>0&&r[3]<=b0&&KorTbt.far==66,"bar "+b0+" -> "+r[3]+" far "+KorTbt.far);
   icon=70;
   // item 4
   System.out.println("-- item 4: the same turn under a new number");

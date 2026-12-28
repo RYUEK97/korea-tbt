@@ -70,8 +70,8 @@ public class V171{static int bad;static long t=9000000;static Intent ask;
   if(gps!=null)gps.onReceive(ctx,g);if(pos!=null)pos.onReceive(ctx,p);long now=System.nanoTime()/1000000L;
   ck("both: ' at 1.234568 2.345679 on 1.234500 2.345700'",KorTbt.at(now).equals(" at 1.234568 2.345679 on 1.234500 2.345700"),KorTbt.at(now));
   ck("older than 3 s: nothing",KorTbt.at(now+3500).equals(""),KorTbt.at(now+3500));
-  KorTbt.nav(1.5,2.5,t);KorTbt.onRoad(0,0,t);ck("0,0 is no place",KorTbt.at(t).equals(" at 1.500000 2.500000"),KorTbt.at(t));
-  idx=51;icon=70;catchLog();t+=1000;KorTbt.nav(1.5,2.5,t);r=up(idx,2,600,"다길",0);for(int m=590;m>=200;m-=10){KorTbt.nav(1.5,2.5,t+1000);r=up(idx,2,m,"다길",1000);}s=logged();
+  KorTbt.nav(1.5,2.5,-1,t);KorTbt.onRoad(0,0,t);ck("0,0 is no place",KorTbt.at(t).equals(" at 1.500000 2.500000"),KorTbt.at(t));
+  idx=51;icon=70;catchLog();t+=1000;KorTbt.nav(1.5,2.5,-1,t);r=up(idx,2,600,"다길",0);for(int m=590;m>=200;m-=10){KorTbt.nav(1.5,2.5,-1,t+1000);r=up(idx,2,m,"다길",1000);}s=logged();
   String[] ls=s.split("\n");int scenes=0,plain=0;for(String l:ls){if(!l.startsWith("EPP-TBT turn "))continue;if(l.contains(" at 1.500000 2.500000"))scenes++;else plain++;}
   ck("a new turn and its near picture coming up: 2 lines with the place, the others without",scenes==2&&plain>=1,scenes+" with, "+plain+" without");
   KorTbt.end(ctx);
