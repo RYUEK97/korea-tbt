@@ -66,8 +66,10 @@ public final class Stock {
 
     static void hold(int ms) {
         long now = System.nanoTime() / 1000000L;
+        boolean stood = now < holdUntil;
         holdUntil = ms > 0 ? now + Math.min(ms + 500L, HOLD_MAX_MS) : Long.MIN_VALUE / 2;
-        Log.i("EPP-STOCK", "hold " + (ms > 0 ? Math.min(ms + 500L, HOLD_MAX_MS) : 0));
+        // epp/KorOneAsk holds again every few seconds: one line for all of it
+        if (ms <= 0 || !stood) Log.i("EPP-STOCK", "hold " + (ms > 0 ? Math.min(ms + 500L, HOLD_MAX_MS) : 0));
     }
 
     /**

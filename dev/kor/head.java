@@ -1158,6 +1158,7 @@ public final class KorTbt {
         flagNo++;
         flagCluster = null;
         hold(flagContext, 0);
+        KorOneAsk.holdAgain();
         flagContext = null;
         Log.i("EPP-TBT", "arrived: flag gives way");
     }
@@ -1191,7 +1192,7 @@ public final class KorTbt {
     }
 
     /** tells the car's own navigation (epp/Stock) to hold its frames back for so long, 0: no longer */
-    private static void hold(Context c, int ms) {
+    static void hold(Context c, int ms) {
         try {
             if (c == null) return;
             Intent i = new Intent(HOLD);

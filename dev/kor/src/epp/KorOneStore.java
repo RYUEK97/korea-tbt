@@ -71,15 +71,20 @@ public final class KorOneStore {
 
     /** 0.3.2 (approval 226): a switch that is off without a line in the settings file */
     static boolean on(String key) {
+        return has(key + "=1");
+    }
+
+    /** the settings file has this line */
+    static boolean has(String line) {
         try {
             BufferedReader b = new BufferedReader(new InputStreamReader(new FileInputStream(set), "UTF-8"));
             try {
-                for (String l; (l = b.readLine()) != null;) if (l.trim().equals(key + "=1")) return true;
+                for (String l; (l = b.readLine()) != null;) if (l.trim().equals(line)) return true;
             } finally {
                 b.close();
             }
         } catch (IOException e) {
-            // nothing chosen: off
+            // no such line
         }
         return false;
     }
