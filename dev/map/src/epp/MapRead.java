@@ -107,8 +107,9 @@ final class MapRead {
         boolean hasExit, early;
         /** 0.3.0 (approval 219): the road the phone names for this turn, "" none; sent only while the drive recorder is on */
         String road = "";
-        /** 0.3.0 (approval 216): which of the phone's routes, and the turn's place in its list, for TurnCheck alone; 0 not known */
-        int route, place;
+        /** 0.3.0 (approval 216): which of the phone's routes, and the turn's place in its list, for TurnCheck alone; 0 not known.
+         *  0.3.4 (approval 231): how often the phone has found another way (KorTbt.reroutes) */
+        int route, place, reroutes;
         /** 1.8.2 (approval 121): asked for the car's speed and road only, by the last metres of the turn before (KorTbt.waitAsk) */
         boolean wait;
         float meters;
@@ -212,6 +213,7 @@ final class MapRead {
         if (road != null) a.road = road;
         a.route = i.getIntExtra("route", 0);
         a.place = i.getIntExtra("place", 0);
+        a.reroutes = i.getIntExtra("reroutes", 0);
         a.at = now();
         if (a.id == 0 || a.type < 0 || a.meters <= 0 || a.meters > GuideFork.FAR_CODE_MAX || a.limit <= 0 || a.limit > GuideFork.FAR_CODE_MAX) return;
         a.nid = i.getIntExtra("nid", 0);
@@ -561,7 +563,7 @@ final class MapRead {
             lo = lon;
             he = heading;
         }
-        if (places()) TurnCheck.asked(a.id, a.route, a.place, now());
+        if (places()) TurnCheck.asked(a.id, a.route, a.place, a.reroutes, now());
         final long[] ranges = LoadedEngineRanges.read(enginePath);
         if (ranges.length == 0) return done(a, null, "map engine not loaded");
         long at = now();
@@ -719,7 +721,7 @@ final class MapRead {
         f = DISPLAY.apply(String.valueOf(a.id), StockMapJunction.node(), f, now(), a.meters, a.limit, lo, la);
         point(a, StockMapJunction.node(), gm);
         if (places() && f != null && f[0] == 13 && enters(a.type) && DISPLAY.node() != null)
-            TurnCheck.shown(a.id, a.route, a.place, DISPLAY.node(), Math.round(f[2] / 7.5f), now());
+            TurnCheck.shown(a.id, a.route, a.place, a.reroutes, DISPLAY.node(), Math.round(f[2] / 7.5f), now());
         if (f != null && stable()) {
             if (sel != null && f[0] == 13) nameLater(a, sel[0], sel[1]);
             // the way this turn takes: a motorway exit's by the code, a junction's by the road that was matched

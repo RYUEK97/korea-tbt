@@ -12,10 +12,12 @@ public class MapT300{static int bad;static ByteArrayOutputStream log=new ByteArr
  static double lat(double n){return 37+n/6371000*180/Math.PI;}static double lon(double e){return 127+e/(6371000*Math.cos(Math.toRadians(37)))*180/Math.PI;}
  static void place(double e,double n)throws Exception{TurnCheck.place(lat(n),lon(e),MapRead.now());Thread.sleep(1000);}
  /** right turn "가나대로" from 300 m to 10 m, then the car goes off at so many degrees; next: the phone goes on to a later turn */
- static List<String> drive(int idx,double off,boolean next,boolean rec)throws Exception{MapT11.rest();Thread.sleep(130000);for(int i=0;i<2;i++)TurnCheck.place(lat(5000+i),lon(0),MapRead.now());log.reset();MapRead.places=KorTbt.places=rec;MapT11.idx=idx;List<String> a=new ArrayList<>();
+ static List<String> drive(int idx,double off,boolean next,boolean rec)throws Exception{return drive(idx,off,next,rec,2300);}
+ /** then: the way left to the destination as the phone goes on, after 2300 m on the way to the turn */
+ static List<String> drive(int idx,double off,boolean next,boolean rec,int then)throws Exception{MapT11.rest();Thread.sleep(130000);for(int i=0;i<2;i++)TurnCheck.place(lat(5000+i),lon(0),MapRead.now());log.reset();MapRead.places=KorTbt.places=rec;MapT11.idx=idx;KorTbt.trip(2300);List<String> a=new ArrayList<>();
   for(int m=300;m>=10;m-=10){a.add(Arrays.toString(MapT11.frame(67,2,m,"가나대로")));names();if(rec)place(0,-m);else Thread.sleep(1000);}
   double r=Math.toRadians(off);if(rec)for(int m=10;m<=120;m+=10)place(m*Math.sin(r),m*Math.cos(r));
-  if(next){MapT11.idx=idx+3;MapT11.at(100);MapT11.frame(67,2,250,"다라로");}return a;}
+  KorTbt.trip(then);if(next){MapT11.idx=idx+3;MapT11.at(100);MapT11.frame(67,2,250,"다라로");}return a;}
  public static void main(String[] z)throws Exception{MapRead.Guard g=MapRead.Guard.open(Sim.c);g.begin();g.active();Sim.set("guard",g);Sim.set("ctx",MapT11.c);KorTbt.heading(0);MapT11.gap=420;android.util.Log.out=new PrintStream(log,true,"UTF-8");
   System.out.println("-- 216");world(90);
   List<String> on=drive(10,90,true,true);ck("right turn, driven right",lines("check turn"),"[check turn N arrow 90 car 90 right]");
@@ -24,6 +26,12 @@ public class MapT300{static int bad;static ByteArrayOutputStream log=new ByteArr
   log.reset();for(int i=0;i<190;i++)place(0,130+i);ck("and never",lines("check turn"),"[check turn N arrow 90 car 0 not known: route]");
   drive(40,20,true,true);ck("20 degrees off to the right: not the arrow's way",lines("check turn"),"[check turn N arrow 90 car 20 different]");
   drive(50,70,true,true);ck("one step of the arrow off: right",lines("check turn"),"[check turn N arrow 90 car 70 right]");
+  System.out.println("-- 231");
+  drive(51,0,true,true,3700);ck("driven straight on, the phone found a longer way and goes on in the same list",lines("check turn"),"[check turn N arrow 90 car 0 left the route]");
+  drive(52,90,true,true,3700);ck("driven as shown, then another way: right",lines("check turn"),"[check turn N arrow 90 car 90 right]");
+  drive(53,0,true,true,2345);ck("45 m more is no other way (as before a K7 destination)",lines("check turn"),"[check turn N arrow 90 car 0 different]");
+  drive(54,0,false,true,3700);log.reset();for(int i=0;i<190;i++)place(0,130+i);ck("another way, but nothing more of the phone: not known",lines("check turn"),"[check turn N arrow 90 car 0 not known: route]");
+  drive(55,0,true,true,1900);ck("the next guidance after those: different again",lines("check turn"),"[check turn N arrow 90 car 0 different]");
   System.out.println("-- 219");MapLib.L[] w=world(90);MapLib.NAMES.put(w[3].id,"가나 대로");MapLib.NAMES.put(w[1].id,"마바로");MapLib.names=0;
   List<String> named=drive(60,90,true,true);ck("the way taken has the phone's name, but for a blank: once",lines("names turn"),"[names turn N type 2 taken same lang 3 road name 가나대로 | 가나 대로]");ck("reads",MapLib.names,1);
   MapLib.NAMES.put(w[3].id,"사아길");drive(70,90,true,true);ck("another one",lines("names turn"),"[names turn N type 2 taken other lang 3 road name 가나대로 | 사아길]");

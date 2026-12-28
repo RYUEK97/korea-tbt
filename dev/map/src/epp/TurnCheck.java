@@ -15,10 +15,13 @@ import java.util.Iterator;
  * junction, cut by the distance to it and not by time. One line for each turn:
  *
  *   check turn N arrow A car C right|different        degrees, right positive
+ *   check turn N arrow A car C left the route
  *   check turn N arrow A ... not known: WHY
  *
  * "different" only when the phone then goes on to a later turn of the same route: else the car may have taken another road than the route's.
- * Android Auto tells no place of a turn in its route, so there such a turn is "not known: route". svc/record.sh counts the three.
+ * Android Auto tells no place of a turn in its route, so there such a turn is "not known: route". svc/record.sh counts the four.
+ * 0.3.4 (approval 231): "left the route" when the phone found another way since the arrow was shown (KorTbt.reroutes): the driver went another
+ * way than the phone's, which says nothing about the arrow. Until 0.3.3 that was "different", as the phone's list just goes on then.
  */
 final class TurnCheck {
     private TurnCheck() {}
@@ -34,7 +37,7 @@ final class TurnCheck {
     private static final long ROUTE_MS = 180000L, OLD_MS = 600000L, AGAIN_MS = 120000L;
 
     private static final class Turn {
-        int id, route, place, arrow;
+        int id, route, place, reroutes, arrow;
         String at;
         double lat, lon, radius, least = Double.MAX_VALUE;
         long since, judged = -1;
@@ -47,9 +50,9 @@ final class TurnCheck {
 
     /**
      * the arrow (in 7.5-degree steps) that goes out for the turn at this node (MapJunctionDisplay's key "parcel:x:y" or with ":radius"). route,
-     * place: which of the phone's routes, and where in its list of turns; 0 not known
+     * place: which of the phone's routes, and where in its list of turns; 0 not known. reroutes: how often it has found another way
      */
-    static void shown(int id, int route, int place, String node, int dir, long now) {
+    static void shown(int id, int route, int place, int reroutes, String node, int dir, long now) {
         String[] k = node.split(":");
         if (k.length < 3) return;
         String at = k[1] + ":" + k[2];
@@ -62,6 +65,7 @@ final class TurnCheck {
                     t.id = id;
                     t.route = route;
                     t.place = place;
+                    t.reroutes = reroutes;
                     t.arrow = arrow;
                 }
                 return;
@@ -73,6 +77,7 @@ final class TurnCheck {
         t.id = id;
         t.route = route;
         t.place = place;
+        t.reroutes = reroutes;
         t.at = at;
         t.arrow = arrow;
         t.lon = Long.parseLong(k[1]) / 360000.0;
@@ -83,11 +88,11 @@ final class TurnCheck {
     }
 
     /** a question of the phone's: the turn it is about tells whether the car is still on the route */
-    static void asked(int id, int route, int place, long now) {
+    static void asked(int id, int route, int place, int reroutes, long now) {
         for (Turn t : turns) {
             if (t.line == null || t.judged >= 0 || id == t.id) continue;
             boolean on = t.route != 0 && route == t.route && place > t.place;
-            end(t, on ? t.line + " different" : t.line + " not known: route", now);
+            end(t, t.line + (!on ? " not known: route" : reroutes != t.reroutes ? " left the route" : " different"), now);
         }
     }
 

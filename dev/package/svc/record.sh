@@ -136,7 +136,7 @@ total() { # KB of all the drives in the car
 # most ms), its exceptions ("lookup error", "stopped:"), the compass in all (s) and the jump marks (approval 57). Numbers only
 sum_reset() {
     local l
-    s_ver=; s_turn=; s_turns=0; s_looks=0; s_ms=0; s_most=0; s_err=0; s_cms=0; s_jumps=0; s_ok=0; s_bad=0; s_open=0
+    s_ver=; s_turn=; s_turns=0; s_looks=0; s_ms=0; s_most=0; s_err=0; s_cms=0; s_jumps=0; s_ok=0; s_bad=0; s_left=0; s_open=0
     # 1.7.2 (approval 71): the version field of the package's line, "id|name|n|type|version|..." (until 1.7.1.1 what came after the
     # last "turn-by-turn" of the line: the icon's path)
     while IFS= read -r l; do
@@ -152,7 +152,7 @@ sum_write() {
         print -r -- "map errors $s_err"
         print -r -- "compass $(((s_cms + 500) / 1000)) s"
         print -r -- "jumps $s_jumps"
-        print -r -- "turns driven as shown $s_ok different $s_bad not known $s_open"
+        print -r -- "turns driven as shown $s_ok different $s_bad left the route $s_left not known $s_open"
     } > "$OUT/summary.txt" 2>/dev/null
 }
 sum_line() {
@@ -179,9 +179,9 @@ sum_line() {
             case "$m" in ''|*[!0-9]*) return 0 ;; esac
             s_looks=$((s_looks + n)); s_ms=$((s_ms + n * a)); [ "$m" -gt "$s_most" ] && s_most=$m ;;
         *EPP-MAP*"): lookup error "*|*EPP-MAP*"): stopped: "*) s_err=$((s_err + 1)) ;;
-        # 0.3.0 (approval 216): how the left and right turns really went against the arrow shown (epp/TurnCheck)
+        # 0.3.0 (approval 216): how the left and right turns really went against the arrow shown (epp/TurnCheck); 0.3.4 (approval 231): left the route
         *EPP-MAP*"): check turn "*)
-            case "$l" in *" right") s_ok=$((s_ok + 1)) ;; *" different") s_bad=$((s_bad + 1)) ;; *) s_open=$((s_open + 1)) ;; esac ;;
+            case "$l" in *" right") s_ok=$((s_ok + 1)) ;; *" different") s_bad=$((s_bad + 1)) ;; *" left the route") s_left=$((s_left + 1)) ;; *) s_open=$((s_open + 1)) ;; esac ;;
         *) return 0 ;;
     esac
     sum_write
