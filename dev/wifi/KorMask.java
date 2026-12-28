@@ -64,7 +64,9 @@ public final class KorMask {
     /** what a value is called: the rest of the line is masked */
     private static final Pattern REST = Pattern.compile("(?i)((?:link ?_?key|pass ?_?key|pin ?_?code|password|passphrase|\\bpsk|\\w*road ?_?name|\\w*destination ?_?(?:name|address)|"
             + "\\w*crossroad ?_?name|\\w*instruction ?_?text|\\w*maneuver ?_?description|\\w*message ?_?body)\\s*(?:=>|[:=])?\\s*"
-            + "|\\w*(?:street|title|artist|album|genre|composer|contact|caller)\\w*\\s*(?:=>|[:=])\\s*)\\S.*$");
+            + "|\\w*(?:street|title|artist|album|genre|composer|contact|caller)\\w*\\s*(?:=>|[:=])\\s*"
+            // 0.3.4 (approval 233): the stock app also writes "onMediaReceiveTitle() Some Song" and "Title is Some Song"
+            + "|\\w*(?:title|artist|album|genre|composer)\\w*(?:\\(\\)\\s*(?:=>|[:=])?\\s*|\\s+is\\s+))\\S.*$");
     /** the same, up to the next comma or bracket */
     private static final Pattern VALUE = Pattern.compile("(?i)(\\b\\w*(?:name|ssid|serial(?: ?number)?|imei|imsi|iccid|msisdn|phone ?number|\\bnumber|account|address|addr|udid|uuid|identifier|deviceid|\\bdat|\\btel|\\burl|\\buri)"
             + "\\s*(?:=>|[:=])\\s*)([^,;\\[\\]{}()]+)");
@@ -183,7 +185,20 @@ public final class KorMask {
         return s.substring(0, from) + key + GONE;
     }
 
+    /** 0.3.4 (approval 232): the phone's name in the network, made of its own with "-" for blanks: "Minsu-iPhone.local." */
+    private static final Pattern HOST = Pattern.compile("(?i)([^\\s,;:=\\[\\]{}()\"/]+)\\.local(?!\\.?\\w)");
+    /** 0.3.4 (approval 232): the stock Bluetooth program's own shortening, the first four letters of the name: "(Mins****, " */
+    private static final Pattern SHORT = Pattern.compile("\\([^*]{1,8}\\*{3,}");
+
     static String mask(String s) {
+        s = SHORT.matcher(s).replaceAll(Matcher.quoteReplacement("(" + GONE));
+        Matcher h = HOST.matcher(s);
+        StringBuffer host = new StringBuffer();
+        while (h.find()) {
+            name(h.group(1));
+            h.appendReplacement(host, Matcher.quoteReplacement(GONE + ".local"));
+        }
+        s = h.appendTail(host).toString();
         // 0.3.0 (approval 210): the names known already first, as long as they are whole
         for (String n : NAMES) s = without(s, n);
         Matcher m = VALUE.matcher(s);
@@ -243,6 +258,17 @@ public final class KorMask {
         // 0.3.1 (approval 224): a name of one letter, only by itself
         {"D BTCMService: friendlyName=J, state 2", "J", "friendlyName=***, state 2"},
         {"D BTCMService: linked J now, com.b.J and Jx stay", "J now", "linked *** now, com.b.J and Jx stay"},
+        // 0.3.4 (approval 232): the name in the network, then again; the stock's own shortening
+        {"I TccCarPlay: resolved to: Sora-iPhone-7.local. port: 50175", "Sora|iPhone", "resolved to: ***.local. port: 50175"},
+        {"I TccCarPlay: connecting to Jiwoos-Phone.local.%10 on port 50175", "Jiwoo|Phone", "connecting to ***.local.%10 on port 50175"},
+        {"I TccCarPlay: linked Sora-iPhone-7 now, com.a.local.B stays", "Sora|iPhone", "linked *** now, com.a.local.B stays"},
+        {"D BTCMStateMachine: disconnection to (Sora****, 0A:1B:2C:**:**:**;) Only Audio", "Sora", "disconnection to (***, "},
+        {"D BTCMStateMachine: disconnection to (Bo R****, 0A:1B:2C:**:**:**;) Only Call", "Bo|R*", "disconnection to (***, "},
+        // 0.3.4 (approval 233): a song without ":" or "="
+        {"D CarPlay_: [ DipoService ] onMediaReceiveTitle() Paper Boats SourceType", "Paper|Boats", "onMediaReceiveTitle() ***"},
+        {"D CarPlay_: [ DipoService ] onMediaReceiveArtist() The Lanterns", "The|Lanterns", "onMediaReceiveArtist() ***"},
+        {"I CarPlay_: [ s ] =====*** analyze Media String  : Title is Paper Boats", "Paper|Boats", "Title is ***"},
+        {"I CarPlay_: [ s ] =====*** analyze Media String  : Composer is Ann Lee", "Ann|Lee", "Composer is ***"},
         {"I Iap2Service: serial F2LXK1ABCD12 imei 351234567890123", "F2LX|3512", "serial"},
         {"I ActivityManager: START u0 {act=android.intent.action.VIEW dat=tel:01012345678 cmp=com.a.b/.C}", "0101|tel:", "act=android.intent.action.VIEW"},
         {"I Iap2Service: mail minsu.kim@pskhome.com sent", "minsu|kim|home", "mail ***"},

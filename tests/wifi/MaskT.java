@@ -72,7 +72,7 @@ public final class MaskT {
     }
 
     static final String[] KIND = {"hardware address", "address without marks", "udid", "serial", "imei", "place", "place in whole numbers", "telephone", "mail", "link", "Hangul name", "road",
-            "destination", "song", "whose phone", "key", "own name with its key", "own name again", "bytes", "escaped", "quoted", "IPv6", "account", "mail or link with a key's name in it", "map engine", "nothing in it", "Android Auto's words"};
+            "destination", "song", "whose phone", "key", "own name with its key", "own name again", "bytes", "escaped", "quoted", "IPv6", "account", "mail or link with a key's name in it", "map engine", "nothing in it", "Android Auto's words", "name in the network", "name cut short", "song without a mark"};
 
     /** level, tag and text of a line of this kind */
     static String text(int k) {
@@ -117,6 +117,10 @@ public final class MaskT {
             // 0.1.1 (approval 187): what Android Auto gave (epp/KorRaw)
             case 26: return pick("aa turn event 4 side 1 angle -1 number -1 road name ", "aa ahead 1 event 4 side 2 angle -1 number 3 road name ", "aa sent road name ")
                     + "\"" + s(pick(FAMILY)) + " " + hangul(3) + "\"";
+            // 0.3.4 (approvals 232, 233); few names, as each is learnt
+            case 27: return pick("resolved to: ", "connecting to ") + s(pick(FAMILY)) + pick("s-iPhone", "-Galaxy", "-iPhone-7") + ".local." + pick(" port: 50175", "%10 on port 50175", "");
+            case 28: return "disconnection to (" + s(pick(FAMILY).substring(0, 4)) + "****, 0A:1B:2C:**:**:**;) Only Audio";
+            case 29: return pick("onMediaReceiveTitle() ", "onMediaReceiveArtist() ", "analyze Media String : Title is ", "Artist is ", "Composer is ") + s(pick(FAMILY) + " " + of(ABC, 5)) + pick("", " SourceType");
             default: return null;
         }
     }

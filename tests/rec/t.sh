@@ -160,7 +160,7 @@ fresh
   line 10:00:10.000 EPP-TBT "turn 4 type 13 side 0 junction 0 exit 0 state 1 -> 71 / 71 streets 0 dir 0 bar 0 remain 800"
   line 10:00:11.000 EPP-TBT "turn 5 type 2 side 0 junction 0 exit 0 state 1 -> 70 / 70 streets 0 dir 0 bar 0 remain 700"
   line 10:00:11.100 EPP-MAP "check turn 3 arrow 90 car 95 right"; line 10:00:11.200 EPP-MAP "check turn 4 arrow -90 car -80 right"
-  line 10:00:11.300 EPP-MAP "check turn 5 arrow 90 car 10 different"; line 10:00:11.400 EPP-MAP "check turn 6 arrow 90 car 135 not known: the road bends"
+  line 10:00:11.300 EPP-MAP "check turn 5 arrow 90 car 10 different"; line 10:00:11.400 EPP-MAP "check turn 6 arrow 90 car 135 not known: the road bends"; line 10:00:11.500 EPP-MAP "check turn 7 arrow -90 car 88 left the route"
   line 10:00:12.000 EPP-MAP "track 1.234567 2.345678 h 90 kmh 42 engine 41.8"; } > $W/feed
 mkdir $W/usb1/Korea-TBT; STEP=2 LOOPS=2 run
 S=$(ls -d $W/car/*/ | head -1)summary.txt; cat $S 2>/dev/null | sed "s/^/     /"
@@ -170,7 +170,7 @@ ok "lookups 30, mean (20x300+10x600)/30 = 400, most 900" 'grep -qx "lookups 30 m
 ok "map errors 1" 'grep -qx "map errors 1" $S'
 ok "compass 13.5 s -> 14 s" 'grep -qx "compass 14 s" $S'
 ok "jumps 1" 'grep -qx "jumps 1" $S'
-ok "0.3.0 (approval 216) the turns driven, by how they went" 'grep -qx "turns driven as shown 2 different 1 not known 1" $S'
+ok "0.3.0 (approval 216) the turns driven, by how they went" 'grep -qx "turns driven as shown 2 different 1 left the route 1 not known 1" $S'
 ok "the track line kept" 'grep -q "track 1.234567 2.345678" $W/car/*/turns.txt'
 ok "summary.txt on the USB" 'cmp -s $S $W/usb1/Korea-TBT/$(basename $(dirname $S))/summary.txt'
 

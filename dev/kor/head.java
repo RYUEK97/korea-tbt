@@ -549,6 +549,7 @@ public final class KorTbt {
             if (places()) {
                 i.putExtra("route", routeNo + 1);
                 i.putExtra("place", jKey);
+                i.putExtra("reroutes", reroutes);
                 if (askType != ROAD_ONLY && jRoad.length() > 0) i.putExtra("name", jRoad);
             }
             if (pId != 0) {
@@ -1162,7 +1163,7 @@ public final class KorTbt {
         staleM = seenM;
         staleS = seenS;
         fill = betweenM = 0;
-        tripM = tripFrom = tripLow = -1;
+        tripM = tripFrom = tripLow = tripWas = -1;
         busy = 1;
         name = flagName;
         far = flagKept;
@@ -1305,7 +1306,7 @@ public final class KorTbt {
         zeroAt = -1;
         fillKey = -1;
         fill = betweenM = 0;
-        tripM = tripFrom = tripLow = -1;
+        tripM = tripFrom = tripLow = tripWas = -1;
         away = false;
         guided = false;
         post(c, -1, 0);
@@ -2308,7 +2309,17 @@ public final class KorTbt {
 
     public static synchronized void trip(int m) {
         tripM = m > 0 && m < 100000000 ? m : -1;
+        if (tripM < 0) return;
+        if (tripWas > 0 && tripM > tripWas + TRIP_UP_M) reroutes++;
+        tripWas = tripM;
     }
+
+    /**
+     * 0.3.4 (approval 231), for the drive record alone (TurnCheck): the way left to the destination went up by more than TRIP_UP_M. Naver Map
+     * finds another way without ending its guidance and goes on in the same list, so routeNo stays; in 54 K7 drives each such step up was
+     * followed by the new list within about a second (but for the few at the start of a guidance). A new way that is not longer is not seen
+     */
+    private static int reroutes, tripWas = -1;
 
     /** rounded to 100 m or 1 km (as long ways can be given): no way gone can be read from it */
     private static boolean rough(int m) {
