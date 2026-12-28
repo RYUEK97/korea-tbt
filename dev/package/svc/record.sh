@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# 주행 기록(기본 꺼짐: 설정의 "주행 기록", tbt_record=1)과, 켜고 끄는 것과 상관없이 늘 하는 "지켜보기".
+# 주행 기록(기본 꺼짐: 설정의 "문제 기록", tbt_record=1. 시스템 로그 svc/syslog.sh도 함께 켜진다)과, 켜고 끄는 것과 상관없이 늘 하는 "지켜보기".
 #  지켜보기(파일로 남기지 않는다): 길안내가 시작되고 끝나는 것을 앱들의 줄에서 보고
 #   - 무선 받기 화면(svc/logs.sh)을 안내가 끝나면 7분 열고, 새 안내가 시작되면 닫는다. 시동 뒤 무선 카플레이가 처음 연결되면 1분 연다
 #   - 안내 중인지(0/1)를 시동 번호와 함께 .guiding에 적는다. 무선 업데이트가 안내 중에는 차 화면에 묻지 않으려고 읽는다
@@ -14,7 +14,9 @@
 #   안내 문구·다음 도로 이름·차 위치에는 지나간 길이 남으니 공개된 곳에 올리지 마세요. 차 안에도 그대로 남습니다.
 #  차 안: /data/nemesis/tbt-record (최근 KEEP개, 모두 합쳐 MAXKB 이하). 넘으면 가장 오래 전에 쓴 것부터 지운다. 패키지를 지우면 함께 지운다.
 #  USB: 꽂고 10초쯤 뒤 <USB>/Korea-TBT/<날짜-시각>/에 USB에 아직 다 없는 기록을 복사하고, 크기를 확인한 뒤 차 안에서 지운다
-#   (가장 최근 것은 기록 중일 수 있어 차 안에 남기고, 다음에 꽂을 때 늘어난 만큼 다시 복사한다). 주행 기록을 꺼도 남은 것은 옮긴다.
+#   (가장 최근 것은 기록 중일 수 있어 차 안에 남기고, 다음에 꽂을 때 늘어난 만큼 다시 복사한다). 문제 기록을 꺼도 남은 것은 옮긴다.
+#   시스템 로그 파일(가린 것)도 그 폴더의 syslog/로 같은 방법으로 옮긴다(0.4.0, 승인 246). 쓰고 있는 파일은 차 안에 남는다.
+#   record.sh clear  deletes the drives in the car, but the one being written (scripts/logs-clear.sh, K7Logs has its own)
 #   record.sh        the service
 #   record.sh stop   ends what a stopped service left behind (the service manager ends only the shell)
 export PATH=/data/nemesis/bin:/sbin:/vendor/bin:/system/sbin:/system/bin:/system/xbin:$PATH
@@ -22,6 +24,7 @@ export LD_LIBRARY_PATH=/vendor/lib:/system/lib
 umask 077
 D=${K7_D:-/data/nemesis/tbt-record}
 SET=${K7_SET:-/data/nemesis/epp/settings}
+SD=${K7_SD:-/data/nemesis/tbt-syslog} # svc/syslog.sh's files
 UV=${K7_U:-/storage/usb0 /storage/usb1 /storage/usb2}
 KEEP=16        # drives kept in the car
 MAXKB=153600   # all of them together at most, in KB (150 MB; until 1.7.1.1 100 MB): the oldest go first
@@ -324,8 +327,42 @@ keep() { # the lines of the guidance; the first guidance opens the file
     done
 }
 
+wanted() { # the switch as it is now; the first line counts, none: off
+    local k v
+    while IFS='=' read -r k v || [ -n "$k" ]; do
+        [ "$k" = tbt_record ] || continue
+        [ "${v%%[!0-9]*}" = 1 ]; return $?
+    done 2>/dev/null < "$SET"
+    return 1
+}
+syslog_to() { # <its folder>: 0.4.0 (approval 246): the system log's files, masked as they are; moved, but the one being written. logs, bad: as copy_to
+    local to=$1/syslog f n a last= seq=
+    logs=0
+    for f in "$SD"/kor-*.log "$SD"/kor-*.log.gz; do [ -f "$f" ] && { last=1; break; }; done
+    [ -n "$last" ] || return 0
+    last=
+    # syslog.sh writes the file with its last number, while it is on (at once, not from the next start as REC)
+    wanted && [ -f "$SD/.seq" ] && read -r seq < "$SD/.seq" && last=$SD/kor-$seq.log
+    mkdir "$to" 2>/dev/null
+    for f in "$SD"/kor-*.log "$SD"/kor-*.log.gz; do
+        # one that syslog.sh packs or drops meanwhile is gone here: its packed one is copied the next time
+        [ -f "$f" ] || continue
+        # still being packed
+        case "$f" in *.gz) [ -f "${f%.gz}" ] && continue ;; esac
+        n=${f##*/}; a=$(size "$f")
+        [ "$a" -gt 0 ] || continue
+        if [ "$(size "$to/$n")" -lt "$a" ]; then
+            cat "$f" 2>/dev/null > "$to/$n.part" && [ "$(size "$to/$n.part")" -ge "$a" ] && mv "$to/$n.part" "$to/$n" 2>/dev/null && logs=$((logs + 1)) \
+                || { rm -f "$to/$n.part" 2>/dev/null; [ -f "$f" ] && bad=1; continue; }
+        fi
+        # a part of it from when it was still being written
+        case "$n" in *.gz) rm -f "$to/${n%.gz}" ;; esac
+        moved="$moved $n"
+    done
+    log_last=${last##*/}
+}
 copy_to() { # <its folder>: all the drives that this USB has not got whole; those it has whole go from the car, but the newest (moved)
-    local to=$1 d n f a b got=0 bad=0 last
+    local to=$1 d n f a b got=0 bad=0 last logs=0 moved= log_last=
     last=$(newest)/
     [ -n "$REC" ] || last= # nothing is being written: all may go
     for d in "$D"/*/; do
@@ -345,6 +382,7 @@ copy_to() { # <its folder>: all the drives that this USB has not got whole; thos
     done
     # 1.7.2 (approval 66): the wireless fetch's own notes of its last windows, for when it does not work
     [ -f "$D/.wifi-log.txt" ] && [ "$got" -gt 0 ] && cat "$D/.wifi-log.txt" 2>/dev/null > "$to/wifi-log.txt"
+    syslog_to "$to"
     sync
     # in the car only what the USB has not got whole (and the newest: it may still be written)
     if [ "$bad" = 0 ]; then
@@ -355,21 +393,34 @@ copy_to() { # <its folder>: all the drives that this USB has not got whole; thos
             a=$(size "$d/turns.txt"); b=$(size "$to/$n/turns.txt")
             [ "$a" -gt 0 ] && [ "$b" -ge "$a" ] && [ "$(size "$to/$n/log.txt")" -ge "$(size "$d/log.txt")" ] && rm -r "$d"
         done
+        for n in $moved; do
+            [ "$n" = "$log_last" ] && continue
+            a=$(size "$SD/$n")
+            [ "$a" -gt 0 ] && [ "$(size "$to/syslog/$n")" -ge "$a" ] && rm -f "$SD/$n"
+        done
     fi
-    if [ "$bad" = 1 ]; then toast "주행 기록을 다 옮기지 못했습니다. 차 안에 그대로 둡니다. USB 공간을 확인해 주세요"
+    if [ "$bad" = 1 ]; then toast "기록을 다 옮기지 못했습니다. 차 안에 그대로 둡니다. USB 공간을 확인해 주세요"
     elif [ "$got" -gt 0 ]; then toast "주행 기록 ${got}개를 USB로 옮겼습니다. USB를 빼도 됩니다"
+    elif [ "$logs" -gt 0 ]; then toast "새 주행 기록이 없어 시스템 로그만 USB로 옮겼습니다. USB를 빼도 됩니다"
     else toast "새 주행 기록이 없습니다. USB를 빼도 됩니다"; fi
 }
 
+if [ "$1" = clear ]; then
+    [ -d "$D" ] || exit 0
+    last=$(cat "$D/.current" 2>/dev/null) # empty: nothing is being written. No note: the one written last stays
+    [ -f "$D/.current" ] && [ -z "$last" ] || last=$(newest)
+    for d in "$D"/*/; do
+        d=${d%/}
+        [ -d "$d" ] && [ "$d" != "$last" ] && rm -r "$d" 2>/dev/null
+    done
+    for d in "$D"/*/; do d=${d%/}; [ -d "$d" ] && [ "$d" != "$last" ] && exit 1; done
+    exit 0
+fi
 [ "$1" = stop ] && { sweep; sh "$LOGS" stop >/dev/null 2>&1; exit 0; }
 sweep
 # 0.0.1 (approval 133): only with tbt_record=1; no value: off. As epp/KorTbt and epp/MapRead: the first line counts
 REC=
-while IFS='=' read -r k v || [ -n "$k" ]; do
-    [ "$k" = tbt_record ] || continue
-    [ "${v%%[!0-9]*}" = 1 ] && REC=1
-    break
-done 2>/dev/null < "$SET"
+wanted && REC=1
 SETS=
 [ -z "$REC" ] || SETS=$(settings_now)
 mkdir -p "$D" || { sleep 60; exit 1; }

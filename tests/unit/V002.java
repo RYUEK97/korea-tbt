@@ -37,7 +37,7 @@ public class V002{static int bad;static long t=9000000;
   KorTbt.end(ctx);t+=60000;up(3,1,300,0,-1,1000);ck("the turn's near picture is up",k("on"),true);KorLanes.begin();KorLanes.one(2,new int[]{-90},new int[]{-90});KorLanes.one(0,new int[]{0},null);KorLanes.end(5);KorLanes.now(true,5,1);
   String s="";KorLanes.wordsOn=true;for(int i=0;i<8;i++)s+=KorLanes.say("가길",t+i*1000L)+",";ck("on: in turn with the name",s,"가길,가길,가길,가길,좌회전 1차로,좌회전 1차로,좌회전 1차로,가길,");
   KorLanes.wordsOn=false;s="";for(int i=0;i<8;i++)s+=KorLanes.say("가길",t+i*1000L)+",";ck("off: the name alone",s,"가길,가길,가길,가길,가길,가길,가길,가길,");
-  KorLanes.aheadOn=true;ck("off: the crossroad's lanes before the turn are off with it",KorLanes.aheadOn(),false);ck("   the lanes themselves are there for the fork's picture",KorLanes.get(5)!=null&&KorLanes.get(5).length==2,true);KorLanes.wordsOn=true;ck("on again: by their own switch",KorLanes.aheadOn(),true);
+  ck("off: the lanes themselves are there for the fork's picture",KorLanes.get(5)!=null&&KorLanes.get(5).length==2,true);KorLanes.wordsOn=true;
 
   System.out.println("-- 159, 160: the shift and the compass");
   int[] by={-20,-10,0,10,20};String bars="",shown="";for(int b:by){KorSet.shift=b;bars+=call(KorTbt.class,"barK7",100,350)+" ";shown+=KorTbt.shown(200,0)+" ";}

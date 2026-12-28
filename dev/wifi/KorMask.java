@@ -81,6 +81,8 @@ public final class KorMask {
         Pattern.compile("\\b(?:0x)?" + HEX + "{2}(?:[ ,]+(?:0x)?" + HEX + "{2}){7,}\\b"),
         Pattern.compile("\\b" + HEX + "{8}-" + HEX + "{4}-" + HEX + "{4}-" + HEX + "{4}-" + HEX + "{12}\\b|\\b" + HEX + "{8}-" + HEX + "{16}\\b"),
         Pattern.compile("\\b" + HEX + "{12,}\\b"),
+        // 0.4.0 (approval 234): "0x" before it, as the stock writes the phone's address; without the zeros it begins with it is shorter
+        Pattern.compile("\\b0[xX]" + HEX + "{9,}\\b"),
         // serial numbers: capitals and digits together
         Pattern.compile("\\b(?=[A-Z0-9]*[0-9])(?=[A-Z0-9]*[A-Z])[A-Z0-9]{8,}\\b"),
         // "Somebody's iPhone"
@@ -228,6 +230,8 @@ public final class KorMask {
     private static final String[][] TEST = {
         {"I TccCarPlay: connected 0A:1B:2C:3D:4E:5F name=Hong's iPhone", "0A:1B|4E:5F|Hong|iPhone", "connected"},
         {"D TccCarPlay: peer 0a1b2c3d4e5f id 00001234-000A1B2C3D4E5F60", "0a1b2c3d4e5f|000A1B2C", "peer"},
+        // 0.4.0 (approval 234): the same with "0x"; 32-bit values stay
+        {"I TccCarPlay: session started: C=0x1a2b3c4d D=0x0A1B2C3D4E5F E=0xb2C3D4E5F7", "0A1B|4E5F|C3D4", "session started: C=0x1a2b3c4d D=*** E=***"},
         {"D BTCMService: linkKey: 00112233445566778899aabbccddeeff ok", "0011|ddeeff| ok", "linkKey"},
         {"I EPP-MAP: track 37.123456 127.654321 h 90 kmh 42", "37.12|127.65", "h 90 kmh 42"},
         {"I CarPlay_: [ u ] onRouteGuidanceUpdate => mCurrentRoadName \uac00\ub098\ub85c 12", "\uac00|\ub098|12", "mCurrentRoadName"},

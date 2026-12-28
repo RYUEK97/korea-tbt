@@ -72,10 +72,9 @@ for app in ("HKMC_DiPO", "HKMC_Navi_ExSL"):
     assert "Gate;->ROUND" not in t and "Gate;->cw" not in t and "tbt_roundabouts" not in t, app
     write(p, t)
 
-# approval 132: the cluster's message of the navigation app by patch lines (navi.py) in place of the maker's whole function: no overrides
-assert not os.path.exists("files/porter/overrides")
-
 shutil.copytree(D + "/package", ".", dirs_exist_ok=True)
+# approval 132: no function of the maker's as an override; 0.4.0 (approval 244): only the list of the names one app has in V040
+assert [os.path.join(p, f) for p, _, n in os.walk("files/porter/overrides") for f in n] == ["files/porter/overrides/Iap2ServerApp/hyundai_kor_v040.names"]
 for d in ("scripts", "svc"):
     for f in os.listdir(d):
         os.chmod("%s/%s" % (d, f), 0o755)

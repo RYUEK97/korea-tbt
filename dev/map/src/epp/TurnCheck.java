@@ -22,6 +22,8 @@ import java.util.Iterator;
  * Android Auto tells no place of a turn in its route, so there such a turn is "not known: route". svc/record.sh counts the four.
  * 0.3.4 (approval 231): "left the route" when the phone found another way since the arrow was shown (KorTbt.reroutes): the driver went another
  * way than the phone's, which says nothing about the arrow. Until 0.3.3 that was "different", as the phone's list just goes on then.
+ * 0.4.0 (approval 236): "not known: the road bends" also where the way turns on just after the junction or before it: the direction right at it is not
+ * the one of the 10 to 60 m, but about the arrow's. (approval 238): "different" waits LATE_MS, as the phone tells of another way up to 3 s after its first new turn.
  */
 final class TurnCheck {
     private TurnCheck() {}
@@ -33,14 +35,18 @@ final class TurnCheck {
     /** two places in a row farther apart: some are missing */
     private static final double GAP_M = 60;
     /** the arrow has steps of 22.5 degrees: one of them off is still right (as in the comparison of 12-26 on the PC). bent: the way itself turns */
-    private static final int RIGHT = 28, BENT = 30;
+    private static final int RIGHT = 28, BENT = 30, NEAR_ARROW = 45;
+    /** the way right at the junction: from the place nearest to it as far as this */
+    private static final double AT_M = 20;
+    private static final long LATE_MS = 4000L, QUIET_MS = 10000L;
     private static final long ROUTE_MS = 180000L, OLD_MS = 600000L, AGAIN_MS = 120000L;
 
     private static final class Turn {
         int id, route, place, reroutes, arrow;
         String at;
         double lat, lon, radius, least = Double.MAX_VALUE;
-        long since, judged = -1;
+        /** other: when the phone first asked about a later turn of the same route */
+        long since, judged = -1, other = -1;
         String line;
     }
 
@@ -92,6 +98,10 @@ final class TurnCheck {
         for (Turn t : turns) {
             if (t.line == null || t.judged >= 0 || id == t.id) continue;
             boolean on = t.route != 0 && route == t.route && place > t.place;
+            if (on && reroutes == t.reroutes) {
+                if (t.other < 0) t.other = now;
+                if (now - t.other < LATE_MS) continue;
+            }
             end(t, t.line + (!on ? " not known: route" : reroutes != t.reroutes ? " left the route" : " different"), now);
         }
     }
@@ -106,7 +116,9 @@ final class TurnCheck {
                 continue;
             }
             if (t.line != null) {
-                if (now - t.since > ROUTE_MS) end(t, t.line + " not known: route", now);
+                // asked once about a later turn and then no more: nothing tells of another way
+                if (t.other >= 0 && now - t.other > QUIET_MS) end(t, t.line + " different", now);
+                else if (now - t.since > ROUTE_MS) end(t, t.line + " not known: route", now);
                 continue;
             }
             double d = StockMapJunction.distance(lon, lat, t.lon, t.lat) - t.radius;
@@ -143,10 +155,30 @@ final class TurnCheck {
         a += " car " + car;
         if (in[1] > BENT || out[1] > BENT) end(t, a + " not known: the road bends", now);
         else if (Math.abs(StockMapJunction.angle(car - t.arrow)) <= RIGHT) end(t, a + " right", now);
+        else if (bends(t, near, car)) end(t, a + " not known: the road bends", now);
         else {
             t.line = a;
             t.since = now;
         }
+    }
+
+    /**
+     * right at the junction the car went another way than over the whole stretch, and about as the arrow: a bend close to it, not the turn, made the
+     * difference. A car that goes off to the other side stays "different"
+     */
+    private static boolean bends(Turn t, int near, int car) {
+        if (t.radius > 0) return false;
+        int in = at(t, near, -1), out = at(t, near, 1);
+        if (in < 0 || out < 0) return false;
+        double here = StockMapJunction.angle(bearing(near, out) - bearing(in, near));
+        return Math.abs(StockMapJunction.angle(car - here)) > BENT && Math.abs(StockMapJunction.angle(here - t.arrow)) <= NEAR_ARROW;
+    }
+
+    /** the first place at least AT_M off the junction, -1 none; the places before it lie close together */
+    private static int at(Turn t, int near, int step) {
+        for (int i = near + step; i >= 0 && i < way.size() && apart(i, i - step) <= GAP_M; i += step)
+            if (off(t, i) >= AT_M) return apart(near, i) < PIECE_M ? -1 : i;
+        return -1;
     }
 
     private static double off(Turn t, int i) {

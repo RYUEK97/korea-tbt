@@ -1,7 +1,7 @@
 #!/system/bin/sh
 # NEMESIS Manager에 있는 우리 설정 화면([setting.N])과 실제 값이 있는 곳(/data/nemesis/epp/settings)을 같게 한다.
 #  값은 그 파일 한 곳에만 있다: 고친 앱들, svc/record.sh, 무선 받기 화면(K7Logs)이 모두 그 파일을 읽는다. 다른 줄은 건드리지 않는다.
-#  tbt_syslog(시스템 로그)만 그 파일에 없다: 켜고 끄는 것은 svc/syslog.sh가 하고, 켜져 있는지는 그 폴더의 .on이다(저절로 꺼질 수 있다).
+#  tbt_record(문제 기록)는 주행 기록과 시스템 로그를 함께 켠다(0.4.0, 승인 246): 주행 기록은 재시동 뒤부터, 시스템 로그는 svc/syslog.sh로 바로.
 #   settings.sh <이름> <값>   changed=: 화면에서 바꾼 뒤. 파일에 적는다
 #   settings.sh               read=: 화면이 열릴 때(와 설치 때 scripts/post.sh). 지금 값을 이름=값으로 찍는다
 #  파일에는 선택지가 번호로 있다. 화면 크기는 projection.carplay-aa가 등록한 switches/<이름>의 choices에서 몇 번째인지이고, 우리 화면에는
@@ -51,19 +51,7 @@ put() { # <이름> <번호>
 if [ -n "$1" ]; then
     v=$2
     case "$1=$2" in
-        tbt_syslog=1)
-            sh "$H/../svc/syslog.sh" on >/dev/null 2>&1; r=$?
-            case "$r" in
-                0) exit 0 ;;
-                3) print -r -- "개인정보 가리기가 이 차에서 되지 않아 켜지 않았습니다" ;;
-                4) print -r -- "차의 저장 공간이 모자라 켜지 않았습니다" ;;
-                *) print -r -- "시스템 로그를 켜지 못했습니다" ;;
-            esac
-            exit 1 ;;
-        tbt_syslog=0)
-            sh "$H/../svc/syslog.sh" off >/dev/null 2>&1 && exit 0
-            print -r -- "시스템 로그를 끄지 못했습니다"; exit 1 ;;
-        tbt=[01]|tbt_map=[01]|tbt_side=[01]|tbt_lane_words=[01]|tbt_lane_ahead=[01]|tbt_angle=[01]|tbt_one=[01]|tbt_offer=[01]|tbt_record=[01]|tbt_units=[012]|tbt_offset=[0-4]) ;;
+        tbt=[01]|tbt_map=[01]|tbt_osm=[01]|tbt_lane_words=[01]|tbt_angle=[01]|tbt_one=[01]|tbt_offer=[01]|tbt_record=[01]|tbt_offset=[0-4]) ;;
         carplay_scale=*|aa_scale=*)
             size_no "$1" "$2"; v=$V
             [ -n "$v" ] || { print -r -- "이 크기는 쓸 수 없습니다"; exit 1; } ;;
@@ -71,9 +59,24 @@ if [ -n "$1" ]; then
     esac
     # ( ): put의 exit는 여기서 끝난다
     ( put "$1" "$v" ) 2>/dev/null || { print -r -- "저장하지 못했습니다"; exit 1; }
+    # 값은 저장됐다. 1로 끝나면 화면이 첫 줄을 "저장했지만 적용하지 못함"으로 보인다
+    case "$1=$2" in
+        tbt_record=1)
+            sh "$H/../svc/syslog.sh" on >/dev/null 2>&1; r=$?
+            case "$r" in
+                0) exit 0 ;;
+                3) print -r -- "시스템 로그는 남기지 않습니다(개인정보 가리기가 이 차에서 되지 않음). 주행 기록은 재시동한 뒤부터 남깁니다" ;;
+                4) print -r -- "시스템 로그는 남기지 않습니다(차의 저장 공간이 모자람). 주행 기록은 재시동한 뒤부터 남깁니다" ;;
+                *) print -r -- "시스템 로그를 켜지 못했습니다. 재시동하면 다시 켭니다. 주행 기록도 재시동한 뒤부터 남깁니다" ;;
+            esac
+            exit 1 ;;
+        tbt_record=0)
+            sh "$H/../svc/syslog.sh" off >/dev/null 2>&1 && exit 0
+            print -r -- "시스템 로그를 끄지 못했습니다. 재시동하면 꺼집니다"; exit 1 ;;
+    esac
     exit 0
 fi
-for k in tbt tbt_map tbt_side tbt_lane_words tbt_lane_ahead tbt_angle tbt_one; do
+for k in tbt tbt_map tbt_osm tbt_lane_words tbt_angle tbt_one; do
     field "$S" $k
     [ "${V%%[!0-9]*}" = 0 ] && print -r -- "$k=0" || print -r -- "$k=1"
 done
@@ -81,10 +84,6 @@ for k in tbt_offer tbt_record; do # 이 둘은 값이 없으면 꺼짐
     field "$S" $k
     [ "${V%%[!0-9]*}" = 1 ] && print -r -- "$k=1" || print -r -- "$k=0"
 done
-[ -e "${K7_SD:-/data/nemesis/tbt-syslog}/.on" ] && print -r -- "tbt_syslog=1" || print -r -- "tbt_syslog=0"
-field "$S" tbt_units; V=${V%%[!0-9]*}
-case $V in 1|2) ;; *) V=0 ;; esac
-print -r -- "tbt_units=$V"
 field "$S" tbt_offset; V=${V%%[!0-9]*}
 case $V in [1-4]) ;; *) V=0 ;; esac
 print -r -- "tbt_offset=$V"

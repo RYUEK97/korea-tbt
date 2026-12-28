@@ -163,29 +163,31 @@ L stop; unset K7_JOPTS
 
 echo "-- 11. 1.7.4 (approval 84): deleting drives"
 rm -rf $W/car; mkdir $W/car; for i in 1 2 3 4 5; do drive 2026012$i-080000 300 $(((6 - i) * 1000)); done; echo $W/car/20260125-080000 > $W/car/.current
-L open 200 launch; up; X="-H x-k7:1"; code() { "$@" -o $W/body -w "%{http_code}"; }
+export K7_JOPTS="-Dk7.sys=$W/sys11"; L open 200 launch; up; X="-H x-k7:1"; code() { "$@" -o $W/body -w "%{http_code}"; }
 $C/d/20260121-080000.zip -o /dev/null; $C/d/20260122-080000.zip -o /dev/null; $C/d/20260125-080000.zip -o /dev/null; $C/ > $W/page
-ck "page: a delete button on all but the one being written; the one for all fetched counts 2" '[ $(grep -o "onclick=.del(" $W/page | wc -l) = 4 ] && ! grep -q "del(.20260125" $W/page && grep -q "받은 기록 모두 삭제 (2개)" $W/page'
+ck "page: a delete button on all but the one being written; the one for all counts those and says how many were not fetched (0.4.0, approval 246)" '[ $(grep -o "onclick=.del(" $W/page | wc -l) = 4 ] && ! grep -q "del(.20260125" $W/page && grep -q "delAll(2).*기록 모두 지우기 (주행 4개, 시스템 로그 0.0 MB)" $W/page'
 ck "page: fetched or not goes to the question" "grep -q \"del('20260121-080000','01-21 08:00',true)\" $W/page && grep -q \"del('20260123-080000','01-23 08:00',false)\" $W/page"
-ck "without the page's header: 403, nothing gone" '[ "$(code $C/delete/20260123-080000 -d x)" = 403 ] && [ "$(code $C/delete-got -d x)" = 403 ] && [ $(ls -d $W/car/2* | wc -l) = 5 ]'
-ck "from another site's page: 403" '[ "$(code $C/delete-got -d x $X -H "Origin: http://evil.example")" = 403 ] && [ $(ls -d $W/car/2* | wc -l) = 5 ]'
-ck "a name made to lead here (Host): 403" '[ "$(code $C/delete-got -d x $X -H "Host: evil.example:$PORT")" = 403 ] && [ $(ls -d $W/car/2* | wc -l) = 5 ]'
-ck "a browser's question first (OPTIONS): refused" '[ "$(code $C/delete-got -X OPTIONS)" = 405 ]'
-ck "by a plain address (GET): 404, nothing gone" '[ "$(code $C/delete-got)" = 404 ] && [ "$(code $C/delete/20260123-080000)" = 404 ] && [ $(ls -d $W/car/2* | wc -l) = 5 ]'
+ck "without the page's header: 403, nothing gone" '[ "$(code $C/delete/20260123-080000 -d x)" = 403 ] && [ "$(code $C/delete-all -d x)" = 403 ] && [ $(ls -d $W/car/2* | wc -l) = 5 ]'
+ck "from another site's page: 403" '[ "$(code $C/delete-all -d x $X -H "Origin: http://evil.example")" = 403 ] && [ $(ls -d $W/car/2* | wc -l) = 5 ]'
+ck "a name made to lead here (Host): 403" '[ "$(code $C/delete-all -d x $X -H "Host: evil.example:$PORT")" = 403 ] && [ $(ls -d $W/car/2* | wc -l) = 5 ]'
+ck "a browser's question first (OPTIONS): refused" '[ "$(code $C/delete-all -X OPTIONS)" = 405 ]'
+ck "by a plain address (GET): 404, nothing gone" '[ "$(code $C/delete-all)" = 404 ] && [ "$(code $C/delete/20260123-080000)" = 404 ] && [ $(ls -d $W/car/2* | wc -l) = 5 ]'
 ck "the one being written: 409, stays" '[ "$(code $C/delete/20260125-080000 -d x $X)" = 409 ] && [ -s $W/car/20260125-080000/turns.txt ]'
 mkdir -p $W/other/keep; echo x > $W/other/keep/turns.txt
 ck "names that are no drive: 409, nothing gone" 'for n in ../other/keep .got .. nosuch %2e%2e/other/keep; do [ "$(code $C/delete/$n --path-as-is -d x $X)" = 409 ] || { echo "   $n"; exit 1; }; done; [ -f $W/other/keep/turns.txt ] && [ $(ls -d $W/car/2* | wc -l) = 5 ]'
 ck "one not fetched: gone, the others stay" '[ "$(code $C/delete/20260123-080000 -d x $X -H "Origin: http://127.0.0.1:$PORT")" = 200 ] && [ ! -e $W/car/20260123-080000 ] && [ $(ls -d $W/car/2* | wc -l) = 4 ] && grep -q "1개" $W/body'
 ck "again: 409" '[ "$(code $C/delete/20260123-080000 -d x $X)" = 409 ]'
-ck "all fetched: two gone; the one not fetched and the one being written (fetched too) stay" '[ "$(code $C/delete-got -d x $X)" = 200 ] && [ "$(cd $W/car; echo 2*)" = "20260124-080000 20260125-080000" ]'
+mkdir -p $W/sys11; echo x > $W/sys11/kor-100001.log; echo x > $W/sys11/kor-100002.log.gz; echo x > $W/sys11/other
+ck "the question tells of what was not fetched; the system log is counted" '$C/ | grep -q "delAll(1).*기록 모두 지우기 (주행 3개, 시스템 로그 0.0 MB)"'
+ck "all: gone, the system log too; the one being written stays, and other files" '[ "$(code $C/delete-all -d x $X)" = 200 ] && grep -q "주행 기록 3개와 시스템 로그 파일 2개" $W/body && [ "$(cd $W/car; echo 2*)" = "20260125-080000" ] && [ "$(ls $W/sys11)" = other ]'
 ck "the list of what was fetched has the rest only; nothing half gone" '[ "$(cut -d" " -f1 $W/car/.got)" = 20260125-080000 ] && ! ls -d $W/car/.del-* 2>/dev/null'
-rm $W/car/.current; ck "no note of the one being written: the newest is kept" '[ "$(code $C/delete/20260125-080000 -d x $X)" = 409 ] && [ "$(code $C/delete-got -d x $X)" = 200 ] && [ -d $W/car/20260125-080000 ]'
+rm $W/car/.current; ck "no note of the one being written: the newest is kept" '[ "$(code $C/delete/20260125-080000 -d x $X)" = 409 ] && [ "$(code $C/delete-all -d x $X)" = 200 ] && [ -d $W/car/20260125-080000 ]'
 echo $W/car/20260125-080000 > $W/car/.current; drive 20260120-080000 200000 9000
 curl -s --noproxy 127.0.0.1 --limit-rate 1500k http://127.0.0.1:$PORT/d/20260120-080000.zip -o $W/slow.zip & CP=$!; sleep 1
 ck "one being sent: 409, and it arrives whole" '[ "$(code $C/delete/20260120-080000 -d x $X)" = 409 ] && wait $CP && unzip -tq $W/slow.zip >/dev/null'
 ck "after that: gone" 'sleep .5; [ "$(code $C/delete/20260120-080000 -d x $X)" = 200 ] && [ ! -e $W/car/20260120-080000 ]'
 mkdir $W/car/.del-20261201-000000 $W/car/.update; echo x > $W/car/.del-20261201-000000/turns.txt; echo x > $W/car/.update/upload.zip; L stop
-L open 200 launch; up; ck "what a cut-off delete or upload left goes with the next window" '[ ! -e $W/car/.del-20261201-000000 ] && [ ! -e $W/car/.update ]'
+L open 200 launch; up; ck "what a cut-off delete or upload left goes with the next window" '[ ! -e $W/car/.del-20261201-000000 ] && [ ! -e $W/car/.update ]'; unset K7_JOPTS
 
 echo "-- 12. 1.7.4 (approval 83): the update"
 # the Manager's question and NEMESIS's queue: am writes the answer of $W/answer (none: silence), nemesis notes its calls and takes the zip away
@@ -338,23 +340,23 @@ L open 420 auto; ck "a guidance ends in it: 7 minutes from then" '[ $(left auto)
 L open 70 auto; ck "70 s after that does not shorten it" '[ $(left auto) -ge 410 ]'
 L close; ck "a guidance that starts closes it" 'gone && fw | cmp -s - $W/before'
 L stop; unset K7_JOPTS
-echo "-- 16. 1.8.2 (approval 124): the switches on the page (nine since Korea TBT 0.3.2); 5 minutes for every phone after a launch from the Manager"
+echo "-- 16. 1.8.2 (approval 124): the switches on the page (eight since 0.4.0); 5 minutes for every phone after a launch from the Manager"
 SETF=$W/set16; BOOT=$(cat /proc/sys/kernel/random/boot_id); rm -f $SETF $W/own $W/now $W/all
 export K7_JOPTS="-Dk7.set=$SETF -Dk7.own=$W/own -Dk7.now=$W/now -Dk7.all=$W/all"
-six="tbt tbt_map tbt_record tbt_lane_words tbt_lane_ahead tbt_angle tbt_one tbt_offer tbt_side"
+six="tbt tbt_lane_words tbt_one tbt_offer tbt_map tbt_osm tbt_angle tbt_record"
 L open 200 auto; up; $C/ > $W/page
-ck "no file: seven on, the drive record and tbt_offer off, a button each; opened by itself: not every phone may" '[ "$(grep -o "sw(.tbt[a-z_]*/0" $W/page | cut -c5- | tr "\n" " ")" = "tbt/0 tbt_map/0 tbt_lane_words/0 tbt_lane_ahead/0 tbt_angle/0 tbt_one/0 tbt_side/0 " ] && [ $(grep -o "켜짐</span>" $W/page | wc -l) = 7 ] && grep -q "sw(.tbt_record/1" $W/page && grep -q "sw(.tbt_offer/1" $W/page && [ ! -e $W/all ]'
-ck "the first change makes the file, readable for the apps" '[ "$(P /set/tbt_side/0)" = 200 ] && [ "$(cat $SETF)" = "tbt_side=0" ] && [ "$(stat -c %a $SETF)" = 644 ]'
-printf 'logging=0\ntbt=1\r\n\ntbt_units=2\ntbt_side=0\ncarplay_scale=3\nodd line \xff\xb0\ntbt_side=1\ntbt_mapx=0' > $SETF; $C/ > $W/page
-ck "the page shows what is saved (the first line of a key, as the apps read it)" '[ "$(grep -o "sw(.tbt[a-z_]*/1" $W/page | cut -c5- | tr "\n" " ")" = "tbt_record/1 tbt_offer/1 tbt_side/1 " ]'
-printf 'logging=0\ntbt=1\r\n\ntbt_units=2\ntbt_side=0\ncarplay_scale=3\nodd line \xff\xb0\ntbt_mapx=0\n' > $SETF; sed '/^tbt_side=/d' $SETF > $W/want16; echo tbt_side=1 >> $W/want16; cat $W/want16 | tr -d '\r' > $W/want16b
-ck "turned on: that line alone changes, the others as they were" '[ "$(P /set/tbt_side/1)" = 200 ] && cmp -s $SETF $W/want16b && grep -q "묶은 교차로 곁길을 순정처럼: 켰습니다. 차 시동을 다시 건 뒤부터" $W/ans && [ "$(stat -c %a $SETF)" = 644 ]'
-ck "each of the nine off and on again; tbt_one from the next link on" 'for k in $six; do [ "$(P /set/$k/0)" = 200 ] && [ "$(grep -c "^$k=" $SETF)" = 1 ] && grep -q "^$k=0$" $SETF && $C/ | grep -q "sw(.$k/1" && [ "$(P /set/$k/1)" = 200 ] && grep -q "^$k=1$" $SETF || { echo "   $k"; exit 1; }; done; P /set/tbt_one/0 >/dev/null; grep -q "다음 연결부터" $W/ans && [ "$(grep -c . $SETF)" = 14 ]'
+ck "no file: six on, the drive record and tbt_offer off, a button each; opened by itself: not every phone may" '[ "$(grep -o "sw(.tbt[a-z_]*/0" $W/page | cut -c5- | tr "\n" " ")" = "tbt/0 tbt_lane_words/0 tbt_one/0 tbt_map/0 tbt_osm/0 tbt_angle/0 " ] && [ $(grep -o "켜짐</span>" $W/page | wc -l) = 6 ] && grep -q "sw(.tbt_record/1" $W/page && grep -q "sw(.tbt_offer/1" $W/page && [ ! -e $W/all ]'
+ck "the first change makes the file, readable for the apps" '[ "$(P /set/tbt_angle/0)" = 200 ] && [ "$(cat $SETF)" = "tbt_angle=0" ] && [ "$(stat -c %a $SETF)" = 644 ]'
+printf 'logging=0\ntbt=1\r\n\ntbt_units=2\ntbt_angle=0\ncarplay_scale=3\nodd line \xff\xb0\ntbt_angle=1\ntbt_mapx=0' > $SETF; $C/ > $W/page
+ck "the page shows what is saved (the first line of a key, as the apps read it)" '[ "$(grep -o "sw(.tbt[a-z_]*/1" $W/page | cut -c5- | tr "\n" " ")" = "tbt_offer/1 tbt_angle/1 tbt_record/1 " ]'
+printf 'logging=0\ntbt=1\r\n\ntbt_units=2\ntbt_angle=0\ncarplay_scale=3\nodd line \xff\xb0\ntbt_mapx=0\n' > $SETF; sed '/^tbt_angle=/d' $SETF > $W/want16; echo tbt_angle=1 >> $W/want16; cat $W/want16 | tr -d '\r' > $W/want16b
+ck "turned on: that line alone changes, the others as they were" '[ "$(P /set/tbt_angle/1)" = 200 ] && cmp -s $SETF $W/want16b && grep -q "회전 각도 보내기 (AR HUD용): 켰습니다. 차 시동을 다시 건 뒤부터" $W/ans && [ "$(stat -c %a $SETF)" = 644 ]'
+ck "each of the eight off and on again; tbt_one from the next link on" 'for k in $six; do [ "$(P /set/$k/0)" = 200 ] && [ "$(grep -c "^$k=" $SETF)" = 1 ] && grep -q "^$k=0$" $SETF && $C/ | grep -q "sw(.$k/1" && [ "$(P /set/$k/1)" = 200 ] && grep -q "^$k=1$" $SETF || { echo "   $k"; exit 1; }; done; P /set/tbt_one/0 >/dev/null; grep -q "다음 연결부터" $W/ans && [ "$(grep -c . $SETF)" = 13 ]'
 cp $SETF $W/before16
-ck "no other name or value: 404, the file as it was" 'for x in tbt/2 tbt_offset/5 tbt_units/3 tbt_units/ carplay_scale/1 aa_scale/0 tbt_map/2 tbt_map/ tbt_map tbt_map/0/1 logging/1 ..%2fx/0 "tbt_map%0a/0" ""; do [ "$(P "/set/$x")" = 404 ] || { echo "   $x"; exit 1; }; done; cmp -s $SETF $W/before16'
+ck "no other name or value: 404, the file as it was" 'for x in tbt/2 tbt_offset/5 tbt_units/1 tbt_side/1 tbt_lane_ahead/0 carplay_scale/1 aa_scale/0 tbt_map/2 tbt_map/ tbt_map tbt_map/0/1 logging/1 ..%2fx/0 "tbt_map%0a/0" ""; do [ "$(P "/set/$x")" = 404 ] || { echo "   $x"; exit 1; }; done; cmp -s $SETF $W/before16'
 ck "another site's page, no header, a GET: refused, the file as it was" '[ "$(curl -s --noproxy 127.0.0.1 -o /dev/null -w "%{http_code}" -X POST -H "x-k7: 1" -H "Origin: http://evil.example" http://127.0.0.1:$PORT/set/tbt_map/0)" = 403 ] && [ "$(curl -s --noproxy 127.0.0.1 -o /dev/null -w "%{http_code}" -X POST http://127.0.0.1:$PORT/set/tbt_map/0)" = 403 ] && [ "$($C/set/tbt_map/0 -o /dev/null -w "%{http_code}")" = 404 ] && cmp -s $SETF $W/before16'
 mv $SETF $W/keep16; mkdir $SETF; ck "it cannot be saved: 500, said so, nothing left over" '[ "$(P /set/tbt_map/0)" = 500 ] && grep -q "저장하지 못했습니다" $W/ans && [ ! -e $SETF.k7logs ]'; rmdir $SETF; mv $W/keep16 $SETF
-ck "nothing left beside the file; the log names the switch" '[ ! -e $SETF.k7logs ] && grep -q "POST /set/tbt_side/1: 200" $W/run/log.txt && grep -q "POST /set: 404" $W/run/log.txt'
+ck "nothing left beside the file; the log names the switch" '[ ! -e $SETF.k7logs ] && grep -q "POST /set/tbt_angle/1: 200" $W/run/log.txt && grep -q "POST /set: 404" $W/run/log.txt'
 printf 'AA:00:00:00:00:01\nmy phone\n' > $W/own; $C/ > $W/page; ck "a phone registered, no launch: nothing of the 5 minutes on the page" '! grep -q "등록하지 않은 폰도" $W/page'
 out=$(L); echo "   $out"
 ck "launched: this start of the car, 300 s from now, readable for the CarPlay app; said on the car's screen" '[ "$(sed -n 1p $W/all)" = "$BOOT" ] && d=$(( $(sed -n 2p $W/all) - $(cut -d. -f1 /proc/uptime) )) && [ $d -ge 295 ] && [ $d -le 300 ] && [ "$(stat -c %a $W/all)" = 644 ] && echo "$out" | grep -q "등록하지 않은 폰도 5분"'
@@ -362,17 +364,29 @@ ck "the page tells it; the registration and the switches are as they were" '$C/ 
 printf 'other-boot\n%s\n' $(( $(cut -d. -f1 /proc/uptime) + 200 )) > $W/all; ck "written before this start of the car: not told" '! $C/ | grep -q "등록하지 않은 폰도"'
 L >/dev/null; L stop; ck "stop (update, uninstall): gone" '[ ! -e $W/all ] && [ -e $W/own ] && [ -e $SETF ]'
 unset K7_JOPTS
-echo "-- 17. 1.8.3 (approval 127): the distances' unit and the two sizes"
-SETF=$W/set17; mkdir $W/lists; export K7_JOPTS="-Dk7.set=$SETF -Dk7.lists=$W/lists -Dk7.sys=$W/sys"; printf 'logging=0\ntbt_units=2\ncarplay_scale=9\n' > $SETF
+echo "-- 17. 1.8.3 (approval 127): the two sizes"
+SETF=$W/set17; mkdir $W/lists; export K7_JOPTS="-Dk7.set=$SETF -Dk7.lists=$W/lists -Dk7.sys=$W/sys"; printf 'logging=0\ntbt_offset=2\ncarplay_scale=9\n' > $SETF
 L open 300 auto; up; $C/ > $W/page
 now() { grep -o "<select data-v=[0-9]* onchange=.ch(this,'$1'" $W/page | grep -o 'v=[0-9]*' | cut -c3-; }
-ck "without the lists of projection.carplay-aa: the unit and the shift alone, as saved" '[ "$(now tbt_units)" = 2 ] && [ $(grep -o "<select" $W/page | wc -l) = 2 ] && [ "$(now tbt_offset)" = 0 ] && grep -q "value=2 selected>마일<" $W/page'
+ck "without the lists of projection.carplay-aa: the shift alone (0.4.0, approval 247: no unit), as saved" '[ -z "$(now tbt_units)" ] && [ $(grep -o "<select" $W/page | wc -l) = 1 ] && [ "$(now tbt_offset)" = 2 ] && grep -q "value=2 selected>-10 m<" $W/page'
 for k in carplay_scale aa_scale; do printf 'name=x\ndefault=3\nchoices=70%%|80%%|90%%|100%%|110%%|120%%|130%%\nui=scale\n' > $W/lists/$k; done; $C/ > $W/page
-ck "with them: both sizes; a number that is not in the list, or no line: the default" '[ "$(now carplay_scale) $(now aa_scale)" = "3 3" ] && [ $(grep -o "<option" $W/page | wc -l) = 22 ]'
-ck "each choice is saved by its number, that line alone" '[ "$(P /set/carplay_scale/6)" = 200 ] && grep -q "카플레이 화면 크기: 130%. 차 시동을 다시 건 뒤부터" $W/ans && [ "$(P /set/aa_scale/0)" = 200 ] && [ "$(P /set/tbt_units/0)" = 200 ] && [ "$(tr "\n" " " < $SETF)" = "logging=0 carplay_scale=6 aa_scale=0 tbt_units=0 " ]'
+ck "with them: both sizes; a number that is not in the list, or no line: the default" '[ "$(now carplay_scale) $(now aa_scale)" = "3 3" ] && [ $(grep -o "<option" $W/page | wc -l) = 19 ]'
+ck "each choice is saved by its number, that line alone" '[ "$(P /set/carplay_scale/6)" = 200 ] && grep -q "카플레이 화면 크기: 130%. 차 시동을 다시 건 뒤부터" $W/ans && [ "$(P /set/aa_scale/0)" = 200 ] && [ "$(P /set/tbt_offset/0)" = 200 ] && [ "$(tr "\n" " " < $SETF)" = "logging=0 carplay_scale=6 aa_scale=0 tbt_offset=0 " ]'
 cp $SETF $W/before17; printf 'default=1\nchoices=<b>|100%%\n' > $W/lists/aa_scale
-ck "no other number; the names are escaped" 'for x in carplay_scale/7 carplay_scale/-1 carplay_scale/06 aa_scale/2 tbt_units/3 projection_net/0; do [ "$(P /set/$x)" = 404 ] || { echo "   $x"; exit 1; }; done; cmp -s $SETF $W/before17 && $C/ | grep -q "&lt;b&gt;</option>"'
+ck "no other number; the names are escaped" 'for x in carplay_scale/7 carplay_scale/-1 carplay_scale/06 aa_scale/2 tbt_units/1 projection_net/0; do [ "$(P /set/$x)" = 404 ] || { echo "   $x"; exit 1; }; done; cmp -s $SETF $W/before17 && $C/ | grep -q "&lt;b&gt;</option>"'
 echo 'choices=' > $W/lists/aa_scale; ck "a list without choices: not shown" '! $C/ | grep -q "안드로이드 오토 화면 크기"'
+
+echo "-- 17b. 0.4.0 (approval 237): names of roads"
+L stop; export K7_JOPTS="-Dk7.set=$SETF -Dk7.roads=$W/roads -Dk7.sys=$W/sys"; L open 300 auto; up
+R() { curl -s --noproxy 127.0.0.1 -o $W/ans -w "%{http_code}" -X POST -H "x-k7: 1" --data-binary "$2" http://127.0.0.1:$PORT/road/$1; }
+ck "none yet; the place to write one is there" '$C/ > $W/page; grep -q "자동차전용도로 이름" $W/page && ! grep -q "data-n=" $W/page'
+ck "added: in the file, one a line, readable for the navigation app; from the next start on" '[ "$(R add "가나 순환로")" = 200 ] && grep -q "차 시동을 다시 건 뒤부터" $W/ans && [ "$(R add "  다라   대로 ")" = 200 ] && [ "$(tr "\n" "|" < $W/roads)" = "가나 순환로|다라 대로|" ] && [ "$(stat -c %a $W/roads)" = 644 ]'
+ck "the same but for blanks, empty, too long, broken lines, 21 of them: refused or one line" '[ "$(R add "가나순환로")" = 409 ] && [ "$(R add "")" = 409 ] && [ "$(R add "$(printf "%050d" 0)")" = 409 ] && [ "$(R add "마바
+사로")" = 200 ] && [ $(wc -l < $W/roads) = 3 ] && for i in $(seq 17); do [ "$(R add "road $i")" = 200 ] || exit 1; done; [ "$(R add "one more")" = 409 ] && [ $(wc -l < $W/roads) = 20 ]'
+ck "names are escaped on the page" '[ "$(R remove "road 17")" = 200 ] && [ "$(R add "<b>\"x")" = 200 ] && $C/ | grep -q "&lt;b&gt;\"x</span><button data-n=\"&lt;b&gt;&quot;x\""'
+ck "removed: that one alone; again: 409" '[ "$(R remove "가나 순환로")" = 200 ] && ! grep -q "순환로" $W/roads && [ $(wc -l < $W/roads) = 19 ] && [ "$(R remove "가나 순환로")" = 409 ] && [ "$(R other x)" = 404 ]'
+ck "not from this page: refused; no name in the log" '[ "$(curl -s --noproxy 127.0.0.1 -o /dev/null -w "%{http_code}" -X POST -d x http://127.0.0.1:$PORT/road/add)" = 403 ] && [ "$($C/road/add -o /dev/null -w "%{http_code}")" = 404 ] && grep -q "POST /road: 200" $W/run/log.txt && ! grep -q "순환로\|대로\|road 1" $W/run/log.txt'
+rm $W/roads; mkdir $W/roads; touch $W/roads/x; ck "it cannot be saved: 500, nothing left over" '[ "$(R add "가나로")" = 500 ] && [ ! -e $W/roads.new ]'; rm -r $W/roads
 
 echo "-- 18. 1.8.3 (approval 129): the state"
 cat > $W/bin/nemesis <<E
@@ -398,38 +412,45 @@ echo "-- 19. 1.8.3 (approval 129): the system log"
 printf '#!/bin/sh\ni=0; while [ $i -lt 40 ]; do echo "12-26 10:00:00.000  1  1 I EPP-TBT: before $i"; i=$((i+1)); done; while :; do echo "12-26 10:00:01.000  1  1 I EPP-TBT: more"; echo "12-26 10:00:01.000  1  1 I TccCarPlay: from 0A:1B:2C:3D:4E:5F name=Somebody"; echo "12-26 10:00:01.000  1  1 I ContactsProvider: private"; sleep 0.1; done\n' | b logcat
 printf '#!/bin/sh\n[ "$1" = sys.boot_completed ] && echo 1\n[ "$1" = ro.build.product ] && echo ABCDE12345678\n[ "$1" = ro.build.display.id ] && echo ABC.KOR.0123456789.V001\nexit 0\n' | b getprop
 sed "s#^export PATH=.*#export PATH=$W/bin:/usr/bin:/bin#; s#^export LD_LIB.*##" $S/syslog.sh > $W/svc/syslog.sh; export K7_SD=$W/sys K7_SSTEP=1 K7_SSEG=2 K7_SMAX=12
+export K7_SET=$SETF; : > $SETF; H() { $C/ | grep -q "문제 기록</b><span class=.\?$1.\?>$2"; }
+rm -rf $W/car/2*; drive 20260301-080000 300 100; echo $W/car/20260301-080000 > $W/car/.current
 L stop; L open 600 auto; up; $C/ > $W/page
-ck "off at first: said so, nothing to fetch or delete; what may be in it is told" '[ ! -e $W/sys ] && grep -q "시스템 로그</b><span class=t>꺼짐" $W/page && ! grep -q "syslog.zip" $W/page && grep -q "빠진 것이 있을 수 있으니" $W/page && [ "$($C/syslog.zip -o /dev/null -w "%{http_code}")" = 404 ]'
-ck "without the page's header, or by an address alone: nothing" '[ "$(curl -s --noproxy 127.0.0.1 -o /dev/null -w "%{http_code}" -X POST http://127.0.0.1:$PORT/syslog/on)" = 403 ] && [ "$($C/syslog/on -o /dev/null -w "%{http_code}")" = 404 ] && [ "$(P /syslog/other)" = 404 ] && [ ! -e $W/sys ]'
-touch $W/nostart; ck "NEMESIS does not start it: 500, off" '[ "$(P /syslog/on)" = 500 ] && [ ! -e $W/sys/.on ]'; rm $W/nostart
+ck "off at first: said so, no system log to fetch; what may be in it is told" '[ ! -e $W/sys ] && H t 꺼짐 && ! grep -q " + 시스템 로그" $W/page && grep -q "빠진 것이 있을 수 있으니" $W/page && [ "$($C/syslog.zip -o /dev/null -w "%{http_code}")" = 404 ]'
+ck "the old addresses are gone; without the page's header: nothing" '[ "$(P /syslog/on)" = 405 ] && [ "$(P /delete-got)" = 405 ] && [ "$(curl -s --noproxy 127.0.0.1 -o /dev/null -w "%{http_code}" -X POST http://127.0.0.1:$PORT/set/tbt_record/1)" = 403 ] && [ ! -e $W/sys ] && [ ! -s $SETF ]'
 SL="^$W/bin/sh $W/svc/syslog.sh$"
-ck "turned on: 200, runs, the page says so" '[ "$(P /syslog/on)" = 200 ] && sleep 1.5 && pgrep -f "$SL" >/dev/null && $C/ | grep -q "시스템 로그</b><span class=.t f.>켜짐"'
+touch $W/nostart; ck "NEMESIS does not start it: saved, said so" '[ "$(P /set/tbt_record/1)" = 200 ] && grep -q "시스템 로그를 켜지 못했습니다" $W/ans && grep -q "주행 기록은 차 시동을 다시 건 뒤부터" $W/ans && [ "$(cat $SETF)" = tbt_record=1 ] && ! pgrep -f "$SL" >/dev/null'; rm $W/nostart
+ck "turned on: the system log runs at once, the page says so" '[ "$(P /set/tbt_record/1)" = 200 ] && grep -q "시스템 로그를 남기기 시작했습니다. 주행 기록은 차 시동을 다시 건 뒤부터 남깁니다" $W/ans && sleep 1.5 && pgrep -f "$SL" >/dev/null && H "t f" 켜짐'
 sleep 14; ls -l $W/sys | sed 's/^/   /' | tail -4
 ck "full ones are packed, all together stay at the cap (and the one being written)" 'ls $W/sys/*.gz >/dev/null && [ $(ls $W/sys/*.log | wc -l) -le 2 ] && [ $(cat $W/sys/kor-* | wc -c) -le 18000 ]'
 ck "nothing for others to read" '[ "$(find $W/sys -type f -perm /077 | wc -l)" = 0 ] && [ "$(stat -c %a $W/sys)" = 700 ]'
-$C"/syslog.zip?t=sys1" -o $W/sys.zip -D $W/hdr; ck "fetched: whole, its name, told as sent; the list of fetched drives untouched" 'unzip -tq $W/sys.zip >/dev/null && unzip -l $W/sys.zip | grep -q "syslog/kor-1" && grep -q "K7-syslog-2" $W/hdr && is sys1 2 && ! grep -qs sys $W/car/.got'
-q=$(cat $W/sys/.seq); ck "deleted while it is on: it goes on in a new file" '[ "$(P /syslog/delete)" = 200 ] && sleep 2.5 && [ -s "$(ls $W/sys/kor-*.log | tail -1)" ] && [ $(cat $W/sys/.seq) -gt $q ]'
+$C"/new.zip?t=sys1" -o $W/sys.zip -D $W/hdr; ck "one download has both: the drive and the system log, told as sent; the list of fetched drives has the drive alone" 'unzip -tq $W/sys.zip >/dev/null && unzip -l $W/sys.zip | grep -q "syslog/kor-1" && unzip -l $W/sys.zip | grep -q "20260301-080000/turns.txt" && grep -q "Korea-TBT-new-1-20260301" $W/hdr && is sys1 2 && [ "$(cut -d" " -f1 $W/car/.got)" = 20260301-080000 ]'
+$C/ > $W/page; $C"/new.zip?t=sys2" -o $W/sys2.zip -D $W/hdr; ck "every drive fetched already: the system log alone, the page says so" 'grep -q "/new.zip.*>시스템 로그 [0-9.]* MB 받기<" $W/page && unzip -tq $W/sys2.zip >/dev/null && ! unzip -l $W/sys2.zip | grep -q turns.txt && unzip -l $W/sys2.zip | grep -q "syslog/kor-1" && grep -q "Korea-TBT-syslog-2" $W/hdr && $C"/sent?t=sys2" | grep -q "^2 .* 0$"'
+q=$(cat $W/sys/.seq); ck "deleted while it is on: it goes on in a new file" '[ "$(P /delete-all)" = 200 ] && sleep 2.5 && [ -s "$(ls $W/sys/kor-*.log | tail -1)" ] && [ $(cat $W/sys/.seq) -gt $q ]'
 ck "the first line of a file: product and firmware, not masked (approval 183)" '[ "$(head -1 "$(ls $W/sys/kor-*.log | tail -1)")" = "Korea TBT system log package ABCDE12345678 / ABC.KOR.0123456789.V001" ]'
 ck "one logcat runs" '[ $(pgrep -f "logcat -v threadtime .*K7TBTSYS" | wc -l) = 1 ]'
 ck "masked, and only the chosen programs' lines" 'cat $W/sys/kor-*.log > $W/k; for g in $W/sys/kor-*.gz; do [ -f $g ] && zcat $g >> $W/k; done; grep -q "TccCarPlay: from \*\*\* name=\*\*\*" $W/k && grep -q "EPP-TBT: more" $W/k && ! grep -q "Somebody\|0A:1B\|private\|Contacts" $W/k'
-ck "turned off: ends, no logcat left, the files stay" '[ "$(P /syslog/off)" = 200 ] && sleep 1.5 && ! pgrep -f "$SL" >/dev/null && ! pgrep -f K7TBTSYS >/dev/null && ls $W/sys/kor-* >/dev/null && $C/ | grep -q "시스템 로그</b><span class=t>꺼짐"'
-ck "deleted: none left" '[ "$(P /syslog/delete)" = 200 ] && ! ls $W/sys/kor-* 2>/dev/null'
-start() { echo $1 > $W/boot19; K7_BOOT=$W/boot19 setsid $W/bin/sh $W/svc/syslog.sh </dev/null >/dev/null 2>&1 & sleep 1.3; }
+ck "turned off: ends, no logcat left, the files stay" '[ "$(P /set/tbt_record/0)" = 200 ] && grep -q "주행 기록은 차 시동을 다시 건 뒤부터 남기지 않습니다" $W/ans && sleep 1.5 && ! pgrep -f "$SL" >/dev/null && ! pgrep -f K7TBTSYS >/dev/null && ls $W/sys/kor-* >/dev/null && H t 꺼짐'
+ck "deleted: none left" '[ "$(P /delete-all)" = 200 ] && ! ls $W/sys/kor-* 2>/dev/null'
+start() { K7_BOOT=$W/boot19 setsid $W/bin/sh $W/svc/syslog.sh </dev/null >/dev/null 2>&1 & sleep 1.8; }
 halt() { pkill -f "$SL"; $W/bin/sh $W/svc/syslog.sh stop; sleep .2; }
-start b1; ck "a start of the car while it is off: nothing" '! pgrep -f "$SL" >/dev/null && ! ls $W/sys/kor-* 2>/dev/null'
-: > $W/sys/.on; rm -f $W/sys/.starts; miss=; for i in b1 b1 b2 b3; do start $i; pgrep -f "$SL" >/dev/null || miss="$miss $i"; halt; done
-ck "three starts (one of them twice): it ran in each, still on" '[ -z "$miss" ] && [ -e $W/sys/.on ] && [ "$(tr "\n" " " < $W/sys/.starts)" = "b1 b2 b3 " ] && ! pgrep -f K7TBTSYS >/dev/null'
-start b4; ck "the fourth start: off by itself, what it kept stays" '! pgrep -f "$SL" >/dev/null && [ ! -e $W/sys/.on ] && ls $W/sys/kor-* >/dev/null'
+: > $W/sys/.on; echo b0 > $W/sys/.starts; start; ck "a start of the car while it is off: nothing, also with the old switch of 0.3.4 left on" '! pgrep -f "$SL" >/dev/null && ! ls $W/sys/kor-* 2>/dev/null && [ ! -e $W/sys/.on ] && [ ! -e $W/sys/.starts ]'
+printf 'x=1\ntbt_record=1\r\ntbt_record=0\n' > $SETF; miss=; for i in 1 2 3 4 5; do start; pgrep -f "$SL" >/dev/null || miss="$miss $i"; halt; done
+ck "five starts with it on (the first line of the key counts): it ran in each, nothing turned it off" '[ -z "$miss" ] && ! pgrep -f K7TBTSYS >/dev/null && ls $W/sys/kor-* >/dev/null'
+start; echo tbt_record=0 > $SETF; sleep 1.8; ck "the setting changed elsewhere: it ends by itself" '! pgrep -f "$SL" >/dev/null && ! pgrep -f K7TBTSYS >/dev/null'
 mkdir -p $W/c2; cat > $W/c2/KorMask.java <<'X'
 public class KorMask { public static void main(String[] a) { System.exit(3); } }
 X
 javac -d $W/c2 $W/c2/KorMask.java; cp $W/bin/app_process $W/ap; sed -i "s#-cp $W/c #-cp $W/c2:$W/c #" $W/bin/app_process
 L stop; L open 60 auto; up; n=$(ls $W/sys | wc -l)
-ck "the masking does not work: not turned on, told, nothing kept" '[ "$(P /syslog/on)" != 200 ] && grep -q "가리기" $W/ans && [ ! -e $W/sys/.on ] && [ $(ls $W/sys | wc -l) = $n ]'
-: > $W/sys/.on; rm -f $W/sys/.starts; echo b9 > $W/boot19; rm -f $W/sys/kor-*; K7_BOOT=$W/boot19 timeout 20 $W/bin/sh $W/svc/syslog.sh
-ck "it stops working later: turns itself off, nothing kept" '[ ! -e $W/sys/.on ] && [ "$(cat $W/sys/kor-* | wc -c)" = 0 ]'
+ck "the masking does not work: the drive record alone, told at once and on the page; no line kept" '[ "$(P /set/tbt_record/1)" = 200 ] && grep -q "가리기가 이 차에서 되지 않아 시스템 로그는 남기지 않습니다" $W/ans && grep -q tbt_record=1 $SETF && $C/ | grep -q "가리기가 이 차에서 되지 않아" && [ "$(cat $W/sys/.why)" = 3 ] && [ $(ls $W/sys | wc -l) = $n ]'
+rm -f $W/sys/kor-*; K7_BOOT=$W/boot19 timeout 20 $W/bin/sh $W/svc/syslog.sh
+ck "and at a start of the car: ends, nothing kept" '[ "$(cat $W/sys/.why)" = 3 ] && ! ls $W/sys/kor-* 2>/dev/null'
+sed 's/System.exit(3)/System.exit(a[0].equals("check") ? 0 : 3)/' $W/c2/KorMask.java > $W/KorMask.java; javac -d $W/c2 $W/KorMask.java; K7_BOOT=$W/boot19 timeout 20 $W/bin/sh $W/svc/syslog.sh
+ck "it stops working later: ends, the page has the reason, nothing kept" '[ "$(cat $W/sys/.why)" = 3 ] && [ "$(cat $W/sys/kor-* | wc -c)" = 0 ]'
 cp $W/ap $W/bin/app_process
-L stop; K7_JOPTS="$K7_JOPTS -Dk7.room=99999999999999"; L open 60 auto; up; ck "little room left in the car: not turned on" '[ "$(P /syslog/on)" = 507 ] && [ ! -e $W/sys/.on ]'
+L stop; K7_JOPTS="$K7_JOPTS -Dk7.room=99999999999999"; L open 60 auto; up; ck "little room left in the car: the drive record alone, told" '[ "$(P /set/tbt_record/1)" = 200 ] && grep -q "저장 공간이 모자라 시스템 로그는" $W/ans && [ "$(cat $W/sys/.why)" = 4 ] && ! pgrep -f "$SL" >/dev/null'
+ck "turned off: the reason goes" '[ "$(P /set/tbt_record/0)" = 200 ] && [ ! -e $W/sys/.why ]'
+unset K7_SET
 L stop; unset K7_JOPTS
 echo "--"; cat $W/car/.wifi-log.txt | tail -25
 echo "$ok ok, $bad failed"; [ $bad = 0 ]

@@ -288,12 +288,31 @@ fresh; now boot-abc; { nav 09:00:02.000 1; nav 09:10:00.000 0; } > $W/feed; B2; 
 fresh; now boot-abc; echo tbt_record=0 > $W/settings; : > $W/feed; B2; ok "the recorder off: opened all the same" '[ "$(calls)" = "open 70 auto " ]'
 rm -f $N
 
+echo "-- 0.4.0 (approval 246): the system log goes to the USB with the drives"
+sys(){ mkdir -p $W/syslog; for i in 1 2; do head -c 3000 /dev/urandom > $W/syslog/kor-10000$i.log.gz; done; echo "line $1" > $W/syslog/kor-100003.log; echo 100003 > $W/syslog/.seq; echo 3 > $W/syslog/.why; echo x > $W/syslog/sys-100001.log; }
+U=$W/usb0/Korea-TBT
+fresh; mkdrive 20261201-000000 10 600; mkdrive 20261202-000000 10 500; sys a; cp $W/syslog/kor-100001.log.gz /tmp/rt/k1; mkdir -p $U; : > $W/feed; LOOPS=2 run
+ok "copied into syslog/, the same bytes; the masked files alone" 'cmp -s /tmp/rt/k1 $U/syslog/kor-100001.log.gz && [ "$(ls $U/syslog | tr "\n" " ")" = "kor-100001.log.gz kor-100002.log.gz kor-100003.log " ]'
+ok "gone from the car but the one being written; one word on the screen" '[ "$(ls $W/syslog | tr "\n" " ")" = "kor-100003.log sys-100001.log " ] && [ $(wc -l < /tmp/rt/toasts) = 1 ] && grep -q "주행 기록 2개를 USB로" /tmp/rt/toasts'
+echo more >> $W/syslog/kor-100003.log; : > /tmp/rt/toasts; LOOPS=2 run
+ok "the one being written has grown: copied again; no new drive: said so" 'cmp -s $W/syslog/kor-100003.log $U/syslog/kor-100003.log && grep -q "새 주행 기록이 없어 시스템 로그만" /tmp/rt/toasts'
+gzip $W/syslog/kor-100003.log; echo 100004 > $W/syslog/.seq; echo next > $W/syslog/kor-100004.log; LOOPS=2 run
+ok "packed since: its packed one takes the place of the part" '[ ! -e $U/syslog/kor-100003.log ] && [ "$(zcat $U/syslog/kor-100003.log.gz | tail -1)" = more ] && [ ! -e $W/syslog/kor-100003.log.gz ] && [ -e $W/syslog/kor-100004.log ]'
+echo half > $W/syslog/kor-100004.log.gz; LOOPS=2 run; ok "one still being packed is left alone" '[ ! -e $U/syslog/kor-100004.log.gz ] && [ -e $W/syslog/kor-100004.log.gz ]'; rm $W/syslog/kor-100004.log.gz
+echo tbt_record=0 > $W/settings; LOOPS=2 run; ok "turned off: the last one goes too" '! ls $W/syslog/kor-* 2>/dev/null && [ -s $U/syslog/kor-100004.log ]'
+: > /tmp/rt/toasts; LOOPS=2 run; ok "nothing at all: no new drives" 'grep -qx "새 주행 기록이 없습니다. USB를 빼도 됩니다" /tmp/rt/toasts'
+fresh; mkdrive 20261201-000000 10 600; sys b; mkdir -p $U; echo x > $U/syslog; : > $W/feed; LOOPS=2 run
+ok "it cannot be copied: said so, all stay in the car" 'grep -q "다 옮기지 못했습니다" /tmp/rt/toasts && [ $(ls $W/syslog/kor-* | wc -l) = 3 ] && [ $(ndirs) = 1 ]'
+fresh; echo tbt_record=0 > $W/settings; sys c; mkdir -p $U; : > $W/feed; ( sleep 1.5; echo tbt_record=1 > $W/settings ) & STEP=3 LOOPS=1 run
+ok "just turned on, before a restart: the one being written stays" '[ "$(ls $W/syslog/kor-*)" = $W/syslog/kor-100003.log ]'
+fresh; mkdrive 20261201-000000 10 600; mkdrive 20261202-000000 10 500; mkdrive 20261203-000000 10 400; K7_D=$W/car K7_SET=$W/settings mksh $R clear; ok "clear without a note: all but the newest" '[ $? = 0 ] && [ "$(ls $W/car)" = 20261203-000000 ]'
+
 echo "-- 0.1.1 (approvals 189, 192, 193): the settings in log.txt, the one-phone lines, Android Auto's turns counted"
-S1="settings tbt=1 tbt_map=1 tbt_side=1 tbt_lane_words=1 tbt_lane_ahead=1 tbt_angle=1 tbt_one=1 tbt_offer=0 tbt_record=1 tbt_syslog=0 tbt_units=0 tbt_offset=0"
+S1="settings tbt=1 tbt_map=1 tbt_osm=1 tbt_lane_words=1 tbt_angle=1 tbt_one=1 tbt_offer=0 tbt_record=1 tbt_offset=0"
 fresh; { nav 10:00:00.000 1; } > $W/feed; run
 ok "189 no line in the file but the recorder's: the defaults, once" '[ "$(grep "^settings" $W/car/*/log.txt)" = "$S1" ]'
-fresh; printf 'tbt_record=1\ntbt_offset=2\ntbt_units=1\ntbt_side=0\nother_secret=x\ncarplay_scale=1\n' > $W/settings; mkdir -p $W/switches; echo 'choices=80%|90%|100%' > $W/switches/carplay_scale; { nav 10:00:00.000 1; } > $W/feed; run
-ok "189 the ones that are set, a size in percent, nothing of other packages" 'grep -qx "settings tbt=1 .*tbt_side=0 .*tbt_units=1 tbt_offset=2 carplay_scale=90" $W/car/*/log.txt && ! grep -q "secret\|has_" $W/car/*/log.txt'
+fresh; printf 'tbt_record=1\ntbt_offset=2\ntbt_units=1\ntbt_osm=0\nother_secret=x\ncarplay_scale=1\n' > $W/settings; mkdir -p $W/switches; echo 'choices=80%|90%|100%' > $W/switches/carplay_scale; { nav 10:00:00.000 1; } > $W/feed; run
+ok "189 the ones that are set, a size in percent, nothing of other packages" 'grep -qx "settings tbt=1 .*tbt_osm=0 .*tbt_offset=2 carplay_scale=90" $W/car/*/log.txt && ! grep -q "tbt_units\|secret\|has_" $W/car/*/log.txt'
 fresh; : > $W/feed; { sleep 1; echo tbt_offset=3 >> $W/settings; nav 10:00:00.000 1; } > $W/late &
 printf '%s\n' '#!/bin/sh' "tail -f $W/late --pid=\$\$ 2>/dev/null & sleep 4; kill \$!" > /tmp/rt/lc; chmod 755 /tmp/rt/lc; cp $B/logcat /tmp/rt/lc0; cp /tmp/rt/lc $B/logcat; LOOPS=5 run; cp /tmp/rt/lc0 $B/logcat; wait
 ok "189 changed since the recorder started: both" 'grep -q "^settings tbt=1.*tbt_offset=3$" $W/car/*/log.txt && grep -q "^settings when the recorder started tbt=1.*tbt_offset=0$" $W/car/*/log.txt'

@@ -447,7 +447,7 @@ final class MapRead {
                 + (guard.whereOff() ? ", place reads off: the app died in one before" : "")
                 + (guard.kindsOff() ? ", road kinds off: the app died in one before" : "") // 0.3.0 (approval 207)
                 + (guard.namesOff() ? ", road names off: the app died in one before" : "")
-                + (guard.streetsOff() ? ", side street reads off: the app died in one before" : off(SIDE) ? ", side streets by the stock's order off by switch" : ""));
+                + (guard.streetsOff() ? ", side street reads off: the app died in one before" : ""));
         int done = 0;
         while (!dead) {
             Ask a;
@@ -783,19 +783,15 @@ final class MapRead {
 
     /**
      * 1.8.0 (approval 112): the side streets of a junction merged from a loop of roads, by the stock's order (StockStreets) in place of all roads
-     * out of the loop; without a result the old ones stand. Both in the record with every change. Off by the switch tbt_side: nothing is read.
+     * out of the loop; without a result the old ones stand. Both in the record with every change. 0.4.0 (approval 247): no switch any more.
      */
-    static final String SIDE = "tbt_side=";
-    /** the switch, read once (it applies after a restart); a test sets it */
-    static Boolean sideOff;
     private static final HashMap<String, long[]> OUTS = new HashMap<String, long[]>();
 
     private static float[] streets(Ask a, float[] f) {
         CompoundJunction.Plain p = CompoundJunction.plain;
         // the diagnostic is the compound junction's own: a plain one in this lookup leaves an old Plain behind
         if (p == null || !CompoundJunction.reason.equals(StockMapJunction.diagnostic())) return f;
-        if (sideOff == null) sideOff = Boolean.valueOf(off(SIDE));
-        if (sideOff || guard.streetsOff()) return f;
+        if (guard.streetsOff()) return f;
         StockStreets s = StockStreets.of(p, new StockStreets.Reader() {
             @Override
             public long[] read(long parcel, long link, int direction) {

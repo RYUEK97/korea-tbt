@@ -1163,7 +1163,8 @@ public final class KorTbt {
         staleM = seenM;
         staleS = seenS;
         fill = betweenM = 0;
-        tripM = tripFrom = tripLow = tripWas = -1;
+        tripM = tripFrom = tripLow = tripWas = listN = -1;
+        shorterAt = listAt = -1;
         busy = 1;
         name = flagName;
         far = flagKept;
@@ -1306,7 +1307,9 @@ public final class KorTbt {
         zeroAt = -1;
         fillKey = -1;
         fill = betweenM = 0;
-        tripM = tripFrom = tripLow = tripWas = -1;
+        tripM = tripFrom = tripLow = tripWas = listN = -1;
+        shorterAt = listAt = -1;
+        unwatch(now);
         away = false;
         guided = false;
         post(c, -1, 0);
@@ -1453,7 +1456,7 @@ public final class KorTbt {
             // 1.7.0 (approval 50): the lanes to take as words in turn with the road's name again (name 4 s, lanes 2 s; reverses 39).
             // 1.7.1: lanes 3 s (approval 51), the word before them by the turn's kind (approval 52)
             // 1.7.3 (approval 81): lanes that are not this turn's but those of a crossroad passed straight before it: "전방교차로 ..."
-            boolean fit = KorLanes.fits(jType, index), through = !fit && KorLanes.through(index) && KorLanes.aheadOn();
+            boolean fit = KorLanes.fits(jType, index), through = !fit && KorLanes.through(index) && KorLanes.wordsOn();
             KorLanes.now(on && routeState == 1 && !blank && !away && (fit || through), index, through ? KorLanes.THROUGH : jType);
             if (enlarged(c)) {
                 nameOnly(index);
@@ -2206,6 +2209,15 @@ public final class KorTbt {
         compassMarked = false;
     }
 
+    /** 0.4.0 (approval 239): the guidance is over: a compass that was up ends here, not when the next guidance shows its first picture */
+    private static void unwatch(long now) {
+        if (pic1 != COMPASS) return;
+        Log.i("EPP-TBT", "compass " + (now - pic1At) + " ms");
+        pic0 = pic1 = -1;
+        pic1At = now;
+        compassMarked = false;
+    }
+
     /** one line when something but the distance changed; numbers only: whether there was a name, not the name */
     private static int[] log(int index, int type, int side, int junction, int exit, int remain, int state, String desc, String road,
             String text, int far, int[] r, int toll) {
@@ -2310,16 +2322,45 @@ public final class KorTbt {
     public static synchronized void trip(int m) {
         tripM = m > 0 && m < 100000000 ? m : -1;
         if (tripM < 0) return;
-        if (tripWas > 0 && tripM > tripWas + TRIP_UP_M) reroutes++;
+        long now = System.nanoTime() / 1000000L;
+        if (tripWas > 0) {
+            if (tripM > tripWas + TRIP_UP_M) reroutes++;
+            else if (tripWas - tripM > Math.max(SHORTER_M, (tripWas >= 10000 ? 1000 : tripWas >= 1000 ? 100 : 1) + TRIP_STEP_M + (now - tripWasAt) * TRIP_MPS / 1000L)) {
+                shorterAt = now;
+                shorter();
+            }
+        }
         tripWas = tripM;
+        tripWasAt = now;
+    }
+
+    /** the number of turns in the phone's list (mRouteGuidanceManeuverCount), from the glue just before trip() */
+    public static synchronized void list(int n) {
+        if (n != listN && listN >= 0) {
+            listAt = System.nanoTime() / 1000000L;
+            shorter();
+        }
+        listN = n;
+    }
+
+    /** another way that is shorter: the way left has gone down by more than the car can have driven, and the list has changed beside it */
+    private static void shorter() {
+        if (shorterAt < 0 || listAt < 0 || Math.abs(shorterAt - listAt) > SHORTER_MS) return;
+        shorterAt = -1;
+        reroutes++;
     }
 
     /**
      * 0.3.4 (approval 231), for the drive record alone (TurnCheck): the way left to the destination went up by more than TRIP_UP_M. Naver Map
      * finds another way without ending its guidance and goes on in the same list, so routeNo stays; in 54 K7 drives each such step up was
-     * followed by the new list within about a second (but for the few at the start of a guidance). A new way that is not longer is not seen
+     * followed by the new list within about a second (but for the few at the start of a guidance). 0.4.0 (approval 238): and a shorter one, by a
+     * step down of more than SHORTER_M, the unit the way is told in and what a car drives meanwhile, with another number of turns in the list
+     * within SHORTER_MS (16 of 18 such steps in 57 drives)
      */
-    private static int reroutes, tripWas = -1;
+    private static int reroutes, tripWas = -1, listN = -1;
+    private static final int SHORTER_M = 100;
+    private static final long SHORTER_MS = 3000L;
+    private static long tripWasAt, shorterAt = -1, listAt = -1;
 
     /** rounded to 100 m or 1 km (as long ways can be given): no way gone can be read from it */
     private static boolean rough(int m) {
