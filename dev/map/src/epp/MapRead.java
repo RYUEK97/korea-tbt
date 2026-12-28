@@ -29,6 +29,9 @@ import java.util.HashMap;
  * AGPL-3.0): StockGraphNative.collect and the classes it uses, copied into this package. Nothing here needs HMG-API or any
  * other package: the helper library is in MapBlob, the car's position is the broadcast the navigation sends anyway.
  *
+ * 0.4.0 (approvals 242, 245): where that engine is another one, or has no answer for a fork, a map of the bigger roads in the package tells whether
+ * the way goes over a bridge or into an underpass (OsmFork, OsmUse).
+ *
  * Only for the engine file whose SHA-256 is ENGINE (K7 Premier YGPE V039 260902; DN8, DL3 and CK have the same file). Off after
  * the app died inside a lookup, or twice after one; switch tbt_map off and on again to clear that. Log tag EPP-MAP; the car's place on
  * the track and lookup lines since 1.7.1 (approval 62).
@@ -384,6 +387,9 @@ final class MapRead {
     static boolean lookup(Ask a) throws Exception {
         try {
             float[] f = look(a);
+            // 0.4.0 (approval 245): a fork the car's own map says nothing about
+            OsmFork.Fork o = osm(a, true, f != null || preId == a.id && preNear != 0);
+            if (f == null && o != null) f = new float[] {o.picture, 0, o.degrees};
             // after a map lookup that went wrong in a way Java can see, go on with the phone's picture
             answer(a, f);
             errorName = null;
@@ -415,7 +421,12 @@ final class MapRead {
         String sum = sha256(new File(enginePath));
         if (!ENGINE.equals(sum)) {
             // 0.1.0 (approval 183): all of it, to tell the engines of other cars apart; the system log's masking (KorMask) lets this line through
-            stop("other map engine " + sum);
+            // 0.4.0 (approval 242): then the forks by the map in the package, if there is one
+            if (osmOpen()) {
+                Log.w("EPP-MAP", "stopped: other map engine " + sum);
+                osmOnly();
+            } else
+                stop("other map engine " + sum);
             return;
         }
         if (LoadedEngineRanges.read(enginePath).length == 0) {
@@ -502,6 +513,100 @@ final class MapRead {
             }
             rest(a, t);
         }
+    }
+
+    // ---- 0.4.0 (approvals 242, 245): forks by the map in the package (OsmFork), switch tbt_osm, on without a line; off with tbt_map too (listen())
+    static String osmPath = "/data/nemesis/epp/osm.map";
+    private static final OsmUse OSM = new OsmUse();
+    private static OsmFork osm;
+    private static boolean osmTried;
+    private static String osmLogged = "";
+    private static int osmLooks, osmMs, osmMost;
+
+    /** the map is there and the switch on: looked at once, a change counts after a restart */
+    private static boolean osmOpen() {
+        if (osmTried) return osm != null;
+        osmTried = true;
+        if (off("tbt_osm=")) {
+            Log.i("EPP-MAP", "osm: off by switch");
+            return false;
+        }
+        try {
+            osm = new OsmFork(osmPath);
+            Log.i("EPP-MAP", "osm: ready, map of " + osm.date);
+        } catch (Throwable e) {
+            Log.w("EPP-MAP", "osm: off, " + KorErr.of(e));
+        }
+        return osm != null;
+    }
+
+    /** the fork by the package's map, null none or not asked; after an error it is left alone, the car's own map goes on */
+    private static OsmFork.Fork osm(Ask a, boolean engine, boolean answered) {
+        if (a.early || a.wait) return null;
+        try {
+            if (!OSM.asks(a.id, a.type, a.junction, a.meters, engine, answered, now()) || !osmOpen()) return null;
+            double la, lo, he;
+            long at;
+            synchronized (LOCK) {
+                if (now() - posAt > POSITION_MS) return OSM.take(null);
+                la = lat;
+                lo = lon;
+                he = heading;
+                at = posAt;
+            }
+            // the place as the phone's distance came
+            double on = Math.max(0, kmh()) / 3600.0 * (a.at - at), k = Math.toRadians(he);
+            la += on * Math.cos(k) / 111320.0;
+            lo += on * Math.sin(k) / 111320.0 / Math.cos(Math.toRadians(la));
+            long t = now();
+            OsmFork.Fork f = osm.look(la, lo, he, a.meters, a.type);
+            int ms = (int) (now() - t);
+            osmMs += ms;
+            osmMost = Math.max(osmMost, ms);
+            if (++osmLooks == 20 || osm.read > 0) {
+                Log.i("EPP-MAP", "osm: lookups " + osmLooks + " took " + osmMs / osmLooks + " ms, most " + osmMost + " ms"
+                        + (osm.read > 0 ? ", roads read in " + osm.read + " ms" : ""));
+                osmLooks = osmMs = osmMost = 0;
+            }
+            f = OSM.take(f);
+            // the picture with its fork, once for each turn: what a wrong one is looked for by
+            String s = f == null ? "" : "osm: turn " + a.id + " type " + a.type + " -> " + f.picture + " dir " + f.degrees
+                    + (engine ? " (the car's map gave none)" : " road type " + f.type + " link " + f.link);
+            if (f != null && !s.equals(osmLogged)) {
+                osmLogged = s;
+                Log.i("EPP-MAP", s + " fork " + f.metres + " m from it, m " + (int) a.meters + at());
+            }
+            return f;
+        } catch (Throwable e) {
+            osm = null;
+            Log.w("EPP-MAP", "osm: off, " + KorErr.of(e));
+            return null;
+        }
+    }
+
+    /** a car whose own map is not known: the package's alone, nothing of the engine is touched */
+    private static void osmOnly() throws InterruptedException {
+        roadType = roadLink = -1;
+        while (!dead && osm != null) {
+            Ask a;
+            synchronized (LOCK) {
+                while (ask == null) LOCK.wait();
+                a = ask;
+                ask = null;
+            }
+            if (now() - a.at > REQUEST_MS) continue;
+            long t = now();
+            OsmFork.Fork f = osm(a, false, false);
+            if (f != null) {
+                tgtId = a.id;
+                tgtRoad = f.type;
+                tgtLink = f.link;
+                answer(a, new float[] {f.picture, 0, f.degrees});
+            }
+            long w = t + GAP_MS - now();
+            if (w > 0) Thread.sleep(w);
+        }
+        dead = true;
     }
 
     /** the place for the record (sample()), when it is time for the next one */

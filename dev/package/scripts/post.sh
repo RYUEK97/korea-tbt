@@ -68,6 +68,9 @@ if grep -q '^tbt_units=' $S 2>/dev/null || grep -q '^tbt_side=' $S 2>/dev/null |
     done < $S > $S.new && chmod 644 $S.new && mv $S.new $S || exit 1
 fi
 rm -f $D/switches/tbt_units $D/switches/tbt_side $D/switches/tbt_lane_ahead
+# 0.4.0 (approvals 242, 245): the map of the forks (OpenStreetMap, NOTICE.md) goes where the navigation app can read it. Without room for it the app
+# goes on without that map: the install does not stop for it
+if cat files/osm.map > $D/osm.map.new 2>/dev/null && chmod 644 $D/osm.map.new; then mv $D/osm.map.new $D/osm.map; else rm -f $D/osm.map.new $D/osm.map; fi
 # EPP until 4.1.3 could give CarPlay and Android Auto one size (scale_mode=0: scale_global), and projection.carplay-aa still goes
 # by that: then the two sizes of ours would do nothing. Each gets that size as its own, once, as EPP 4.1.4 does
 if grep -q '^scale_mode=' $S 2>/dev/null || grep -q '^scale_global=' $S 2>/dev/null; then
