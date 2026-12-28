@@ -107,6 +107,8 @@ public final class KorTbt {
      * Ten K7 stock drives: 46 of 56 near pictures began so (bars of 344 to 413 m, the longer ones at 80 km/h and more).
      */
     private static int nearD, nearBase, nearV;
+    /** 0.4.0 (approval 235): the turn (its number and kind) whose picture keeps the distance it came up by */
+    private static int nearKept = -1;
     /** whether nearV was the car's own speed (the map's answers) */
     private static boolean nearCar;
     /** a jump in the phone's distances must not count as a speed no car has there */
@@ -393,14 +395,16 @@ public final class KorTbt {
         if (c == null || posWatched) return;
         posWatched = true;
         forget(c);
-        if (!places()) return;
         try {
+            // 0.4.0 (approval 131): also without the recorder: whether the car has passed the junction. It goes into the log only with it (at())
             c.registerReceiver(new BroadcastReceiver() {
                 @Override
                 public void onReceive(Context c, Intent i) {
-                    nav(i.getDoubleExtra(GPS_X + "LAT", Double.NaN), i.getDoubleExtra(GPS_X + "LON", Double.NaN), System.nanoTime() / 1000000L);
+                    nav(i.getDoubleExtra(GPS_X + "LAT", Double.NaN), i.getDoubleExtra(GPS_X + "LON", Double.NaN), i.getIntExtra(GPS_X + "HEADING", -1),
+                            System.nanoTime() / 1000000L);
                 }
             }, new IntentFilter(GPS));
+            if (!places()) return;
             c.registerReceiver(new BroadcastReceiver() {
                 @Override
                 public void onReceive(Context c, Intent i) {
@@ -412,8 +416,21 @@ public final class KorTbt {
         }
     }
 
-    static synchronized void nav(double lat, double lon, long now) {
+    static synchronized void nav(double lat, double lon, int head, long now) {
         if (!(Math.abs(lat) <= 90) || !(Math.abs(lon) <= 180) || lat == 0 && lon == 0) return;
+        navHead = head < 0 || head > 360 ? -1 : head % 360;
+        if (navHead >= 0) {
+            int gone = heads == HEADS ? 1 : 0;
+            if (holding != 1) while (gone < heads && headAt[gone] < now - WAY_MS) gone++;
+            else if (gone == 1) gone = 0; // the oldest one stays, the newest is written over
+            for (int i = gone; i < heads; i++) {
+                headV[i - gone] = headV[i];
+                headAt[i - gone] = headAt[i];
+            }
+            heads = Math.min(heads - gone, HEADS - 1);
+            headV[heads] = navHead;
+            headAt[heads++] = now;
+        }
         navLat = lat;
         navLon = lon;
         navAt = now;
@@ -521,6 +538,7 @@ public final class KorTbt {
                             road(i.getIntExtra("id", 0), i.getIntExtra("road", -1), i.getIntExtra("link", -1), i.getIntExtra("troad", -1),
                                     i.getIntExtra("tlink", -1), System.nanoTime() / 1000000L);
                             car(i.getIntExtra("kmh", -1), System.nanoTime() / 1000000L);
+                            node(i.getIntExtra("node", 0), i.getDoubleExtra("nlat", Double.NaN), i.getDoubleExtra("nlon", Double.NaN));
                         }
                     }
                 }, new IntentFilter(ANSWER));
@@ -635,6 +653,7 @@ public final class KorTbt {
             had = true;
         }
         if (upId == from) upId = to;
+        if (nodeId == from) nodeId = to;
         if (tgtId == from) tgtId = to;
         if (entId == from) entId = to;
         if (gaId == from) gaId = to; // 1.7.0 (approval 44)
@@ -1139,6 +1158,7 @@ public final class KorTbt {
         flagNo++;
         flagCluster = null;
         hold(flagContext, 0);
+        KorOneAsk.holdAgain();
         flagContext = null;
         Log.i("EPP-TBT", "arrived: flag gives way");
     }
@@ -1163,7 +1183,8 @@ public final class KorTbt {
         staleM = seenM;
         staleS = seenS;
         fill = betweenM = 0;
-        tripM = tripFrom = tripLow = tripWas = -1;
+        tripM = tripFrom = tripLow = tripWas = listN = -1;
+        shorterAt = listAt = -1;
         busy = 1;
         name = flagName;
         far = flagKept;
@@ -1171,7 +1192,7 @@ public final class KorTbt {
     }
 
     /** tells the car's own navigation (epp/Stock) to hold its frames back for so long, 0: no longer */
-    private static void hold(Context c, int ms) {
+    static void hold(Context c, int ms) {
         try {
             if (c == null) return;
             Intent i = new Intent(HOLD);
@@ -1284,6 +1305,8 @@ public final class KorTbt {
         quickDKey = -1;
         staleM = seenM;
         staleS = seenS;
+        holdEnd();
+        nodeId = 0;
         none();
         comboOf = -1;
         KorLanes.clear();
@@ -1306,7 +1329,9 @@ public final class KorTbt {
         zeroAt = -1;
         fillKey = -1;
         fill = betweenM = 0;
-        tripM = tripFrom = tripLow = tripWas = -1;
+        tripM = tripFrom = tripLow = tripWas = listN = -1;
+        shorterAt = listAt = -1;
+        unwatch(now);
         away = false;
         guided = false;
         post(c, -1, 0);
@@ -1342,6 +1367,7 @@ public final class KorTbt {
 
     public static synchronized void none() {
         third = 0;
+        if (holding != 1) row[0] = row[1] = 0;
         more = new int[] {NO_UNIT, NO_UNIT, NO_DISTANCE, NO_UNIT, NO_UNIT, NO_DISTANCE};
         nextType = nextDist = nextOf = -1;
         nextFar = 0;
@@ -1351,7 +1377,7 @@ public final class KorTbt {
 
     /** {unit, tenths, whole} of the next turn and of the one after, each from the turn before it; none: 15, 15, 65535 as the stock */
     public static synchronized int[] more() {
-        return more;
+        return holding == 1 ? holdMore : more;
     }
 
     /** the far picture of the turn at place n (1 the next, 2 the one after) in the phone's list, dist metres after the one before */
@@ -1414,7 +1440,9 @@ public final class KorTbt {
                 if (thirdPlain && taFar != 0 && dist == taDist && askedThird(type, side, junction, exit, w, lastAt)) f = taFar;
                 third = f;
             }
-            return f;
+            // 0.4.0 (approval 131): with the picture that stays, the turns after that one
+            if (holding == 1) return holdRow[n == 1 ? 0 : 1];
+            return row[n == 1 ? 0 : 1] = f;
         } catch (Throwable e) {
             KorErr.log("row " + n + " after turn " + jKey + " type " + type, e);
             return icon;
@@ -1453,8 +1481,9 @@ public final class KorTbt {
             // 1.7.0 (approval 50): the lanes to take as words in turn with the road's name again (name 4 s, lanes 2 s; reverses 39).
             // 1.7.1: lanes 3 s (approval 51), the word before them by the turn's kind (approval 52)
             // 1.7.3 (approval 81): lanes that are not this turn's but those of a crossroad passed straight before it: "전방교차로 ..."
-            boolean fit = KorLanes.fits(jType, index), through = !fit && KorLanes.through(index) && KorLanes.aheadOn();
+            boolean fit = KorLanes.fits(jType, index), through = !fit && KorLanes.through(index) && KorLanes.wordsOn();
             KorLanes.now(on && routeState == 1 && !blank && !away && (fit || through), index, through ? KorLanes.THROUGH : jType);
+            if (holding == 1) return; // 0.4.0 (approval 131): nothing of the next turn's yet
             if (enlarged(c)) {
                 nameOnly(index);
                 return;
@@ -1705,7 +1734,10 @@ public final class KorTbt {
         boolean was = farUp;
         farUp = false;
         String sent = KorLanes.sent();
-        int[] r = turned(icon, index, type, side, junction, exit, remain, state, desc, road, angles, now);
+        oldMetres = again = false;
+        watched = -1;
+        int[] r = hold(turned(icon, index, type, side, junction, exit, remain, state, desc, road, angles, now), index, remain, state, now);
+        if (watched >= 0) watch(r[0], index, now);
         angle = r[3] > 0 && r[0] != TOLL && KorSet.angle() ? r[2] : -1;
         farUp = state == 1 && !blank && !away && !flagOn && busy <= 1 && r[3] == 0 && r[0] != 0;
         if (farUp) {
@@ -1716,6 +1748,120 @@ public final class KorTbt {
             KorLanes.put(road);
         }
         return r;
+    }
+
+    /**
+     * 0.4.0 (approval 131): the picture of a turn stays until the car has passed its junction. Naver Map goes on to the next turn a few metres before
+     * the junction, and at a red light there the next turn stood on the display for 38 s (K7, 12-24). Only when the map found the junction for certain
+     * (node()), and only while the phone still gives the old turn's last metres beside the new turn (oldMetres): the new turn's own distance, a next
+     * turn within QUICK_M, the junction beside or behind the car, the car going away from it, or no place of the car ends it at once. The road's
+     * name, the distance (now to the junction), the bar and the rows of the turns after it stay with the picture. Replays of ten drives: 13 of 51 such
+     * changes held, the red light's to its end, the others for 0.6 to 1.0 s.
+     */
+    private static int[] hold(int[] r, int index, int remain, int state, long now) {
+        if (again) return r; // the last picture once more: nothing is decided by it
+        boolean cross = holdPic != null && state == 1 && index > holdIndex && busy <= 1 && !blank && !away && !flagOn;
+        if (cross) {
+            int next = fill > 0 ? fill : remain;
+            boolean sure = holding == 1 || nodeId != 0 && nodeId == holdAsk;
+            if (holding == 0 && sure) {
+                holdLat = nodeLat;
+                holdLon = nodeLon;
+            }
+            double d = sure && now - navAt <= PLACE_MS ? far(holdLat, holdLon) : -1;
+            if (holding == 0) holdLeast = d;
+            else if (d >= 0 && d < holdLeast) holdLeast = d;
+            String out = !oldMetres ? "own distance" : !sure ? "no junction" : d < 0 ? "no place" : reroutes != holdWay ? "another way"
+                    : passed(d) ? "passed" : d > holdLeast + AWAY_M || d > NODE_M ? "going away" : next <= QUICK_M ? "next near" : null;
+            if (out == null && holding < 2) {
+                if (holding == 0) {
+                    holdAt = now;
+                    Log.i("EPP-TBT", "hold turn " + holdIndex + " for " + index + " junction " + Math.round(d) + " next " + next);
+                    holdMore = more.clone();
+                    holdRow = row.clone();
+                }
+                holding = 1;
+                holdM = Math.min(holdM, Math.max(1, (int) Math.round(d)));
+                fill = holdM;
+                busy = 0;
+                far = holdFar;
+                bar = holdPic[3];
+                tg = 0;
+                name = holdName;
+                KorLanes.put(holdName);
+                return holdPic;
+            }
+            if (holding == 1) Log.i("EPP-TBT", "hold turn " + holdIndex + " over: " + out + " after " + (now - holdAt) + " ms");
+            // not again for this change; a new turn's own distance ends the change
+            holding = 2;
+            if (oldMetres) return r;
+        }
+        holdEnd();
+        // the picture that may stay: a turn's near one in its last metres, with its own distance and nothing enlarged beside it
+        if (state == 1 && busy <= 1 && fill == 0 && r[3] > 0 && r[0] != TOLL && remain > 0 && remain <= QUICK_M && !oldMetres && upRoad == 0 && forkRoad == 0) {
+            holdPic = r;
+            holdFar = far;
+            holdIndex = index;
+            holdAsk = askId;
+            holdM = remain;
+            holdWay = reroutes;
+            String s = name != null ? name : KorLanes.sent();
+            holdName = s == null ? "" : s;
+        }
+        return r;
+    }
+
+    private static void holdEnd() {
+        holdPic = null;
+        holding = 0;
+    }
+
+    /** the turn that may stay: its pictures, number, question, last distance shown and name; reroutes as it was up */
+    private static int[] holdPic, holdMore, holdRow;
+    private static int holdFar, holdIndex, holdAsk, holdM, holdWay;
+    private static String holdName = "";
+    /** 0 not decided for this change, 1 it stays, 2 no more */
+    private static int holding;
+    private static long holdAt;
+    private static double holdLeast, holdLat, holdLon;
+    /** in turned(): the phone gives the old turn's last metres beside this turn. watched: the picture for watch(), -1 none */
+    private static boolean oldMetres;
+    /** in turned(): it gave its last picture once more */
+    private static boolean again;
+    private static int watched;
+    /** the pictures of the next turn and the one after as they went out last (ahead()) */
+    private static final int[] row = new int[2];
+
+    /** the junction the map found for certain for this question of ours, 0 none */
+    private static int nodeId;
+    private static double nodeLat, nodeLon;
+    /** the car's heading now, and the ones of the last WAY_MS (while a picture stays: since then) */
+    private static int navHead = -1;
+    private static final int HEADS = 16;
+    private static final int[] headV = new int[HEADS];
+    private static final long[] headAt = new long[HEADS];
+    private static int heads;
+    private static final long PLACE_MS = 2500L, WAY_MS = 12000L;
+    /** farther from the junction than it was by this: not toward it any more; beyond NODE_M it is no junction of a turn's last metres */
+    private static final int AWAY_M = 8, NODE_M = 200, TURNED = 30, TURNED_M = 30;
+
+    static synchronized void node(int id, double lat, double lon) {
+        if (id == 0 || !(Math.abs(lat) <= 90) || !(Math.abs(lon) <= 180) || lat == 0 && lon == 0) return;
+        nodeId = current(id);
+        nodeLat = lat;
+        nodeLon = lon;
+    }
+
+    private static double far(double lat, double lon) {
+        return Math.hypot((lon - navLon) * Math.cos(Math.toRadians(lat)) * 111320, (lat - navLat) * 110950);
+    }
+
+    /** the junction lies beside or behind the car, or the car has turned by TURNED close to it */
+    private static boolean passed(double d) {
+        if (navHead < 0) return true;
+        double a = Math.toRadians(navHead);
+        double ahead = (holdLon - navLon) * Math.cos(Math.toRadians(holdLat)) * 111320 * Math.sin(a) + (holdLat - navLat) * 110950 * Math.cos(a);
+        return ahead <= 0 || d < TURNED_M && heads > 0 && Math.abs((navHead - headV[0] + 540) % 360 - 180) >= TURNED;
     }
 
     private static int[] turned(int icon, int index, int type, int side, int junction, int exit, int remain, int state, String desc, String road, int[] angles, long now) {
@@ -1730,6 +1876,7 @@ public final class KorTbt {
             if (now - zeroAt < ZERO_MS) {
                 // its road name went out already: the right one after it
                 name = KorLanes.back();
+                again = true;
                 return prev; // and the distance that stood in (fill) with it
             }
         }
@@ -1808,7 +1955,7 @@ public final class KorTbt {
             }
             // 0.3.0 (approvals 201, 203): the enlarged picture stays as well (until 0.1.1 it went down and came up again), and a stopover is
             // still one (the next stopover's number was one too low)
-            still = true;
+            still = again = true;
             jStop = wasStop;
             return prev;
         }
@@ -1862,7 +2009,7 @@ public final class KorTbt {
         far = state == 2 ? ARRIVED : toll ? TOLL : f != null ? f[0] : rest ? REST : jStop ? stopFar(stops + 1) : picture(icon, type, side, junction, exit);
         // Kakao Navi sends the next turn's distance with the old turn's number first: hold the picture once
         if (k == key && !held && prev != null && last >= 0 && state != 2 && ((last <= 30 && remain > last + 20) || remain > last + 100)) {
-            held = true;
+            held = again = true;
             return prev;
         }
         held = false;
@@ -1877,7 +2024,8 @@ public final class KorTbt {
         boolean zero = state == 1 && remain == 0 && key >= 0 && k / 64 != key / 64;
         // the old turn's last metres (or its 0 m) must not stand beside the new turn
         boolean waits = state != 2 && (remain > 0 && !mine || zero);
-        if (waits && remain <= LAST_M) busy = 1;
+        oldMetres = waits && remain <= LAST_M;
+        if (oldMetres) busy = 1;
         // 1.7.1 (approval 59): while the old turn's last metres stand in, the map is asked about the car's road only, so that its
         // answers bring the car's speed (MapRead.kmh); nothing of the answer but the speed is used for this turn
         if (waits && remain <= LAST_M && !arrives(type)) {
@@ -2089,6 +2237,14 @@ public final class KorTbt {
             int kmh = speed(k, now);
             // farther out the far picture, with which the cluster and the HUD leave the road's name out, as with the stock navigation
             int appear = grown(base, bwide, kmh);
+            // 0.4.0 (approval 235): a picture that is up stays to the turn's end, with its own distance, when the road turns out to have a shorter one
+            // (K7, just off an urban expressway: up at 460 m by 550 m, down at 407 m by 350 m, up again at 375 m)
+            if (on && base != nearBase && appear < nearD && (remain > appear || nearKept == k)) {
+                nearKept = k;
+                base = nearBase;
+                bwide = nearWide;
+                city = base == D_CITY;
+            }
             // comes up anew: not up yet, or now by a longer distance (the road into the turn, a motorway exit)
             boolean anew = !on || base != nearBase;
             on = (disp != null || map != null) && remain <= (anew ? appear : nearD + MARGIN);
@@ -2206,13 +2362,22 @@ public final class KorTbt {
         compassMarked = false;
     }
 
+    /** 0.4.0 (approval 239): the guidance is over: a compass that was up ends here, not when the next guidance shows its first picture */
+    private static void unwatch(long now) {
+        if (pic1 != COMPASS) return;
+        Log.i("EPP-TBT", "compass " + (now - pic1At) + " ms");
+        pic0 = pic1 = -1;
+        pic1At = now;
+        compassMarked = false;
+    }
+
     /** one line when something but the distance changed; numbers only: whether there was a name, not the name */
     private static int[] log(int index, int type, int side, int junction, int exit, int remain, int state, String desc, String road,
             String text, int far, int[] r, int toll) {
         // 1.7.1 (approval 62): the car's place with a new turn and with a near picture coming up
         boolean scene = index != loggedIndex || r[3] > 0 && bar == 0;
         loggedIndex = index;
-        watch(r[0], index, lastAt);
+        watched = r[0];
         bar = r[3];
         tg = toll;
         KorLanes.keep();
@@ -2310,16 +2475,45 @@ public final class KorTbt {
     public static synchronized void trip(int m) {
         tripM = m > 0 && m < 100000000 ? m : -1;
         if (tripM < 0) return;
-        if (tripWas > 0 && tripM > tripWas + TRIP_UP_M) reroutes++;
+        long now = System.nanoTime() / 1000000L;
+        if (tripWas > 0) {
+            if (tripM > tripWas + TRIP_UP_M) reroutes++;
+            else if (tripWas - tripM > Math.max(SHORTER_M, (tripWas >= 10000 ? 1000 : tripWas >= 1000 ? 100 : 1) + TRIP_STEP_M + (now - tripWasAt) * TRIP_MPS / 1000L)) {
+                shorterAt = now;
+                shorter();
+            }
+        }
         tripWas = tripM;
+        tripWasAt = now;
+    }
+
+    /** the number of turns in the phone's list (mRouteGuidanceManeuverCount), from the glue just before trip() */
+    public static synchronized void list(int n) {
+        if (n != listN && listN >= 0) {
+            listAt = System.nanoTime() / 1000000L;
+            shorter();
+        }
+        listN = n;
+    }
+
+    /** another way that is shorter: the way left has gone down by more than the car can have driven, and the list has changed beside it */
+    private static void shorter() {
+        if (shorterAt < 0 || listAt < 0 || Math.abs(shorterAt - listAt) > SHORTER_MS) return;
+        shorterAt = -1;
+        reroutes++;
     }
 
     /**
      * 0.3.4 (approval 231), for the drive record alone (TurnCheck): the way left to the destination went up by more than TRIP_UP_M. Naver Map
      * finds another way without ending its guidance and goes on in the same list, so routeNo stays; in 54 K7 drives each such step up was
-     * followed by the new list within about a second (but for the few at the start of a guidance). A new way that is not longer is not seen
+     * followed by the new list within about a second (but for the few at the start of a guidance). 0.4.0 (approval 238): and a shorter one, by a
+     * step down of more than SHORTER_M, the unit the way is told in and what a car drives meanwhile, with another number of turns in the list
+     * within SHORTER_MS (16 of 18 such steps in 57 drives)
      */
-    private static int reroutes, tripWas = -1;
+    private static int reroutes, tripWas = -1, listN = -1;
+    private static final int SHORTER_M = 100;
+    private static final long SHORTER_MS = 3000L;
+    private static long tripWasAt, shorterAt = -1, listAt = -1;
 
     /** rounded to 100 m or 1 km (as long ways can be given): no way gone can be read from it */
     private static boolean rough(int m) {
@@ -2398,6 +2592,7 @@ public final class KorTbt {
         leave();
         key = last = putKey = -1;
         held = jMay = on = false;
+        holdEnd();
     }
 
     /** 1.8.2 (approval 123): one picture that is no turn's (search 9, compass 8, 0 none), far and near alike, without side streets and bar */

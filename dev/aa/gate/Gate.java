@@ -9,11 +9,10 @@ import java.io.FileReader;
  *
  * The settings of Turn-by-Turn Navigation Projection that the Android Auto app (GPM) reads. Read once, the first time the app's process asks: a
  * change takes effect at the next head unit start. /data/nemesis/epp/settings holds key=value lines: tbt=0 turns it off (a missing file or key
- * means on), tbt_units=1|2 shows distances in kilometres or miles whatever the car's unit setting says (0 or missing: the car's).
+ * means on). 0.4.0 (approval 247): tbt_units is gone, the distances are in the car's unit.
  */
 public final class Gate {
     private static final boolean TBT = !"0".equals(read("tbt"));
-    private static final int UNITS = units(read("tbt_units"));
 
     private Gate() {}
 
@@ -30,13 +29,9 @@ public final class Gate {
         return TBT;
     }
 
-    /** USMManager.getDistanceSpeedUnit()'s answer (0 km, 1 miles, anything else unknown), after the settings page's choice */
+    /** the car's unit (0 km, 1 miles) as it is: xwtk's part of the patched app asks here (GpmNaviTBTManager) */
     public static int units(int car) {
-        return UNITS < 0 ? car : UNITS;
-    }
-
-    private static int units(String v) {
-        return "1".equals(v) ? 0 : "2".equals(v) ? 1 : -1;
+        return car;
     }
 
     /** the key's value, or null without one */

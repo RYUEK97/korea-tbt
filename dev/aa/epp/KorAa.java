@@ -52,6 +52,9 @@ public final class KorAa {
     /** a distance down by more than SLACK and SPEED (m/s) while a name change is held is not the turn's, unless it goes on so long */
     private static final int SLACK_M = 20, SPEED = 40;
     private static final long LOW_MS = 3000L;
+    /** and one up by more than SLACK this far before the turn */
+    private static final int HIGH_FROM_M = 60;
+    private static final long HIGH_MS = 3000L;
     /** rerouting is over, but no turn or distance has come */
     private static final long REROUTED_MS = 3000L;
 
@@ -102,7 +105,7 @@ public final class KorAa {
     /** the name change that was held for this turn, by its distance: held again when it comes back */
     private static String heldText;
     private static Turn heldTurn;
-    private static long lowAt = -1;
+    private static long lowAt = -1, highAt = -1;
 
     private static boolean turned;
     /** rerouting began or ended: the picture changes without a message of the phone's */
@@ -172,7 +175,7 @@ public final class KorAa {
         arrived = via = false;
         sameText = null;
         unhold();
-        turnAt = lowAt = waitAt = -1;
+        turnAt = lowAt = highAt = waitAt = -1;
         passed = false;
         for (int i = 0; i < 3; i++) coming[i] = ahead[i] = null;
     }
@@ -262,7 +265,7 @@ public final class KorAa {
         first = true;
         arrived = via = false;
         sameText = null;
-        lowAt = -1;
+        lowAt = highAt = -1;
         if (t.like(ahead[0])) {
             ahead[0] = ahead[1];
             ahead[1] = ahead[2];
@@ -284,7 +287,7 @@ public final class KorAa {
         // while rerouting nobody knows whose distance it is
         if (m < 0 || rerouting || turn == null) return;
         waitAt = -1;
-        if (low(m, now)) return;
+        if (low(m, now) || high(m, now)) return;
         boolean isFirst = first;
         first = false;
         if (sameText != null) {
@@ -346,6 +349,25 @@ public final class KorAa {
         if (lowAt < 0) lowAt = now;
         if (now - lowAt >= LOW_MS) {
             lowAt = -1;
+            return false;
+        }
+        if (!held) hold();
+        return true;
+    }
+
+    /**
+     * 0.4.0 (approval 249): a farther distance with a name change to the very same road name, well before the turn: some phones say "straight on" with
+     * the distance to a later point for a moment and then the turn ahead again (a straight picture for 3 s, twice in one drive). Held for HIGH_MS
+     */
+    private static boolean high(int m, long now) {
+        boolean waiting = change != null && turnAt >= 0 && now - turnAt < HOLD_MS && !passed && change.text.equals(turn.text);
+        if (!waiting || metres <= HIGH_FROM_M || m <= metres + SLACK_M) {
+            highAt = -1;
+            return false;
+        }
+        if (highAt < 0) highAt = now;
+        if (now - highAt >= HIGH_MS) {
+            highAt = -1;
             return false;
         }
         if (!held) hold();
@@ -424,7 +446,7 @@ public final class KorAa {
         if (c == null || !live) return;
         boolean miles = false;
         try {
-            miles = Gate.units(new USMManager(context).getDistanceSpeedUnit()) == 1;
+            miles = new USMManager(context).getDistanceSpeedUnit() == 1;
         } catch (Exception e) {
             // a car without the setting: kilometres
         }

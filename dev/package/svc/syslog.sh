@@ -1,14 +1,13 @@
 #!/system/bin/sh
 # 시스템 로그: 폰 연결과 길안내에 쓰이는 프로그램의 줄만, 개인정보를 가린 뒤 차 안에 남긴다(files/k7logs.jar의 KorMask). 다른 앱은 종료
-#  오류만. 기본 꺼짐: NEMESIS Manager의 설정이나 무선 받기 화면(K7Logs)에서 켜고 끄고 지운다. 받기는 화면에서만 한다.
-#  주행 기록(svc/record.sh)과 따로 /data/nemesis/tbt-syslog에 둔다. 패키지를 지우면 함께 지운다.
-#  가리기를 스스로 시험해 보고, 되지 않는 차에서는 켜지지 않고 아무것도 남기지 않는다. 가리지 않고 쓰는 것은
+#  오류만. 기본 꺼짐: 설정의 "문제 기록"(tbt_record=1)이 주행 기록과 함께 켜고 끈다(0.4.0, 승인 246). 켜면 바로, 끌 때까지 남긴다.
+#  주행 기록(svc/record.sh)과 다른 폴더 /data/nemesis/tbt-syslog에 둔다. 받기와 USB로 옮기기, 지우기는 주행 기록과 함께 한다. 패키지를 지우면 함께 지운다.
+#  가리기를 스스로 시험해 보고, 되지 않는 차에서는 아무것도 남기지 않고 까닭을 .why에 적는다(3 가리기, 4 공간): 주행 기록만 남는다. 가리지 않고 쓰는 것은
 #  제품 이름, 펌웨어 버전, 다른 지도 엔진 파일의 SHA-256뿐이다(승인 183).
 #  용량: 모두 합쳐 MAXKB(50 MB)까지, 넘으면 오래된 것부터 지운다. 한 파일 SEGKB(4 MB)씩, 다 찬 것은 gzip으로 줄인다. 200 MB가 비어 있어야 켜진다.
-#  저절로 꺼짐: 켠 뒤 헤드유닛이 새로 켜지는 것까지 세어 STARTS(3)번의 시동 동안만 남긴다. 네 번째 시동에는 끈다. 남긴 파일은 그대로 둔다.
 #  가려도 빠진 것이 있을 수 있다. 공개된 곳에 올리지 마세요.
 #   syslog.sh         서비스
-#   syslog.sh on|off  켜기/끄기 (설정, K7Logs). 켜기의 끝 번호: 0 켬, 1 못 켬, 3 가리기가 되지 않음, 4 공간 부족
+#   syslog.sh on|off  설정을 바꾼 뒤 바로 시작/끝내기 (scripts/settings.sh, K7Logs). 시작의 끝 번호: 0 켬, 1 못 켬, 3 가리기가 되지 않음, 4 공간 부족
 #   syslog.sh clear   남긴 파일을 지운다
 #   syslog.sh stop    남은 프로그램을 끝낸다(서비스 관리자는 껍데기만 끝낸다): 패키지 제거·업데이트
 export PATH=/data/nemesis/bin:/sbin:/vendor/bin:/system/sbin:/system/bin:/system/xbin:$PATH
@@ -21,8 +20,23 @@ H=${0%/*}; case "$H" in "$0") H=. ;; esac
 JAR=${K7_JAR:-$H/../files/k7logs.jar}
 MAXKB=${K7_SMAX:-51200}
 SEGKB=${K7_SSEG:-4096}
-STARTS=3
+SET=${K7_SET:-${K7_EPP:-/data/nemesis/epp}/settings}
 
+wanted() { # 앱들처럼 그 이름의 첫 줄을 본다. 값이 없으면 꺼짐
+    local k v
+    while IFS='=' read -r k v || [ -n "$k" ]; do
+        [ "$k" = tbt_record ] || continue
+        [ "${v%%[!0-9]*}" = 1 ]; return $?
+    done 2>/dev/null < "$SET"
+    return 1
+}
+check() { # 끝 번호: 0 됨, 3 가리기가 되지 않음, 4 공간 부족
+    local r
+    jmask check "$D" >/dev/null 2>&1 </dev/null; r=$?
+    case "$r" in 0) rm -f "$D/.why"; return 0 ;; 4) ;; *) r=3 ;; esac
+    print -r -- "$r" > "$D/.why"
+    return $r
+}
 jmask() { CLASSPATH=$JAR app_process /system/bin KorMask "$@"; }
 sweep() { # [<번호>]: KorMask와 그것이 켠 logcat은 인자에 K7TBTSYS<번호>가 있다. 없으면 모두. 찾는 grep은 스스로 끝난다
     local c p
@@ -76,16 +90,15 @@ case "$1" in
 stop) sweep; exit 0 ;;
 on)
     mkdir -p "$D" || exit 1
-    jmask check "$D" >/dev/null 2>&1 </dev/null; r=$?
-    case "$r" in 0) ;; 4) exit 4 ;; *) exit 3 ;; esac
-    rm -f "$D/.starts" && : > "$D/.on" || exit 1
-    nemesis service start $SVC >/dev/null 2>&1 </dev/null || { rm -f "$D/.on"; exit 1; }
+    wanted || exit 1
+    check || exit $?
+    nemesis service start $SVC >/dev/null 2>&1 </dev/null || exit 1
     exit 0 ;;
 off)
-    rm -f "$D/.on"
-    nemesis service stop $SVC >/dev/null 2>&1 </dev/null
+    rm -f "$D/.why"
+    nemesis service stop $SVC >/dev/null 2>&1 </dev/null; r=$?
     sweep
-    [ ! -e "$D/.on" ]; exit $? ;;
+    exit $r ;;
 clear)
     # 쓰던 파일을 지우면 서비스가 10초 안에 새로 시작한다. sys-*는 K7 TBT 1.8.3이 가리지 않고 남긴 것
     for f in "$D"/kor-* "$D"/sys-*; do [ -f "$f" ] && rm -f "$f"; done
@@ -96,30 +109,26 @@ clear)
 esac
 
 sweep
-over() { # 꺼 두었거나 시동 횟수가 다 됨: 다음 시동까지 서비스를 멈춘다
+over() { # 꺼 두었거나 되지 않음: 다음 시동까지 서비스를 멈춘다
     nemesis service stop $SVC >/dev/null 2>&1 </dev/null
     exit 0
 }
-[ -f "$D/.on" ] || over
-b=; n=0; had=
-read -r b < "${K7_BOOT:-/proc/sys/kernel/random/boot_id}"
-if [ -f "$D/.starts" ]; then while read -r l; do n=$((n + 1)); [ "$l" = "$b" ] && had=1; done < "$D/.starts"; fi
-if [ -z "$had" ]; then
-    [ "$n" -ge "$STARTS" ] && { rm -f "$D/.on"; over; }
-    print -r -- "$b" >> "$D/.starts"
-fi
+rm -f "$D/.on" "$D/.starts" # 0.3.4까지 따로 있던 스위치와 시동 횟수
+wanted || { rm -f "$D/.why"; over; }
+mkdir -p "$D" || over
+check || over
 begin
 tidy
 bad=0
 while :; do
     sleep "${K7_SSTEP:-10}"
-    [ -f "$D/.on" ] || { sweep; over; }
+    wanted || { sweep; over; }
     if [ ! -f "$SEG" ]; then # 화면에서 지웠다
         sweep "$MARK"; begin
     elif ! kill -0 "$LC" 2>/dev/null; then
         # 세 번 이어서 바로 끝나면(가리기가 되지 않음 등) 그만둔다
         wait "$LC"; r=$?; bad=$((bad + 1))
-        if [ "$r" = 3 ] || [ "$bad" -ge 3 ]; then rm -f "$D/.on"; over; fi
+        if [ "$r" = 3 ] || [ "$bad" -ge 3 ]; then print -r -- 3 > "$D/.why"; over; fi
         lc
     elif [ "$(size "$SEG")" -gt $((SEGKB * 1024)) ]; then
         old=$MARK; begin; sweep "$old"; tidy

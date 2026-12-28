@@ -60,19 +60,29 @@ public final class Stock {
      * when no end is told.
      */
     static final String HOLD = "epp.tbt.HOLD";
+    private static final String OWN_SEARCH = "android.intent.action.VIT_START_ROUTESEARCH", OWN_STATE = "com.mnsoft.navi.action.Route_Guide_Status";
     private static final long HOLD_MAX_MS = 15000L;
     private static volatile long holdUntil = Long.MIN_VALUE / 2;
 
     static void hold(int ms) {
         long now = System.nanoTime() / 1000000L;
+        boolean stood = now < holdUntil;
         holdUntil = ms > 0 ? now + Math.min(ms + 500L, HOLD_MAX_MS) : Long.MIN_VALUE / 2;
-        Log.i("EPP-STOCK", "hold " + (ms > 0 ? Math.min(ms + 500L, HOLD_MAX_MS) : 0));
+        // epp/KorOneAsk holds again every few seconds: one line for all of it
+        if (ms <= 0 || !stood) Log.i("EPP-STOCK", "hold " + (ms > 0 ? Math.min(ms + 500L, HOLD_MAX_MS) : 0));
     }
 
     /**
      * 1.7.1.1 (approval 64): the car's own guidance's last turn picture (sendClusterData type 0). Without a route it shows the compass 8 (K7: 8 at every start and after every end of its guidance); 0 before the first.
      */
     private static volatile int carShown;
+
+    /**
+     * 0.4.0 (approval 243): the route the navigation follows is the car's own (projectionRoute in the navigation reads this). Until 0.3.4 a line in
+     * the stock's postMessage told it, a function that is not the same in other cars' navigation, where the install stopped. Now by what the
+     * navigation tells everybody: it begins to look for a route of its own, and its guidance has ended.
+     */
+    public static volatile boolean own;
 
     /**
      * 1.7.1.1 (approval 64): a guidance runs: the phone's (or its flag still stands) or the car's own (its turn picture
@@ -127,6 +137,19 @@ public final class Stock {
                 hold(i.getIntExtra("ms", 0));
             }
         }, new IntentFilter(HOLD));
+        IntentFilter route = new IntentFilter(OWN_SEARCH);
+        route.addAction(OWN_STATE);
+        c.registerReceiver(new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context c, Intent i) {
+                // the state kept from before this start says nothing about now
+                if (isInitialStickyBroadcast()) return;
+                boolean was = own;
+                if (OWN_SEARCH.equals(i.getAction())) own = true;
+                else if (i.getIntExtra("ROUTE_GUIDE_STATE", -1) == 0) own = false;
+                if (own != was) Log.i("EPP-STOCK", "own route " + (own ? 1 : 0));
+            }
+        }, route);
         Log.i("EPP-STOCK", "bar receiver on");
         try {
             MapRead.listen(c);

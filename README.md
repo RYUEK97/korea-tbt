@@ -1,7 +1,7 @@
 # ⚠️ 베타버전입니다. 차 두 대에서만 달려 봤습니다
 
 > [!CAUTION]
-> **0.3.4는 기아 K7 프리미어 한 대에서 카플레이로 두 번 달려 본 베타버전입니다.** 안드로이드 오토는 바로 앞의 0.3.3으로 다른 차 한 대에서 한 번 달려 봤습니다. [차종별 확인표](docs/cars.md)
+> **0.4.0은 PC 시험만 마친 베타버전입니다. 아직 차에서 달려 보지 못했습니다.** 바로 앞의 0.3.4는 기아 K7 프리미어 한 대에서 카플레이로 두 번, 0.3.3은 다른 차 한 대에서 안드로이드 오토로 한 번 달려 봤습니다. [차종별 확인표](docs/cars.md)
 >
 > - 틀린 안내가 나오거나, 계기판·HUD·순정 내비가 이상하게 동작할 수 있습니다.
 > - 안내가 표지판이나 실제 도로와 다르면 **반드시 표지판과 도로를 따르세요.**
@@ -9,7 +9,7 @@
 >
 > 바탕이 된 개인용 버전은 기아 K7 프리미어 한 대에서만 테스트했습니다.
 >
-> **BETA: this version has been driven in one car only.** Guidance may be wrong. Always follow the road and its signs. Use at your own risk.
+> **BETA: this version has not been driven in a car yet; the versions before it have been in two.** Guidance may be wrong. Always follow the road and its signs. Use at your own risk.
 
 > [!IMPORTANT]
 > **설치하기 전에 아래 세 가지가 차에 있어야 합니다.**
@@ -38,6 +38,7 @@
 flowchart LR
     P["폰의 내비 앱"] -->|"카플레이 · 안드로이드 오토"| K["Korea TBT<br>(헤드유닛)"]
     M["차에 있는 순정 지도<br>(읽기만 함)"] -->|"옆길 · 지하차도 · 고가"| K
+    O["패키지에 든 OpenStreetMap 지도"] -->|"차 지도의 답이 없을 때<br>지하차도 · 고가"| K
     K --> C["계기판"]
     K --> H["HUD"]
 ```
@@ -49,8 +50,9 @@ flowchart LR
 | 교차로의 옆길 | 됨 | 차 지도를 읽을 수 있을 때만 |
 | 고속도로 갈림과 출구의 확대 그림 | 됨 | 됨 |
 | 차로 안내를 글자로 (예: 좌회전 2,3차로) | 됨 | 안 됨 |
+| 차 지도를 읽을 수 없는 차에서 지하차도, 고가차도 그림 (OpenStreetMap, 차에서 확인 전) | 됨 | 됨 |
 | 등록한 폰만 무선 연결 (내 폰만 카플레이) | 됨 | 안 됨 |
-| 화면이 안 뜨면 다시 연결 요청 (처음에는 꺼짐, 차에서 확인 전) | 됨 | 안 됨 |
+| 카플레이 연결 돕기: 폰에서 먼저 시작한 길안내 요청, 화면이 안 뜨면 다시 연결 요청 (처음에는 꺼짐, 차에서 확인 전) | 됨 | 안 됨 |
 
 표의 "됨"은 PC 시험까지 마쳤다는 뜻입니다. 차에서 확인한 범위는 아래 "확인한 차"에 있습니다.
 
@@ -65,7 +67,7 @@ flowchart LR
 | 기아 K7 프리미어 (국내형) | V039 260902 | 0.3.3 네 번, 0.3.4 두 번 주행 | 확인 전 | 읽힘 |
 | 기아 니로 플러그인 하이브리드 (국내형) | V039 260902 | 확인 전 | 0.3.3 한 번 주행 | 읽힘 |
 
-기능마다 어디까지 확인했는지와 설치가 멈춘 차는 [차종별 확인표](docs/cars.md)에 있습니다. **V040 펌웨어에서는 지금 버전의 설치가 멈춘 차가 있습니다.**
+기능마다 어디까지 확인했는지와 설치가 멈춘 차는 [차종별 확인표](docs/cars.md)에 있습니다. V040 펌웨어에서 0.3.4의 설치가 멈춘 차가 있어 0.4.0에서 고쳤습니다. **V040 차에서 실제로 설치되는지는 아직 확인하지 못했습니다.**
 
 다른 차에도 설치할 수 있지만 시험용입니다. 써 보셨다면 [차에서 써 본 결과](../../issues/new?template=car-report.yml)를 남겨 주세요. 설치가 멈춘 결과도 좋습니다.
 
@@ -74,7 +76,7 @@ flowchart LR
 | 다른 것 | 결과 |
 | --- | --- |
 | 순정 앱에서 고칠 자리 | **설치가 멈추고 아무것도 바뀌지 않습니다** |
-| 지도 엔진 파일 | 차 지도 없이 폰의 정보만으로 안내합니다 |
+| 지도 엔진 파일 | 차 지도 없이 폰의 정보로 안내합니다. 지하차도와 고가 그림은 패키지에 든 OpenStreetMap 지도로 고릅니다. 교차로의 옆길은 나오지 않습니다 |
 | 아이폰 연결 라이브러리 (`libiap2session.so`) | 카플레이 차로 안내만 빠집니다 |
 
 ## 빠른 설치
@@ -89,22 +91,28 @@ NEMESIS 1.18.0 이상, `projection.carplay-aa`, `wireless.projection`이 필요�
 
 ## 설정 화면
 
-| 첫 화면 | "차로 안내"를 눌렀을 때 |
-| --- | --- |
-| ![Korea TBT 설정 첫 화면: 길안내 표시, 거리 단위, 거리 보정, 내 폰만 카플레이](docs/images/settings-main.png) | ![차로 안내 설정: 차로를 글자로 보여 주기, 전방교차로 차로 표시](docs/images/settings-lanes.png) |
+NEMESIS Manager의 Korea TBT에서 바꿉니다.
 
-0.1.0의 NEMESIS Manager 화면(0.3.4에는 "카플레이 다시 연결 요청"이 더 있음)을 PC에서 띄운 것입니다. 차에서 찍은 사진이 아니며 실제와 조금 다를 수 있습니다. 설정마다 하는 일은 [설정 안내](docs/settings.md)에 있습니다.
+| 화면 | 설정 |
+| --- | --- |
+| 첫 화면 | 길안내 표시, 거리 보정, 차로를 글자로 보여 주기, 내 폰만 카플레이, 카플레이 연결 돕기 |
+| 교차로와 회전 그림 | 차 지도의 교차로 모양, 고가와 지하차도 보충 지도, 회전 각도 보내기 (AR HUD용) |
+| 화면 크기 | 카플레이, 안드로이드 오토 (지원하는 차에서만) |
+| 문제 기록 | 문제 기록, 기록 모두 지우기 |
+
+설정마다 하는 일은 [설정 안내](docs/settings.md)에 있습니다.
 
 ## 알려진 한계
 
 - 네이버 지도로 가장 많이 시험했습니다. 카카오내비와 TMAP은 실제 주행 기록으로 시험하지 못했습니다.
 - 갈림 바로 뒤에 지하차도 갈림이 또 있으면 1 km 밖에서 틀린 지하차도 그림이 나올 수 있습니다. 1 km 안쪽에서 바로잡힙니다.
 - 회전이 바뀐 뒤에도 폰이 지난 회전의 거리를 2초 넘게 보내면, 잠시 그 거리가 새 회전의 거리로 나올 수 있습니다.
+- OpenStreetMap 지도로 고르는 그림은 PC에서 대구의 주행 기록으로만 견줘 봤습니다. 도로를 나가는 연결로에서는 일부러 고르지 않습니다. 지도는 2026-12-27의 것이고 그 뒤에 바뀐 길은 모릅니다.
 - 거리 보정과 회전 각도 보내기는 AR HUD가 있는 차에서 확인하지 않았습니다.
 
 ## 기록과 개인정보
 
-주행 기록과 시스템 로그는 **꺼진 채로 시작하고, 어디로도 저절로 보내지 않습니다.** 켜면 지나간 길이 남으니 받은 파일을 공개된 곳에 올리지 마세요. 자세한 내용은 [기록과 개인정보](docs/privacy.md)에 있습니다.
+주행 기록과 시스템 로그(설정의 "문제 기록")는 **꺼진 채로 시작하고, 어디로도 저절로 보내지 않습니다.** 켜면 지나간 길이 남으니 받은 파일을 공개된 곳에 올리지 마세요. 자세한 내용은 [기록과 개인정보](docs/privacy.md)에 있습니다.
 
 ## 만든 방법
 
@@ -129,13 +137,13 @@ Korea TBT는 먼저 길을 열어 주신 분들 덕분에 만들 수 있었습�
 
 ## 라이선스와 출처
 
-[AGPL-3.0](LICENSE)입니다. 어떤 파일을 어느 버전에서 가져와 무엇을 고쳤는지는 [NOTICE.md](NOTICE.md)에 적었습니다.
+[AGPL-3.0](LICENSE)입니다. 설치 파일에 든 지도 자료는 © [OpenStreetMap](https://www.openstreetmap.org/copyright) 기여자이며 [ODbL 1.0](LICENSES/ODbL-1.0.txt)을 따릅니다. 어떤 파일을 어느 버전에서 가져와 무엇을 고쳤는지는 [NOTICE.md](NOTICE.md)에 적었습니다.
 
 현대자동차, 기아, 제네시스, Apple, Google과 관계가 없는 비공식 패키지입니다.
 
 <details>
 <summary>English summary</summary>
 
-Korea TBT is a [NEMESIS](https://github.com/xwtk/hmg_nemesis) package for Korean-market Hyundai, Kia and Genesis Gen5W head units. It shows CarPlay and Android Auto turn-by-turn guidance on the instrument cluster and the HUD the way the built-in navigation does. **Version 0.3.4 is a beta: it has been driven in one car only (Kia K7 Premier, CarPlay).** It cannot be installed together with ccNC Gen5W LivePatch, and the install stopped on a car with firmware V040; see the [car list](docs/cars.md) (Korean). Guidance may be wrong, so always follow the road and its signs. It was made by vibe coding: the owner directs and approves, and an AI (Claude) writes the code. Use it at your own risk. Installing HMG-API 1.1.0 alongside it is not recommended: with `projection.carplay-aa` 1.0.27 present, installing or uninstalling HMG-API can stop halfway ([#477](https://github.com/Open-HMG/HMG-API/issues/477)). Licensed under AGPL-3.0; see [NOTICE.md](NOTICE.md) for the projects it builds on.
+Korea TBT is a [NEMESIS](https://github.com/xwtk/hmg_nemesis) package for Korean-market Hyundai, Kia and Genesis Gen5W head units. It shows CarPlay and Android Auto turn-by-turn guidance on the instrument cluster and the HUD the way the built-in navigation does. **Version 0.4.0 is a beta that has been tested on a PC only; earlier versions have been driven in two cars.** It cannot be installed together with ccNC Gen5W LivePatch. The install of 0.3.4 stopped on a car with firmware V040; 0.4.0 has a fix for that which no such car has tried yet; see the [car list](docs/cars.md) (Korean). Guidance may be wrong, so always follow the road and its signs. It was made by vibe coding: the owner directs and approves, and an AI (Claude) writes the code. Use it at your own risk. Installing HMG-API 1.1.0 alongside it is not recommended: with `projection.carplay-aa` 1.0.27 present, installing or uninstalling HMG-API can stop halfway ([#477](https://github.com/Open-HMG/HMG-API/issues/477)). Licensed under AGPL-3.0; the map data in the install file is © OpenStreetMap contributors, under the ODbL. See [NOTICE.md](NOTICE.md) for the projects it builds on.
 
 </details>

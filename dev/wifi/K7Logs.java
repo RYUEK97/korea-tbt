@@ -35,6 +35,8 @@ import java.util.zip.*;
  * (GET /syslog.zip, POST /syslog/on, /syslog/off, /syslog/delete, the same rule).
  * Korea TBT 0.0.1 (approvals 133, 135 and 136): the drive records are off until turned on here or in the Manager; the page works without them.
  * The versions and approval numbers above are those of the K7 edition this comes from (NOTICE.md).
+ * 0.4.0 (approval 246): one switch (tbt_record), one download (/new.zip) and one button to delete them all (POST /delete-all) for the drive records and
+ * the system log; /syslog.zip and the POSTs /syslog/... and /delete-got are gone. (approval 237): POST /road/add and /road/remove, names of roads.
  * K7Logs <port> <record folder> <control folder> [interface] [version] [svc/logs.sh]
  */
 public final class K7Logs {
@@ -193,7 +195,7 @@ public final class K7Logs {
     // ---- 1.7.4 (approval 83): a new version of this package from the phone
 
     static final String ID = "korea.tbt";
-    /** the USB bundle is 1 MB; its members unpacked 3 MB */
+    /** the USB bundle is 12 MB (0.4.0: OpenStreetMap's part of it 9 MB) */
     static final long MAX_UP = 16L << 20, MAX_OUT = 96L << 20;
     static final AtomicBoolean updating = new AtomicBoolean();
     /** what the page shows of the last update: "" none, else "<busy 1|0> <words>" */
@@ -428,11 +430,11 @@ public final class K7Logs {
         }
     }
 
-    /** the drive "one", or null: all that were fetched. Never one being written or sent. How many went; -1 "one" cannot go */
+    /** the drive "one", or null: all of them. Never one being written or sent. How many went; -1 "one" cannot go */
     static synchronized int delete(String one) {
         int n = 0;
         for (Drive d : drives()) {
-            if (one != null ? !d.name.equals(one) : !d.got) continue;
+            if (one != null && !d.name.equals(one)) continue;
             boolean busy = d.keep;
             synchronized (OUT) {
                 busy |= OUT.containsKey(d.name);
@@ -589,7 +591,7 @@ public final class K7Logs {
     }
 
     /** the drives as a zip, <name>/log.txt and so on as on the USB stick, packed while it is sent; each file as long as it was at the start */
-    static Map<String, Long> zip(OutputStream to, List<Drive> ds, File windows, Sent tell) throws IOException {
+    static Map<String, Long> zip(OutputStream to, List<Drive> ds, File windows, List<File> sys, Sent tell) throws IOException {
         ZipOutputStream z = new ZipOutputStream(to);
         Map<String, Long> sent = new HashMap<String, Long>();
         byte[] buf = new byte[32768];
@@ -602,6 +604,7 @@ public final class K7Logs {
         }
         // 1.7.2.2 (approval 76): the log of the windows before this one, by the name it has on the USB stick
         if (windows != null && windows.isFile()) add(z, "wifi-log.txt", windows, windows.length(), buf, tell);
+        for (File f : sys) sysAdd(z, f, buf, tell);
         z.finish();
         z.flush();
         return sent;
@@ -663,12 +666,13 @@ public final class K7Logs {
                 query = path.substring(q + 1);
                 path = path.substring(0, q);
             }
-            if (p[0].equals("POST") && (path.equals("/update") || path.equals("/delete-got") || path.startsWith("/delete/") || path.equals("/one/off") || path.startsWith("/one/on/") || path.startsWith("/set/") || path.startsWith("/syslog/"))) {
+            if (p[0].equals("POST") && (path.equals("/update") || path.equals("/delete-all") || path.startsWith("/delete/") || path.equals("/one/off") || path.startsWith("/one/on/") || path.startsWith("/set/") || path.startsWith("/road/"))) {
                 post(c, in, who, path, hs, mine);
                 return;
             }
             if (!head && !p[0].equals("GET")) { send(c, "405 Method Not Allowed", "text/plain", new byte[0], false); return; }
             List<Drive> all = drives(), pick = null;
+            List<File> sys = new ArrayList<File>();
             String file = null;
             if (path.equals("/")) {
                 say(who + " GET /");
@@ -683,26 +687,13 @@ public final class K7Logs {
             } else if (path.equals("/state")) { // 1.8.3 (approval 129)
                 send(c, "200 OK", "text/plain; charset=utf-8", state().getBytes("UTF-8"), head);
                 return;
-            } else if (path.equals("/syslog.zip")) {
-                List<File> l = sysFiles();
-                if (l.isEmpty()) { send(c, "404 Not Found", "text/plain", new byte[0], head); return; }
-                what = "K7-syslog.zip";
-                OutputStream o = zipHead(c, "K7-syslog-" + new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date()) + ".zip");
-                if (head) { o.flush(); end(c); return; }
-                sending.incrementAndGet();
-                counted = true;
-                tell = tell(c, token(query), sysSize(l), l.size());
-                say(who + " " + what + " started, " + l.size() + " files " + sysSize(l) + " bytes");
-                c.setSoTimeout(60000);
-                sysZip(new BufferedOutputStream(o, 32768), l, tell);
-                end(c);
-                if (tell != null) tell.state = 2;
-                say(who + " " + what + " sent");
-                return;
             } else if (path.equals("/new.zip")) {
                 pick = new ArrayList<Drive>();
                 for (Drive d : all) if (!d.got) pick.add(d);
-                file = pick.isEmpty() ? null : "Korea-TBT-new-" + pick.size() + "-" + pick.get(0).name + ".zip";
+                // 0.4.0 (approval 246): the system log's files come with them, all there are; or alone
+                sys = sysFiles();
+                file = !pick.isEmpty() ? "Korea-TBT-new-" + pick.size() + "-" + pick.get(0).name + ".zip"
+                        : sys.isEmpty() ? null : "Korea-TBT-syslog-" + new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date()) + ".zip";
             } else if (path.startsWith("/d/") && path.endsWith(".zip") && name(path.substring(3, path.length() - 4))) {
                 for (Drive d : all) if (d.name.equals(path.substring(3, path.length() - 4))) pick = Collections.singletonList(d);
                 file = pick == null ? null : "Korea-TBT-" + pick.get(0).name + ".zip";
@@ -718,10 +709,10 @@ public final class K7Logs {
             out(pick, 1);
             going = pick;
             File windows = path.equals("/new.zip") ? new File(dir, ".wifi-log.txt") : null;
-            tell = tell(c, token(query), size(pick, windows), pick.size());
-            say(who + " " + what + " started, " + pick.size() + " drives " + bytes + " bytes");
+            tell = tell(c, token(query), size(pick, windows) + sysSize(sys), pick.size());
+            say(who + " " + what + " started, " + pick.size() + " drives " + bytes + " bytes" + (sys.isEmpty() ? "" : ", system log " + sys.size() + " files " + sysSize(sys) + " bytes"));
             c.setSoTimeout(60000);
-            Map<String, Long> sent = zip(new BufferedOutputStream(o, 32768), pick, windows, tell);
+            Map<String, Long> sent = zip(new BufferedOutputStream(o, 32768), pick, windows, sys, tell);
             end(c);
             gotAdd(sent);
             if (tell != null) tell.state = 2; // after the list of what was fetched: the page reads it anew on this
@@ -785,15 +776,26 @@ public final class K7Logs {
         } else if (path.startsWith("/set/")) {
             r = set(path.substring(5));
             if (r[0].startsWith("404")) path = "/set";
-        } else if (path.startsWith("/syslog/")) {
-            r = syslog(path.substring(8));
-            if (r[0].startsWith("404")) path = "/syslog";
+        } else if (path.startsWith("/road/")) {
+            // the name comes as the body: it is in no log
+            byte[] b = new byte[0];
+            try {
+                int n = Integer.parseInt(hs.get("content-length"));
+                if (n > 0 && n <= 1024) new DataInputStream(in).readFully(b = new byte[n]);
+            } catch (NumberFormatException e) {
+                // none
+            }
+            r = road(path.substring(6), new String(b, "UTF-8"));
+            path = "/road";
+        } else if (path.equals("/delete-all")) {
+            int n = delete(null), logs = sysDelete();
+            r = new String[] {"200 OK", "주행 기록 " + n + "개와 시스템 로그 파일 " + logs + "개를 지웠습니다."};
         } else {
-            String one = path.equals("/delete-got") ? null : path.substring(8);
-            int n = one != null && !name(one) ? -1 : delete(one);
+            String one = path.substring(8);
+            int n = !name(one) ? -1 : delete(one);
             r = n < 0 ? new String[] {"409 Conflict", "기록 중이거나 받는 중인 기록, 또는 이미 없는 기록이라 지우지 못했습니다."} : new String[] {"200 OK", "기록 " + n + "개를 지웠습니다."};
         }
-        say(who + " POST " + (path.equals("/update") || path.equals("/one") || path.startsWith("/set") || path.startsWith("/syslog") ? path : "/delete") + ": " + r[0].substring(0, 3));
+        say(who + " POST " + (path.equals("/update") || path.equals("/one") || path.equals("/road") || path.equals("/delete-all") || path.startsWith("/set") ? path : "/delete") + ": " + r[0].substring(0, 3));
         send(c, r[0], type, r[1].getBytes("UTF-8"), false);
     }
 
@@ -889,14 +891,13 @@ public final class K7Logs {
     /** key, name, what it does, what the page says before it is turned off ("" nothing more); "0": off without a line in the file */
     static final String[][] SWITCHES = {
         {"tbt", "길안내 표시", "카플레이와 안드로이드 오토의 길안내를 계기판과 HUD에 보여 줍니다.", "계기판과 HUD에 순정 내비의 안내만 나오게 됩니다."},
-        {"tbt_map", "차 지도의 교차로 모양", "차 지도에서 읽은 옆길, 지하차도, 고가를 안내 그림에 보여 줍니다.", ""},
-        {"tbt_record", "주행 기록", "길안내를 차 안에 기록합니다. 문제를 찾을 때만 켜세요. 지나간 도로 이름과 차 위치가 남습니다.", "", "0"},
         {"tbt_lane_words", "차로를 글자로 보여 주기", "카플레이의 차로 안내를 도로 이름과 번갈아 글자로 보여 줍니다. 계기판이 차로 화살표를 그리는 차에서는 꺼도 됩니다.", ""},
-        {"tbt_lane_ahead", "전방교차로 차로 표시", "회전 전에 직진으로 지나는 교차로의 차로도 보여 줍니다. 차로를 글자로 보여 주기가 켜져 있을 때만 됩니다.", ""},
-        {"tbt_angle", "회전 각도 보내기 (AR HUD용)", "회전 그림이 떠 있는 동안 도는 각도를 나침반 값으로 보냅니다. 계기판 나침반이 이상하면 끄세요.", ""},
         {"tbt_one", "내 폰만 카플레이", "등록한 폰만 무선 카플레이에 붙습니다. 등록한 폰이 없으면 모든 폰이 붙습니다.", "모든 폰이 카플레이에 붙을 수 있게 됩니다."},
-        {"tbt_offer", "카플레이 다시 연결 요청", "무선으로 연결됐는데 45초가 지나도 카플레이 화면이 안 뜨면 한 번 더 연결을 요청합니다(최대 2번). 등록한 폰만 됩니다.", "", "0"},
-        {"tbt_side", "묶은 교차로 곁길을 순정처럼", "여러 지점이 묶인 교차로의 곁길을 순정 내비와 같은 순서로 골라 그립니다.", ""}};
+        {"tbt_offer", "카플레이 연결 돕기", "카플레이가 연결될 때 폰에서 이미 시작한 길안내를 차가 먼저 요청합니다. 등록한 폰은 45초가 지나도 카플레이 화면이 안 뜨면 다시 연결도 요청합니다(최대 2번).", "", "0"},
+        {"tbt_map", "차 지도의 교차로 모양", "차 지도에서 읽은 옆길, 지하차도, 고가를 안내 그림에 보여 줍니다.", ""},
+        {"tbt_osm", "고가와 지하차도 보충 지도", "차 지도를 읽을 수 없는 차에서, 또는 차 지도의 답이 없는 갈림길에서만 OpenStreetMap 지도로 고가와 지하차도 그림을 고릅니다. 지도 자료 © OpenStreetMap 기여자.", ""},
+        {"tbt_angle", "회전 각도 보내기 (AR HUD용)", "회전 그림이 떠 있는 동안 도는 각도를 나침반 값으로 보냅니다. 계기판 나침반이 이상하면 끄세요.", ""},
+        {"tbt_record", "문제 기록", "문제를 찾을 때만 켜세요. 끌 때까지 주행 기록(지나간 도로 이름과 차 위치, 재시동한 뒤부터)과 시스템 로그(개인정보를 가림, 바로)를 차 안에 남깁니다.", "", "0"}};
 
     /** as the apps and the recorder read it: only its own word against the default counts */
     static boolean isOn(String[] w) {
@@ -930,7 +931,6 @@ public final class K7Logs {
 
     static List<Choice> choices() {
         List<Choice> l = new ArrayList<Choice>();
-        l.add(new Choice("tbt_units", "거리 단위", "계기판과 HUD에 나오는 거리의 단위입니다.", new String[] {"차 설정 따름", "킬로미터", "마일"}, 0));
         l.add(new Choice("tbt_offset", "거리 보정", "계기판과 HUD에 나오는 남은 거리와 막대에 더하거나 뺍니다. 그림이 바뀌는 때는 그대로입니다.",
                 new String[] {"끔", "-20 m", "-10 m", "+10 m", "+20 m"}, 0)); // epp/KorSet.SHIFTS
         // the sizes are projection.carplay-aa's, which writes down its choices when it is installed; not there without that file
@@ -948,7 +948,9 @@ public final class K7Logs {
     static synchronized String[] set(String what) {
         for (String[] w : SWITCHES) {
             boolean on = what.equals(w[0] + "/1");
-            if (on || what.equals(w[0] + "/0")) return put(w[0], on ? 1 : 0, w[1] + ": " + (on ? "켰습니다. " : "껐습니다. "));
+            if (!on && !what.equals(w[0] + "/0")) continue;
+            String[] r = put(w[0], on ? 1 : 0, w[1] + ": " + (on ? "켰습니다. " : "껐습니다. "));
+            return w[0].equals("tbt_record") && r[0].startsWith("200") ? new String[] {r[0], syslog(on)} : r;
         }
         for (Choice h : choices())
             for (int i = 0; i < h.all.length; i++)
@@ -1089,7 +1091,8 @@ public final class K7Logs {
     static List<File> sysFiles() {
         List<File> l = new ArrayList<File>();
         File[] fs = SYS.listFiles();
-        if (fs != null) for (File f : fs) if (f.getName().matches("kor-[0-9]+\\.log(\\.gz)?") && f.isFile() && f.length() > 0) l.add(f);
+        if (fs != null) for (File f : fs) if (f.getName().matches("kor-[0-9]+\\.log(\\.gz)?") && f.isFile() && f.length() > 0
+                && !(f.getName().endsWith(".gz") && new File(f.getPath().substring(0, f.getPath().length() - 3)).exists())) l.add(f); // still being packed
         Collections.sort(l);
         return l;
     }
@@ -1100,75 +1103,129 @@ public final class K7Logs {
         return n;
     }
 
-    /** each as long as it is when its turn comes; one that svc/syslog.sh packed or dropped meanwhile: its packed one, or none */
-    static void sysZip(OutputStream to, List<File> l, Sent tell) throws IOException {
-        ZipOutputStream z = new ZipOutputStream(to);
-        byte[] buf = new byte[32768];
-        for (File f : l) {
-            if (!f.isFile()) f = new File(f.getPath() + ".gz");
-            InputStream in;
-            try {
-                in = new FileInputStream(f);
-            } catch (FileNotFoundException e) {
-                continue;
-            }
-            try {
-                ZipEntry e = new ZipEntry("syslog/" + f.getName());
-                e.setTime(f.lastModified());
-                z.putNextEntry(e);
-                long n = f.length();
-                for (int r; n > 0 && (r = in.read(buf, 0, (int) Math.min(buf.length, n))) > 0; n -= r) {
-                    z.write(buf, 0, r);
-                    if (tell != null) tell.done += r;
-                }
-                z.closeEntry();
-            } finally {
-                in.close();
-            }
+    /** as long as it is when its turn comes; one that svc/syslog.sh packed or dropped meanwhile: its packed one, or none */
+    private static void sysAdd(ZipOutputStream z, File f, byte[] buf, Sent tell) throws IOException {
+        if (!f.isFile()) f = new File(f.getPath() + ".gz");
+        try {
+            add(z, "syslog/" + f.getName(), f, f.length(), buf, tell);
+        } catch (FileNotFoundException e) {
+            // gone just now
         }
-        z.finish();
-        z.flush();
     }
 
-    static String[] syslog(String what) {
-        if (!BUSY.tryLock()) return new String[] {"409 Conflict", "앞의 일을 하는 중입니다. 잠시 뒤 다시 해 주세요."};
+    /** the one being written too: svc/syslog.sh begins a new one within 10 s */
+    static int sysDelete() {
+        int n = 0;
+        for (File f : sysFiles()) if (f.delete()) n++;
+        File[] old = SYS.listFiles();
+        if (old != null) for (File f : old) if (f.getName().startsWith("sys-") && f.delete()) n++; // K7 TBT 1.8.3's, not masked: never sent
+        return n;
+    }
+
+    /** the switch has just been saved: the system log goes by it at once, the drive record from the next start on. What the page says */
+    private static String syslog(boolean on) {
+        String later = " 주행 기록은 차 시동을 다시 건 뒤부터 " + (on ? "남깁니다." : "남기지 않습니다."), rc = "-1";
+        BUSY.lock();
         try {
-            return syslogNow(what);
+            if (script.length() > 0) rc = run(20, "sh", new File(new File(script).getParentFile(), "syslog.sh").getPath(), on ? "on" : "off")[1];
         } finally {
             BUSY.unlock();
         }
+        say("syslog " + (on ? "on: " : "off: ") + rc);
+        if (!on) return "문제 기록: 껐습니다. " + (rc.equals("0") ? "" : "시스템 로그는 차 시동을 다시 걸면 꺼집니다.") + later + " 남긴 파일은 그대로 있습니다.";
+        return "문제 기록: 켰습니다. " + (rc.equals("0") ? "시스템 로그를 남기기 시작했습니다." : why(rc)) + later;
     }
 
-    private static String[] syslogNow(String what) {
-        if (what.equals("delete")) {
-            int n = 0;
-            for (File f : sysFiles()) if (f.delete()) n++; // the one being written too: svc/syslog.sh begins a new one within 10 s
-            File[] old = SYS.listFiles();
-            if (old != null) for (File f : old) if (f.getName().startsWith("sys-") && f.delete()) n++; // K7 TBT 1.8.3's, not masked: never sent
-            return new String[] {"200 OK", "시스템 로그 파일 " + n + "개를 지웠습니다."};
-        }
-        boolean on = what.equals("on");
-        if (!on && !what.equals("off")) return new String[] {"404 Not Found", "없는 기능입니다."};
-        if (script.length() == 0) return new String[] {"409 Conflict", "이 설치에서는 시스템 로그를 쓸 수 없습니다."};
-        String rc = run(20, "sh", new File(new File(script).getParentFile(), "syslog.sh").getPath(), what)[1];
-        say("syslog " + what + ": " + rc);
-        if (rc.equals("4")) return new String[] {"507 Insufficient Storage", "차의 저장 공간이 모자라 켜지 않았습니다."};
-        if (rc.equals("3")) return new String[] {"409 Conflict", "개인정보 가리기가 이 차에서 되지 않아 켜지 않았습니다."};
-        if (!rc.equals("0")) return new String[] {"500 Internal Server Error", on ? "시스템 로그를 켜지 못했습니다." : "시스템 로그를 끄지 못했습니다."};
-        return new String[] {"200 OK", on ? "시스템 로그를 켰습니다. 이번을 포함해 시동 3번 동안 남기고 저절로 꺼집니다." : "시스템 로그를 껐습니다. 남긴 파일은 그대로 있습니다."};
+    private static String why(String rc) {
+        return rc.equals("4") ? "차의 저장 공간이 모자라 시스템 로그는 남기지 않습니다."
+                : rc.equals("3") ? "개인정보 가리기가 이 차에서 되지 않아 시스템 로그는 남기지 않습니다." : "시스템 로그를 켜지 못했습니다. 차 시동을 다시 걸면 다시 켭니다.";
     }
 
+    /** the records' part of the page: whether they are on, and the system log. The drives stand above it */
     static String sysPart() {
         List<File> l = sysFiles();
-        boolean on = new File(SYS, ".on").exists();
+        boolean on = "1".equals(setting("tbt_record"));
+        String no = value(new File(SYS, ".why"));
         StringBuilder b = new StringBuilder("<div id=x><p><b>상태</b></p><p class=s id=st style='white-space:pre-line'>읽는 중입니다</p></div>");
-        b.append("<div id=y><p><b>시스템 로그</b>").append(on ? "<span class='t f'>켜짐</span>" : "<span class=t>꺼짐</span>")
-                .append("</p><p class=s>문제를 찾을 때만 켜세요. 폰 연결과 길안내에 쓰이는 프로그램의 로그만 50 MB까지 남기고, 켠 뒤 시동 3번이 지나면 저절로 꺼집니다. 기기 주소, 폰 이름, 전화번호, 위치, 도로 이름은 가린 뒤 저장하지만 빠진 것이 있을 수 있으니 공개된 곳이나 GitHub에 올리지 마세요.</p>")
-                .append("<p class=s>").append(l.isEmpty() ? "남긴 로그가 없습니다." : "파일 " + l.size() + "개, " + mb(sysSize(l))).append("</p>")
-                .append("<button class=w onclick=\"sys('").append(on ? "off','시스템 로그를 끌까요?" : "on','시스템 로그를 켤까요?").append("')\">").append(on ? "끄기" : "켜기").append("</button>");
-        if (!l.isEmpty())
-            b.append("<a class=b href='/syslog.zip' onclick='dl(this)'>시스템 로그 받기</a><button class=w onclick=\"sys('delete','남긴 시스템 로그를 모두 지울까요? 되살릴 수 없습니다.')\">시스템 로그 삭제</button>");
-        return b.append("</div>").toString();
+        b.append("<div id=y><p><b>문제 기록</b>").append(on ? "<span class='t f'>켜짐</span>" : "<span class=t>꺼짐</span>")
+                .append("</p><p class=s>문제를 찾을 때만 위 설정에서 켜세요. 끌 때까지 주행 기록(150 MB까지)과 시스템 로그(50 MB까지)를 차 안에 남깁니다. 시스템 로그는 기기 주소, 폰 이름, 전화번호, 위치, 도로 이름을 가린 뒤 저장하지만 빠진 것이 있을 수 있으니 공개된 곳이나 GitHub에 올리지 마세요.</p>");
+        if (on && no.length() > 0) b.append("<p class=s>").append(why(no)).append("</p>");
+        return b.append("<p class=s>").append(l.isEmpty() ? "남긴 시스템 로그가 없습니다." : "시스템 로그 " + l.size() + "개, " + mb(sysSize(l)) + ". 기록 받기에 함께 들어 있습니다.").append("</p></div>").toString();
+    }
+
+    /** a small file's one line, "" without it */
+    private static String value(File f) {
+        try {
+            return first(f).trim();
+        } catch (IOException e) {
+            return "";
+        }
+    }
+
+    // ---- 0.4.0 (approval 237): roads that count as an urban expressway for the distance at which the near picture comes up (epp/KorRoads reads the file)
+
+    static final String ROADS = System.getProperty("k7.roads", "/data/nemesis/epp/tbt-roads");
+    static final int ROADS_MOST = 20, ROAD_LONGEST = 40;
+
+    static List<String> roads() {
+        List<String> l = new ArrayList<String>();
+        try {
+            BufferedReader r = new BufferedReader(new InputStreamReader(new FileInputStream(ROADS), "UTF-8"));
+            try {
+                for (String s; (s = r.readLine()) != null && l.size() < ROADS_MOST; ) if (s.trim().length() > 0) l.add(s.trim());
+            } finally {
+                r.close();
+            }
+        } catch (IOException e) {
+            // none yet
+        }
+        return l;
+    }
+
+    /** a name as it is compared: without blanks */
+    private static String bare(String n) {
+        return n.replaceAll("\\s+", "");
+    }
+
+    static synchronized String[] road(String what, String name) throws IOException {
+        name = name.replaceAll("[\\p{Cntrl}\\s]+", " ").trim();
+        List<String> l = roads();
+        int at = -1;
+        for (int i = 0; i < l.size(); i++) if (bare(l.get(i)).equals(bare(name))) at = i;
+        if (what.equals("add")) {
+            if (name.length() < 2 || name.length() > ROAD_LONGEST) return new String[] {"409 Conflict", "길 이름을 2자에서 " + ROAD_LONGEST + "자까지 적어 주세요."};
+            if (at >= 0) return new String[] {"409 Conflict", "이미 등록한 길입니다."};
+            if (l.size() >= ROADS_MOST) return new String[] {"409 Conflict", "길은 " + ROADS_MOST + "개까지 등록할 수 있습니다."};
+            l.add(name);
+        } else if (what.equals("remove")) {
+            if (at < 0) return new String[] {"409 Conflict", "이미 없는 길입니다. 화면을 새로 고쳐 주세요."};
+            l.remove(at);
+        } else return new String[] {"404 Not Found", "없는 기능입니다."};
+        File f = new File(ROADS), t = new File(ROADS + ".new");
+        StringBuilder b = new StringBuilder();
+        for (String s : l) b.append(s).append('\n');
+        try {
+            FileOutputStream o = new FileOutputStream(t);
+            try {
+                o.write(b.toString().getBytes("UTF-8"));
+                o.getFD().sync();
+            } finally {
+                o.close();
+            }
+            if (!t.setReadable(true, false) || !t.renameTo(f)) throw new IOException("not put in place");
+        } catch (IOException e) {
+            t.delete();
+            say("road: not saved");
+            return new String[] {"500 Internal Server Error", "저장하지 못했습니다."};
+        }
+        return new String[] {"200 OK", (what.equals("add") ? "등록했습니다." : "뺐습니다.") + " 차 시동을 다시 건 뒤부터 적용됩니다."};
+    }
+
+    static String roadPart() {
+        StringBuilder b = new StringBuilder("<div id=r><p><b>자동차전용도로 이름</b></p><p class=s>차 지도가 일반 도로로 아는 자동차전용도로의 이름을 적어 두면, 그 길의 회전 그림이 도시고속도로처럼 550 m 앞에서 뜹니다(일반 도로는 350 m). 차 지도의 이름과 같아야 하고, 띄어쓰기는 보지 않습니다. 이름은 이 차 안에만 남습니다. 차 시동을 다시 건 뒤부터 적용됩니다.</p><ul>");
+        for (String n : roads())
+            b.append("<li><span>").append(esc(n)).append("</span><button data-n=\"").append(esc(n).replace("\"", "&quot;")).append("\" onclick='road(\"remove\",this.getAttribute(\"data-n\"))'>빼기</button></li>");
+        return b.append("</ul><input id=rn maxlength=").append(ROAD_LONGEST).append(" placeholder='길 이름'><button class=w onclick='road(\"add\",$(\"rn\").value)'>등록</button></div>").toString();
     }
 
     static String line(InputStream in) throws IOException {
@@ -1288,9 +1345,14 @@ public final class K7Logs {
     }
 
     static String page(List<Drive> all) {
-        int fresh = 0, done = 0;
+        int fresh = 0, may = 0, lost = 0; // may, lost: what can be deleted, and of that what was not fetched yet
         long bytes = 0;
-        for (Drive d : all) if (!d.got) { fresh++; bytes += d.size; } else if (!d.keep) done++;
+        for (Drive d : all) {
+            if (!d.got) { fresh++; bytes += d.size; }
+            if (!d.keep) { may++; if (!d.got) lost++; }
+        }
+        List<File> sys = sysFiles();
+        String log = "시스템 로그 " + mb(sysSize(sys));
         long m = Math.max(1, (left + 59) / 60);
         StringBuilder b = new StringBuilder("<!doctype html><html lang=ko><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
                 + "<title>Korea TBT</title><style>:root{color-scheme:light dark}body{font:17px -apple-system,sans-serif;margin:28px 18px;line-height:1.5}"
@@ -1300,15 +1362,16 @@ public final class K7Logs {
                 + "li a{padding:8px 14px;border-radius:10px;border:1px solid #0a5fd0;color:#0a5fd0;text-decoration:none;white-space:nowrap}"
                 + ".t{font-size:13px;border-radius:6px;padding:1px 7px;margin-left:6px;background:#8883}.t.f{background:#0a5fd0;color:#fff}"
                 + "button{font:inherit;padding:8px 14px;border-radius:10px;border:1px solid #c33;color:#c33;background:none;white-space:nowrap}li div{display:flex;gap:8px}"
-                + "button.w{display:block;width:100%;padding:12px;margin:0 0 18px}#u,#o,#w,#x,#y{border-top:1px solid #8884;margin-top:22px;padding-top:8px}#u button,#o button,#w button,#y button{border-color:#0a5fd0;color:#0a5fd0;margin-top:10px}"
-                + "#w li button{margin-top:0}select{font:inherit;padding:8px;border-radius:10px;max-width:45%}"
+                + "button.w{display:block;width:100%;padding:12px;margin:0 0 18px}#u,#o,#w,#x,#y,#r{border-top:1px solid #8884;margin-top:22px;padding-top:8px}#u button,#o button,#w button,#r button{border-color:#0a5fd0;color:#0a5fd0;margin-top:10px}"
+                + "#w li button{margin-top:0}#r li button{margin-top:0}input{font:inherit;padding:8px;border-radius:10px;border:1px solid #8888;width:100%;box-sizing:border-box}select{font:inherit;padding:8px;border-radius:10px;max-width:45%}"
                 + "#k{display:none;position:fixed;left:0;right:0;top:0;z-index:9;padding:14px 18px;padding-top:max(14px,env(safe-area-inset-top));background:#0a5fd0;color:#fff;box-shadow:0 2px 10px #0006}"
                 + "#k.ok{background:#1a7f37}#k.bad{background:#c33}#k b{display:block;font-size:24px}#k span{font-size:15px}#k i{display:block;height:6px;border-radius:3px;background:#fff;margin-top:8px;width:0}</style><div id=k></div>"
                 + "<h1>Korea TBT</h1><p class=s>약 ").append(m).append("분 뒤 닫힙니다. 받는 중인 파일은 끝까지 받습니다.</p><p class=s>").append(status()).append("</p>");
         b.append("<div id=l>"); // 1.7.5.1 (approval 90): this part is read anew when a zip was sent whole
         if (all.isEmpty()) b.append("<p>차 안에 주행 기록이 없습니다.</p>");
-        else if (fresh > 0) b.append("<a class=b href='/new.zip' onclick='dl(this)'>안 받은 기록 모두 받기 (").append(fresh).append("개, ").append(mb(bytes)).append(")</a>");
-        else b.append("<a class='b n'>안 받은 기록이 없습니다</a>");
+        if (fresh > 0) b.append("<a class=b href='/new.zip' onclick='dl(this)'>안 받은 기록 모두 받기 (").append(fresh).append("개, ").append(mb(bytes)).append(sys.isEmpty() ? "" : " + " + log).append(")</a>");
+        else if (!sys.isEmpty()) b.append("<a class=b href='/new.zip' onclick='dl(this)'>").append(log).append(" 받기</a>");
+        else if (!all.isEmpty()) b.append("<a class='b n'>안 받은 기록이 없습니다</a>");
         b.append("<ul>");
         for (Drive d : all) {
             b.append("<li><span>").append(shown(d.name)).append(d.open ? "<span class=t>기록 중</span>" : "").append(d.got ? "<span class=t>받음</span>" : "<span class='t f'>새 기록</span>")
@@ -1317,10 +1380,11 @@ public final class K7Logs {
                     .append(d.keep ? "" : "<button onclick=\"del('" + d.name + "','" + shown(d.name) + "'," + d.got + ")\">삭제</button>").append("</div></li>");
         }
         b.append("</ul>");
-        if (done > 0) b.append("<button class=w onclick='delGot(").append(done).append(")'>받은 기록 모두 삭제 (").append(done).append("개)</button>");
+        if (may > 0 || !sys.isEmpty()) b.append("<button class=w onclick='delAll(").append(lost).append(")'>기록 모두 지우기 (주행 ").append(may).append("개, ").append(log).append(")</button>");
         b.append("</div>");
         b.append(onePart());
         b.append(switchPart());
+        b.append(roadPart());
         b.append(sysPart());
         String no = closed();
         b.append("<div id=u><p><b>업데이트 올리기</b></p>");
@@ -1339,12 +1403,12 @@ public final class K7Logs {
             + "x.onload=function(){(x.status==200?ok:bad)(x.responseText)};x.onerror=function(){bad('차와 연결이 끊겼습니다. 화면을 새로 고쳐 주세요.')};x.send(b)}"
             + "function gone(t){alert(t);location.reload()}"
             + "function del(n,s,g){if(confirm(s+' 기록을 차에서 지울까요? '+(g?'':'아직 받지 않은 기록입니다. ')+'지우면 되살릴 수 없습니다.'))post('/delete/'+n,null,gone,gone)}"
-            + "function delGot(n){if(confirm('받은 기록 '+n+'개를 차에서 모두 지울까요? 지우면 되살릴 수 없습니다.'))post('/delete-got',null,gone,gone)}"
+            + "function delAll(n){if(confirm('주행 기록과 시스템 로그를 차에서 모두 지울까요? '+(n?'아직 받지 않은 주행 기록이 '+n+'개 있습니다. ':'')+'지우면 되살릴 수 없습니다.'))post('/delete-all',null,gone,gone)}"
             + "function one(w){if(confirm(w=='off'?'등록을 해제할까요? 모든 폰이 카플레이에 붙을 수 있게 됩니다.':'지금 연결된 폰만 카플레이에 붙게 할까요? 다른 폰은 음악과 통화만 됩니다.'))post('/one/'+w,null,gone,gone)}"
             + "function sw(w,q){if(confirm(q))post('/set/'+w,null,gone,gone)}"
             // 1.8.3 (approvals 127, 129)
             + "function ch(s,k,n){if(confirm(n+': '+s.options[s.selectedIndex].text+'. 바꿀까요?'))post('/set/'+k+'/'+s.value,null,gone,gone);else s.value=s.getAttribute('data-v')}"
-            + "function sys(w,q){if(confirm(q))post('/syslog/'+w,null,gone,gone)}"
+            + "function road(w,n){n=n.trim();if(n&&(w=='add'||confirm(n+' 이름을 뺄까요?')))post('/road/'+w,n,gone,gone)}"
             + "(function(){var x=new XMLHttpRequest();x.open('GET','/state');x.timeout=25000;x.onload=function(){$('st').textContent=x.status==200?x.responseText:'상태를 읽지 못했습니다.'};"
             + "x.onerror=x.ontimeout=function(){$('st').textContent='상태를 읽지 못했습니다.'};x.send()})();"
             + "function busy(b){if($('go'))$('go').disabled=$('f').disabled=b}"
@@ -1368,7 +1432,7 @@ public final class K7Logs {
             + "if(x.status!=200||s=='0'){if(idle<120){if(idle==5)bar('','받기를 기다리는 중입니다','Safari가 물으면 다운로드를 눌러 주세요.',-1);watch(t,n,0,br,idle+1)}else $('k').style.display='none';return}"
             + "var q=p[2]>0?Math.min(100,Math.floor(p[1]*100/p[2])):0;"
             + "if(s=='1'){bar('','보내는 중 '+q+'%',mb(+p[1])+' / '+mb(+p[2])+' (압축 전 크기)',q);watch(t,n,0,0,idle)}"
-            + "else if(s=='2'){bar('ok','전송 완료','차가 기록 '+p[3]+'개('+mb(+p[2])+')를 끝까지 보냈습니다. 아이폰에 저장됐는지는 Safari의 다운로드 목록에서 확인해 주세요. 누르면 닫힙니다.',-1);fresh()}"
+            + "else if(s=='2'){bar('ok','전송 완료','차가 '+(+p[3]?'주행 기록 '+p[3]+'개':'시스템 로그')+'('+mb(+p[2])+')를 끝까지 보냈습니다. 아이폰에 저장됐는지는 Safari의 다운로드 목록에서 확인해 주세요. 누르면 닫힙니다.',-1);fresh()}"
             + "else{if(br>=2)bar('bad','전송이 끊겼습니다','다시 받아 주세요. 누르면 닫힙니다.',-1);if(br<30)watch(t,n,0,br+1,idle)}};"
             + "x.onerror=x.ontimeout=function(){if(n!=N)return;if(fail<3)watch(t,n,fail+1,br,idle);"
             + "else bar('bad','차와 연결이 끊겼습니다','전송이 끝났는지 확인하지 못했습니다. Safari의 다운로드 목록에서 확인해 주세요. 누르면 닫힙니다.',-1)};x.send()},1000)}"

@@ -5,21 +5,6 @@ t=open(P,encoding='utf-8',newline='').read()
 def once(a,b):
     global t
     assert t.count(a)==1,(t.count(a),a); t=t.replace(a,b)
-# 0.0.1 (approval 132): which route the car's own navigation follows (sOwnRoute) by two places in the function of the K7's stock app (V039), not by
-# the function whole as an override: the same dex comes out, and no code of the maker is in the package
-once("""K postMessage(IIILjava/lang/String;)V
-M 89766c1dc386a1e5 0 2
-H 466 466 464 468 fc27fc979f3ff87e 2
-const/4 v2, 0x1
-sput-boolean v2, Lcom/mnsoft/navi/b/i;->sOwnRoute:Z
-H 553 553 551 555 3798a29f2b22d2af 2
-""","""K postMessage(IIILjava/lang/String;)V
-M 9cc8a00c36b6ff6f 0 2
-H 410 410 408 412 685deb8f41d517d9 2
-const/4 v2, 0x1
-sput-boolean v2, Lcom/mnsoft/navi/b/i;->sOwnRoute:Z
-H 522 522 520 524 95c2f78b986880b4 2
-""")
 K='Lepp/Stock;'
 g='invoke-static {}, Lcom/mnsoft/navi/b/i;->projectionRoute()Z\nmove-result v0\n'
 once('H 1 1 0 3 d6aea27516bfcfed 19\n'+g,'H 1 1 0 3 d6aea27516bfcfed 22\n'+g+'invoke-static {v0}, %s->phone(Z)Z\nmove-result v0\ninvoke-static/range {p0 .. p4}, %s->data(I[I[D[Ljava/lang/String;[B)V\n'%(K,K))
@@ -37,4 +22,11 @@ for f in sorted(glob.glob(D+'/stk/smali/epp/*.smali')):
     z+='N Lepp/%s; epp/%s %d\n%s\n'%(b[:-6],b,c.count('\n')+1,c)
 once('N Lepp/Gate; ',z+'N Lepp/Gate; ')
 once('R Lepp/Gate; ROUND','R %s bytes([BI)V\nR %s data(I[I[D[Ljava/lang/String;[B)V\nR %s frame([BI)V\nR %s inside(I[I)V\nR %s phone(Z)Z\nR Lcom/mnsoft/navi/NativeCall; getCurrentContext()Landroid/content/Context;\nR Lcom/mnsoft/navi/NativeCall; sendClusterData(I[I[D[Ljava/lang/String;[B)V\nR Lepp/Gate; ROUND'%(K,K,K,K,K))
+# 0.4.0 (approval 243): which route the car's own navigation follows comes from epp/Stock's receiver: the stock's postMessage, where xwtk's patch sets it
+# and which other cars have in another form, stays as it is
+i=t.index('K postMessage('); j=t.index('K sendClusterParser(',i); t=t[:i]+t[j:]
+once('F sOwnRoute:Z 1\n.field public static volatile sOwnRoute:Z\n','')
+once('R Lcom/mnsoft/navi/b/i; sOwnRoute:Z\n','R Lepp/Stock; own:Z\n')
+t=t.replace('Lcom/mnsoft/navi/b/i;->sOwnRoute:Z','Lepp/Stock;->own:Z')
+assert 'sOwnRoute' not in t and 'postMessage' not in t
 open(P,'w',encoding='utf-8',newline='').write(t)

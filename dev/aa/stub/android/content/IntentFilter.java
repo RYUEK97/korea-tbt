@@ -1,1 +1,1 @@
-package android.content;public class IntentFilter{public String a;public IntentFilter(String a){this.a=a;}}
+package android.content;public class IntentFilter{public String a;public IntentFilter(String a){this.a=a;}public java.util.List<String> more=new java.util.ArrayList<String>();public void addAction(String b){more.add(b);}}

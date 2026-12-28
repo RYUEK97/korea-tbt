@@ -51,7 +51,7 @@ public class V173{static int bad;static long t=9000000;static int hold=-1;static
   dest(24,"집");stop(400);r=up(3,2,250,1,"새길",20);ck("   another guidance 0.02 s after the 3: its turn at once",r[0]!=3&&KorTbt.far!=3,s(r));
 
   System.out.println("-- 81 the lanes of a crossroad passed straight before the turn");
-  KorLanes.aheadOn=Boolean.TRUE;fresh();btw=0;for(int d=300;d>=200;d-=10)r=up(20,2,d,1,"가운대로",1000);
+  KorLanes.wordsOn=Boolean.TRUE;fresh();btw=0;for(int d=300;d>=200;d-=10)r=up(20,2,d,1,"가운대로",1000);
   ck("a right turn, near picture up",r[3]>0&&KorTbt.on,s(r));
   // lane set 5: left-turn lane, two straight lanes to take, a right-turn lane
   KorLanes.begin();KorLanes.one(0,new int[]{-90},null);KorLanes.one(2,new int[]{0},null);KorLanes.one(2,new int[]{0},null);KorLanes.one(0,new int[]{90},null);KorLanes.end(5);
@@ -71,9 +71,9 @@ public class V173{static int bad;static long t=9000000;static int hold=-1;static
   KorLanes.begin();KorLanes.one(2,new int[]{0},null);KorLanes.one(2,new int[]{0},null);KorLanes.end(9);KorTbt.junction(c,true,9);
   n2=KorLanes.say("가운대로",t0+25200);ck("   all lanes to take: no words",n2.equals("가운대로"),n2);
   // the switch
-  KorLanes.aheadOn=Boolean.FALSE;KorTbt.junction(c,true,5);n2=KorLanes.say("가운대로",t0+32200);ck("81 switch off: no words for the junction ahead (as until 1.7.2.2)",n2.equals("가운대로"),n2);
-  KorTbt.junction(c,true,6);n2=KorLanes.say("가운대로",t0+39200);ck("   switch off: the turn's own lanes still shown",n2.equals("우회전 3차로"),n2);
-  KorLanes.aheadOn=Boolean.TRUE;
+  KorLanes.wordsOn=Boolean.FALSE;KorTbt.junction(c,true,5);n2=KorLanes.say("가운대로",t0+32200);ck("247 lane words off: none for the junction ahead",n2.equals("가운대로"),n2);
+  KorTbt.junction(c,true,6);n2=KorLanes.say("가운대로",t0+39200);ck("   nor for the turn's own",n2.equals("가운대로"),n2);
+  KorLanes.wordsOn=Boolean.TRUE;
   // a keep right (14) with the leftmost lane straight on to take (K7): the junction ahead
   KorLanes.begin();KorLanes.one(2,new int[]{0},null);KorLanes.one(0,new int[]{90},null);KorLanes.end(10);
   ck("   keep right, the left lane straight on to take: the junction ahead",!KorLanes.fits(14,10)&&KorLanes.through(10),"fits "+KorLanes.fits(14,10));

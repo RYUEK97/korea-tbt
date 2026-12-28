@@ -42,7 +42,7 @@ public class V164{static int bad;static long t=9000000;static Intent ask;
   System.out.println("-- B3: rest areas");
   icon=65;
   t+=20000;f=run(idx+=3,3,1400,8,0,2,0,2,700,"가나휴게소");ck("rest area, the car on a motorway (0, link 2), road into it the same at 700 m: from 1050 m (1.6.3: 650 m)",fi("nearD")==1050&&f<=1050&&f>1040&&KorTbt.far==183,"from "+f+" m far "+KorTbt.far+", "+st());
-  t+=20000;f=run(idx+=3,3,1400,8,0,2,0,5,700,"가나휴게소");ck("the same but the map calls the road into it a slip road (0, link 5) at 700 m: down to 350 m as the map says (on hold until a drive)",fi("nearD")==350&&f<=1050&&f>1040,"from "+f+" m, "+st());
+  t+=20000;f=run(idx+=3,3,1400,8,0,2,0,5,700,"가나휴게소");ck("the same but the map calls the road into it a slip road (0, link 5) at 700 m: the picture that is up stays by its own distance (235)",fi("nearD")==1050&&f<=1050&&f>1040,"from "+f+" m, "+st());
   t+=20000;f=run(idx+=3,3,1400,8,0,5,-1,-1,0,"가나휴게소");ck("rest area, the car on a motorway's slip road, nothing more told: 350 m",fi("nearD")==350&&f<=350,"from "+f+" m, "+st());
   t+=20000;f=run(idx+=3,3,1400,8,2,0,2,0,700,"가나휴게소");ck("rest area beside an ordinary road (2): 350 m as until now",fi("nearD")==350&&f<=350&&f>340,"from "+f+" m, "+st());
   t+=20000;up(idx+=3,3,1199,"가나휴게소",1000);ck("a rest area is asked of the map from 1200 m, as a toll gate (1.6.3: 650 m)",id()!=0,"asked "+(id()!=0));

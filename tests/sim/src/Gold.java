@@ -31,9 +31,9 @@ public class Gold{static StringBuilder out;static List<Intent> asks=new ArrayLis
   BroadcastReceiver b=Context.all.get("epp.tbt.MAPR");if(b!=null){say("answer"+x(i));b.onReceive(c,i);}}
  static void drive(int no)throws Exception{r=new Random(7700+no);
   // the settings as a file, each read anew
-  File f=new File(System.getProperty("eppdir"),"settings");f.getParentFile().mkdirs();String s="other=1\n";if(n(3)>0)s+="tbt_record=1\n";if(n(3)==0)s+="tbt_offset="+n(7)+"\n";if(n(4)==0)s+="tbt_angle="+n(2)+"\n";if(n(4)==0)s+="tbt_lane_words="+n(2)+"\n";if(n(3)==0)s+="tbt_lane_ahead="+n(2)+"\n";
+  File f=new File(System.getProperty("eppdir"),"settings");f.getParentFile().mkdirs();String s="other=1\n";if(n(3)>0)s+="tbt_record=1\n";if(n(3)==0)s+="tbt_offset="+n(7)+"\n";if(n(4)==0)s+="tbt_angle="+n(2)+"\n";if(n(4)==0)s+="tbt_lane_words="+n(2)+"\n";if(n(3)==0)n(2);
   s+="tbt_offset=1\ntbt_record=0\n";java.nio.file.Files.write(f.toPath(),s.getBytes(StandardCharsets.UTF_8));say(s);
-  set(KorSet.class,"shift",null);set(KorSet.class,"angle",null);set(KorTbt.class,"places",null);set(KorLanes.class,"aheadOn",null);set(KorLanes.class,"wordsOn",null);say("angle "+KorSet.angle()+" shift "+KorSet.shift(100)+" "+KorSet.shift(5)+" "+KorSet.shift(0)+" ahead "+KorLanes.aheadOn());
+  set(KorSet.class,"shift",null);set(KorSet.class,"angle",null);set(KorTbt.class,"places",null);set(KorLanes.class,"wordsOn",null);say("angle "+KorSet.angle()+" shift "+KorSet.shift(100)+" "+KorSet.shift(5)+" "+KorSet.shift(0)+" ahead "+KorLanes.wordsOn());
   KorTbt.end(c);KorLanes.clear();SimClock.sleep(n(2)==0?1500:30000);if(n(2)==0)KorTbt.heading(n(50)-1);else set(KorTbt.class,"heading",-1);
   List<T> list=new ArrayList<>();int idx=n(3);for(int i=0;i<7;i++){list.add(turn(idx));idx+=1+n(3);}
   double m=list.get(0).dist,v=one(30,50,70,100)/3.6;int unit=one(2,2,2,0,1,3,4),lane=-1,quiet=0;double sum=0;for(T t:list)sum+=t.dist;Intent due=null;int wait=0;

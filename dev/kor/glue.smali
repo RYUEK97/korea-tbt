@@ -49,6 +49,12 @@
 
     invoke-static {v0}, Lepp/KorTbt;->between(I)V
 
+    invoke-static {p3}, Lcom/daudio/app/dipo/e/c;->count(Lcom/daudio/app/dipo/e/c;)I
+
+    move-result v0
+
+    invoke-static {v0}, Lepp/KorTbt;->list(I)V
+
     invoke-static {p3}, Lcom/daudio/app/dipo/e/c;->g(Lcom/daudio/app/dipo/e/c;)I
 
     move-result v0
