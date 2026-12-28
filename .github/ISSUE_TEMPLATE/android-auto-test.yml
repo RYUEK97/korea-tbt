@@ -21,7 +21,7 @@ body:
     id: version
     attributes:
       label: "Korea TBT 버전"
-      placeholder: "예) 0.3.4"
+      placeholder: "예) 0.4.0"
     validations:
       required: true
   - type: dropdown
@@ -55,7 +55,7 @@ body:
     id: app
     attributes:
       label: "달린 내비 앱과 출발 시각"
-      description: "주행 기록에는 앱 이름이 남지 않습니다. 앱마다 적어 주세요."
+      description: "주행 기록에 앱 이름이 남지 않을 수 있습니다. 앱마다 적어 주세요."
       placeholder: "예) 네이버 지도 14:10, 카카오내비 15:30"
     validations:
       required: true
