@@ -165,10 +165,13 @@ a_='invoke-static {}, Lepp/Gate;->tbt()Z\nmove-result v0\nif-nez v0, :epp_tbt_on
 b_='instance-of v0, p2, '+c_+'\nif-eqz v0, :epp_off\nmove-object v0, p2\ncheck-cast v0, '+c_+'\ninvoke-static {v0}, '+c_+'->a('+c_+')I\nmove-result v0\nif-eqz v0, :epp_none\n'\
  'iget-boolean v0, p0, Lcom/daudio/app/dipo/e/u;->mSess:Z\nif-eqz v0, :epp_off\nconst/4 v0, 0x1\ngoto :epp_say\n:epp_none\nconst/4 v0, 0x0\n:epp_say\n'+g_%'v0'+':epp_off\n'
 once('H 1 1 0 3 2b4d0f525ace41fe 5\n'+a_,'H 1 1 0 3 2b4d0f525ace41fe %d\n'%(5+b_.count('\n'))+a_+b_)
-once('H 2 2 0 4 fbe8545b32dcf240 4\n','H 2 2 0 4 fbe8545b32dcf240 6\n'); once('->nS()V\n:disc_out\n','->nS()V\n:disc_out\nconst/4 v0, 0x0\n'+g_%'v0')
+once('H 2 2 0 4 fbe8545b32dcf240 4\n','H 2 2 0 4 fbe8545b32dcf240 5\n'); once('->nS()V\n:disc_out\n','->nS()V\n:disc_out\ninvoke-static {}, Lepp/KorTbt;->gone()V\n')
 
-# 0.4.0 (approval 241): every update of the phone's route tells epp/KorOneAsk its state first, before the session is looked at
-once('H 46 46 44 48 3ccd277116bf6676 2\nif-nez v3, :route_live\n','H 46 46 44 48 3ccd277116bf6676 3\ninvoke-static {v3}, Lepp/KorOneAsk;->heard(I)V\nif-nez v3, :route_live\n')
+# 1.0.0 (approval 272): where the app asks the phone for its guidance (e/b.M, turnByTurn went on; projection.turn-by-turn took its nR out there): KorTbt.asks
+once('H 27 28 25 30 e9e756320bbfaeae 0\n','H 27 28 25 30 e9e756320bbfaeae 1\ninvoke-static {}, Lepp/KorTbt;->asks()V\n')
+once('R Lepp/KorTbt; guiding(Z)V\n','R Lepp/KorTbt; asks()V\nR Lepp/KorTbt; gone()V\nR Lepp/KorTbt; guiding(Z)V\nR Lepp/KorTbt; kind(III)I\n')
+# 1.0.0 (approval 271): a turn without a kind but with an angle, at a plain junction
+redo('aheadIcon(IIII)I',lambda b:one(b,'    .registers 6\n\n','    .registers 6\n\n    invoke-static {p0, p2, p3}, Lepp/KorTbt;->kind(III)I\n\n    move-result p0\n\n'))
 
 # ---- the road's name on its way to the cluster: one more hunk in a(Integer, Object), before the instruction 1003 that hands the name to
 # updateTPCrossroadName. Its number and the hash of the instructions around it are the K7's stock app's (V039), as NEMESIS's porter counts them

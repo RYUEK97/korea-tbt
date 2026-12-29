@@ -21,7 +21,6 @@ import java.io.File;
  * Approval 92 (1.7.6, 1.7.7: this package asked the phone for the song on wireless CarPlay, e/b.korSong) is out since 1.7.7.1 (approval
  * 93): projection.carplay-aa 1.0.24 does it itself (e/b.nemNowPlaying), to be installed before this version.
  * Log tag EPP-ONE, numbers only: no phone's name or address, also not from an exception (0.1.1, approval 192: in the drive record, too).
- * 0.4.0 (approval 241), the car asks for the phone's guidance by itself after each link: KorOneAsk.
  * 0.3.2 (approval 226), CarPlay offered again when it does not come up: KorOneOffer.
  * 1.7.7 (approval 94): the phone written down is written and cleared by the wireless link (comp 5) alone.
  */
@@ -100,13 +99,12 @@ public final class KorOne implements HfDeviceBTCMManager.BTCMServiceListener, Ru
 
     /** e/a.connected: the iAP2 link is up; comp 5 the wireless one, addr its phone, b the app's iAP2 object */
     public static void connected(com.daudio.app.dipo.e.b b, int comp, String addr) {
-        if (!guard(comp, addr)) KorOneAsk.connected(b, comp);
+        guard(comp, addr);
         KorOneOffer.connected(b, comp, addr);
     }
 
     /** e/a.disconnected */
     public static void disconnected(int comp) {
-        KorOneAsk.disconnected(comp);
         try {
             if (comp != COMP) return; // 1.7.7 (approval 94): only the wireless link going clears the phone that has it
             Context c = DipoService.bC();

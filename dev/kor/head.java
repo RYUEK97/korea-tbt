@@ -1158,7 +1158,6 @@ public final class KorTbt {
         flagNo++;
         flagCluster = null;
         hold(flagContext, 0);
-        KorOneAsk.holdAgain();
         flagContext = null;
         Log.i("EPP-TBT", "arrived: flag gives way");
     }
@@ -1192,7 +1191,7 @@ public final class KorTbt {
     }
 
     /** tells the car's own navigation (epp/Stock) to hold its frames back for so long, 0: no longer */
-    static void hold(Context c, int ms) {
+    private static void hold(Context c, int ms) {
         try {
             if (c == null) return;
             Intent i = new Intent(HOLD);
@@ -1231,11 +1230,41 @@ public final class KorTbt {
     private static int told = -1;
 
     /**
+     * 1.0.0 (approval 272): the phone says that it guides (turnByTurn; the app asks for its guidance, e/b.M), but sends none (K7: a guidance
+     * begun before CarPlay was connected). When it then says that it has stopped (e/b.N calls e/u.nS) no "guidance 0" can come, as there was no 1: "no
+     * guidance came" stands for it, by which svc/record.sh opens the page for the phone as after a guidance. Not for less than NONE_MS, and
+     * not when the link goes (gone). asksAt: since when, -1 not, or its guidance has come
+     */
+    private static final long NONE_MS = 10000;
+    private static long asksAt = -1;
+
+    public static synchronized void asks() {
+        asks(System.nanoTime() / 1000000L);
+    }
+
+    static void asks(long now) {
+        if (told != 1 && asksAt < 0) asksAt = now;
+    }
+
+    /** the link has gone (e/u.disconnected) */
+    public static synchronized void gone() {
+        asksAt = -1;
+        guiding(false);
+    }
+
+    /**
      * 0.3.0 (approval 195): "guidance 0/1" as the phone's guidance begins and ends (e/u.nR and nS), as epp/KorNavi does for Android Auto: with the
      * drive recorder off svc/record.sh goes by this line alone and need not read the app's own ones. 0.3.1 (approval 223): with the guidance
      * switched off (tbt=0), where neither runs, from the phone's state in e/u.a itself, and from e/u.disconnected
      */
     public static synchronized void guiding(boolean on) {
+        guiding(on, System.nanoTime() / 1000000L);
+    }
+
+    static void guiding(boolean on, long now) {
+        boolean none = !on && told != 1 && asksAt >= 0 && now - asksAt >= NONE_MS;
+        asksAt = -1;
+        if (none) Log.i("EPP-TBT", "no guidance came");
         int n = on ? 1 : 0;
         if (n == told) return;
         told = n;
@@ -1384,6 +1413,7 @@ public final class KorTbt {
     public static synchronized int ahead(int n, int icon, int type, int side, int junction, int exit, int dist, String desc, String road) {
         try {
             String d = desc == null ? "" : desc, w = road == null ? "" : road;
+            type = kind(type, junction, exit, d + " " + w);
             int f = farOf(icon, type, side, junction, exit, d + " " + w);
             // a stopover: its number counts the ones passed, the turn ahead and the row before it
             if (rowStop) f = stopFar(stops + (jStop ? 1 : 0) + (n == 2 && nextStop ? 1 : 0) + 1);
@@ -1674,6 +1704,27 @@ public final class KorTbt {
 
     private KorTbt() {}
 
+    /**
+     * 1.0.0 (approval 271): TMAP gives a turn at a plain junction as kind 0 (no turn) with its angle, seen in another car (a left turn of 120 degrees as 0
+     * and -120): it is that turn, to the left 1, to the right 2, from UTURN_DEG on a U-turn 4. Less than PLAIN_DEG goes straight on, as it was: the
+     * stock's own steps are 22.5 degrees wide. No angle, or one past 180: as it was. e/u.aheadIcon asks here too
+     */
+    static final int PLAIN_DEG = 23, UTURN_DEG = 157;
+
+    public static int kind(int type, int junction, int exit) {
+        int a = Math.abs(exit);
+        if (type != 0 || junction != 0 || a < PLAIN_DEG || a > 180) return type;
+        return a >= UTURN_DEG ? 4 : exit < 0 ? 1 : 2;
+    }
+
+    /** the same, but not where the phone's words name a toll gate, a rest area, an underpass or overpass: their pictures are those of a way straight on */
+    private static int kind(int type, int junction, int exit, String text) {
+        int k = kind(type, junction, exit);
+        return k == type || tollGate(text) || rest(type, junction, text) || KorStruct.facility(type, text) != null ? type : k;
+    }
+
+    private static int kindOf = -1;
+
     /** {display, side streets, direction in 7.5-degree steps, bar 10..90 or 0 for far} */
     public static synchronized int[] turn(int icon, int index, int type, int side, int junction, int exit, int remain, int state, String desc, String road, int[] angles) {
         try {
@@ -1731,6 +1782,10 @@ public final class KorTbt {
     }
 
     static int[] turn(int icon, int index, int type, int side, int junction, int exit, int remain, int state, String desc, String road, int[] angles, long now) {
+        int k = kind(type, junction, exit, desc + " " + road);
+        if (k != type && index != kindOf) Log.i("EPP-TBT", "turn " + index + ": no kind, exit " + exit + ", taken as " + k);
+        kindOf = k != type ? index : -1;
+        type = k;
         boolean was = farUp;
         farUp = false;
         String sent = KorLanes.sent();

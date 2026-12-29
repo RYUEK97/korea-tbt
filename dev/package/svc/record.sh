@@ -1,7 +1,7 @@
 #!/system/bin/sh
 # 주행 기록(기본 꺼짐: 설정의 "문제 기록", tbt_record=1. 시스템 로그 svc/syslog.sh도 함께 켜진다)과, 켜고 끄는 것과 상관없이 늘 하는 "지켜보기".
 #  지켜보기(파일로 남기지 않는다): 길안내가 시작되고 끝나는 것을 앱들의 줄에서 보고
-#   - 무선 받기 화면(svc/logs.sh)을 안내가 끝난 뒤 P단에 넣으면 3분 열고, 새 안내가 시작되면 닫는다. 시동 뒤 무선 카플레이가 처음 연결될 때 P단이면 1분 연다
+#   - 무선 받기 화면(svc/logs.sh)을 안내가 끝나면 7분 열고, 새 안내가 시작되면 닫는다. 시동 뒤 무선 카플레이가 처음 연결되면 1분 연다
 #   - 안내 중인지(0/1)를 시동 번호와 함께 .guiding에 적는다. 무선 업데이트가 안내 중에는 차 화면에 묻지 않으려고 읽는다
 #   - 차 지도를 읽는지(.map-state)를 적는다. 받기 화면의 한 줄이 읽는다
 #  주행 기록을 켜면: 안내 줄을 차 안에 남기고, Korea-TBT 폴더(K7 TBT를 쓰던 USB의 K7-TBT 폴더도 받는다, 둘 다 있으면 Korea-TBT)가 있는 USB를 꽂으면 그리로 옮긴다.
@@ -35,9 +35,8 @@ LOGS=${K7_LOGS:-${0%/*}/logs.sh} # the wireless fetch (approval 66)
 LT=${K7_LT:-/dev/k7logs}
 JAR=${K7_JAR:-${0%/*}/../files/k7logs.jar}
 CONF=${K7_CONF:-${0%/*}/../scripts/settings.sh} # prints the settings in force (approval 189)
-# s the wireless fetch stays open. 0.4.2 (approval 262): the second number, counted in P alone; the first in a car whose P is not known
-AFTER="420 auto 180"   # after a guidance ended
-FIRST="70 auto 60 now" # after the first wireless CarPlay link of this start of the car: 1 minute (and 10 s for the page to come up), if it is in P then
+AFTER=420      # s the wireless fetch stays open after a guidance ended
+FIRST=70       # and after the first wireless CarPlay link of this start of the car: 1 minute, and 10 s for the page to come up
 NOW=${K7_NOW:-/data/data/com.daudio.app.dipo/files/tbt-now} # the phone that has the link, boot id first (epp/KorOneStore.now)
 ENGINE=${K7_ENGINE:-/data/data/com.mnsoft.navi/files/epp_engine.txt} # another map engine than the K7's: how it differs (epp/EngineDiff, 0.4.2, approval 269)
 nl='
@@ -239,7 +238,7 @@ first_link() {
     print -r -- "$b" > "$D/.first-link" 2>/dev/null
     [ -f "$D/.guiding" ] && { read -r x; read -r s; } < "$D/.guiding"
     [ "$x" = "$b" ] && [ "$s" = 1 ] && return 0
-    sh "$LOGS" open $FIRST </dev/null >/dev/null 2>&1
+    sh "$LOGS" open "$FIRST" auto </dev/null >/dev/null 2>&1
 }
 guide() {
     local n g=$((nav + stk + aa))
@@ -253,6 +252,10 @@ guide() {
         *EPP-STOCK*"): turn display "[0-9]*)
             n=${1#*"): turn display "}; n=${n%% *}
             case "$n" in 0|8) stk=0 ;; 9) ;; *) stk=1 ;; esac ;;
+        *EPP-TBT*"): no guidance came"*)
+            # 1.0.0 (approval 272): the phone said for 10 s or more that it guides, sent nothing and has stopped (epp/KorTbt.guiding): as an end
+            [ "$g" = 0 ] && ofnow "$2" && sh "$LOGS" open "$AFTER" auto </dev/null >/dev/null 2>&1
+            return 0 ;;
         *) return 0 ;;
     esac
     n=$((nav + stk + aa))
@@ -260,7 +263,7 @@ guide() {
     if [ "$g" -gt 0 ] && [ "$n" = 0 ]; then
         # only a line of now ($2: its minute of the day), not one of logcat's buffer from before
         ofnow "$2" || return 0
-        sh "$LOGS" open $AFTER </dev/null >/dev/null 2>&1
+        sh "$LOGS" open "$AFTER" auto </dev/null >/dev/null 2>&1
     elif [ "$g" = 0 ] && [ "$n" -gt 0 ]; then
         # 1.7.2.1 (approval 75): as the opening, only by a line of now: until 1.7.2 an old start of logcat's buffer (the reader started
         # again) closed a window that was open

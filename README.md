@@ -1,7 +1,7 @@
-# ⚠️ 베타버전입니다. 차 세 대에서만 달려 봤습니다
+# ⚠️ 차 세 대에서만 달려 봤습니다
 
 > [!CAUTION]
-> **0.4.2는 베타버전입니다. 차에서는 기아 쏘렌토 하이브리드 한 대에서 카플레이로 5분쯤 달려 본 제보가 전부입니다.** 그 전의 0.4.0은 기아 K7 프리미어 한 대에서 카플레이로 한 번(5분쯤), 0.3.3은 다른 차 한 대에서 안드로이드 오토로 세 번 달려 봤습니다. [차종별 확인표](docs/cars.md)
+> **1.0.0은 PC 시험을 마쳤고, 1.0.0으로 달린 결과는 아직 없습니다.** 바로 앞의 0.4.2는 기아 쏘렌토 하이브리드 한 대에서 카플레이로 5분쯤 달려 본 제보가 있습니다. 0.4.0은 기아 K7 프리미어 한 대에서 카플레이로 한 번(5분쯤), 0.3.3은 다른 차 한 대에서 안드로이드 오토로 세 번 달려 봤습니다. [차종별 확인표](docs/cars.md)
 >
 > - 틀린 안내가 나오거나, 계기판·HUD·순정 내비가 이상하게 동작할 수 있습니다.
 > - 안내가 표지판이나 실제 도로와 다르면 **반드시 표지판과 도로를 따르세요.**
@@ -9,7 +9,7 @@
 >
 > 바탕이 된 개인용 버전은 기아 K7 프리미어 한 대에서만 테스트했습니다.
 >
-> **BETA: this version has not been driven in a car yet; the versions before it have been in two.** Guidance may be wrong. Always follow the road and its signs. Use at your own risk.
+> **1.0.0 itself has no drive report yet; the versions before it have been driven in three cars.** Guidance may be wrong. Always follow the road and its signs. Use at your own risk.
 
 > [!IMPORTANT]
 > **설치하기 전에 아래 세 가지가 차에 있어야 합니다.**
@@ -52,11 +52,14 @@ flowchart LR
 | 차로 안내를 글자로 (예: 좌회전 2,3차로) | 됨 | 안 됨 |
 | 차 지도를 읽을 수 없는 차에서 지하차도, 고가차도 그림 (OpenStreetMap, 차에서 확인 전) | 됨 | 됨 |
 | 등록한 폰만 무선 연결 (내 폰만 카플레이) | 됨 | 안 됨 |
-| 카플레이 연결 돕기: 폰에서 먼저 시작한 길안내 요청, 화면이 안 뜨면 다시 연결 요청 (처음에는 꺼짐, 차에서 확인 전) | 됨 | 안 됨 |
+| 카플레이 다시 연결 요청: 무선으로 연결됐는데 화면이 안 뜰 때 (처음에는 꺼짐) | 됨 | 안 됨 |
 
 표의 "됨"은 PC 시험까지 마쳤다는 뜻입니다. 차에서 확인한 범위는 아래 "확인한 차"에 있습니다.
 
 고속도로 갈림 확대 그림은 차 지도가 갈림을 모르면 폰의 차로 안내로 고릅니다. 이때는 실제 갈림의 모양이 아니라 비슷한 대표 그림입니다.
+
+> [!NOTE]
+> 카플레이가 연결된 뒤에 길안내를 시작해야 계기판과 HUD에 안내가 나옵니다. 연결하기 전에 이미 시작했다면 안내를 껐다가 다시 켜세요. 폰은 그 전에 시작한 안내의 내용을 차에 보내지 않습니다.
 
 폰을 차에 연결하는 일은 맡지 않습니다. 연결은 `projection.carplay-aa`와 `wireless.projection`이 합니다.
 
@@ -96,7 +99,7 @@ NEMESIS Manager의 Korea TBT에서 바꿉니다.
 
 | 화면 | 설정 |
 | --- | --- |
-| 첫 화면 | 길안내 표시, 거리 보정, 차로를 글자로 보여 주기, 내 폰만 카플레이, 카플레이 연결 돕기 |
+| 첫 화면 | 길안내 표시, 거리 보정, 차로를 글자로 보여 주기, 내 폰만 카플레이, 카플레이 다시 연결 요청 |
 | 교차로와 회전 그림 | 차 지도의 교차로 모양, 고가와 지하차도 보충 지도, 회전 각도 보내기 (AR HUD용) |
 | 화면 크기 | 카플레이, 안드로이드 오토 (지원하는 차에서만) |
 | 문제 기록 | 문제 기록, 기록 모두 지우기 |
@@ -145,6 +148,6 @@ Korea TBT는 먼저 길을 열어 주신 분들 덕분에 만들 수 있었습�
 <details>
 <summary>English summary</summary>
 
-Korea TBT is a [NEMESIS](https://github.com/xwtk/hmg_nemesis) package for Korean-market Hyundai, Kia and Genesis Gen5W head units. It shows CarPlay and Android Auto turn-by-turn guidance on the instrument cluster and the HUD the way the built-in navigation does. **Version 0.4.2 is a beta: one owner reports a drive of about five minutes with it, in a Kia Sorento Hybrid; earlier versions have been driven in two other cars (0.4.0 once, in a Kia K7 Premier).** It cannot be installed together with ccNC Gen5W LivePatch. The install of 0.3.4 stopped on a car with firmware V040; 0.4.0 has a fix for that, and 0.4.2 is reported to install and work on a Sorento Hybrid with V040; see the [car list](docs/cars.md) (Korean). Guidance may be wrong, so always follow the road and its signs. It was made by vibe coding: the owner directs and approves, and an AI (Claude) writes the code. Use it at your own risk. Installing HMG-API 1.1.0 alongside it is not recommended: with `projection.carplay-aa` 1.0.27 present, installing or uninstalling HMG-API can stop halfway ([#477](https://github.com/Open-HMG/HMG-API/issues/477)). Licensed under AGPL-3.0; the map data in the install file is © OpenStreetMap contributors, under the ODbL. See [NOTICE.md](NOTICE.md) for the projects it builds on.
+Korea TBT is a [NEMESIS](https://github.com/xwtk/hmg_nemesis) package for Korean-market Hyundai, Kia and Genesis Gen5W head units. It shows CarPlay and Android Auto turn-by-turn guidance on the instrument cluster and the HUD the way the built-in navigation does. **Version 1.0.0 has passed the tests on a PC and has no drive report yet. One owner reports a drive of about five minutes with 0.4.2, in a Kia Sorento Hybrid; earlier versions have been driven in two other cars (0.4.0 once, in a Kia K7 Premier).** Start the guidance after CarPlay has connected: one started before does not reach the car. It cannot be installed together with ccNC Gen5W LivePatch. The install of 0.3.4 stopped on a car with firmware V040; 0.4.0 has a fix for that, and 0.4.2 is reported to install and work on a Sorento Hybrid with V040; see the [car list](docs/cars.md) (Korean). Guidance may be wrong, so always follow the road and its signs. It was made by vibe coding: the owner directs and approves, and an AI (Claude) writes the code. Use it at your own risk. Installing HMG-API 1.1.0 alongside it is not recommended: with `projection.carplay-aa` 1.0.27 present, installing or uninstalling HMG-API can stop halfway ([#477](https://github.com/Open-HMG/HMG-API/issues/477)). Licensed under AGPL-3.0; the map data in the install file is © OpenStreetMap contributors, under the ODbL. See [NOTICE.md](NOTICE.md) for the projects it builds on.
 
 </details>

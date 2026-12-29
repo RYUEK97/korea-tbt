@@ -17,7 +17,7 @@
 
 항목은 [결과 양식](../../../issues/new?template=android-auto-test.yml)에 번호로 있습니다. 달리기 전에 한 번 훑어보시고, 이상한 것을 보면 시각과 내비 앱 이름을 적어 두세요. 그 시각으로 주행 기록에서 찾습니다.
 
-23번의 무선 받기 화면은 안드로이드 오토를 무선으로 연결하고 NEMESIS Manager의 Korea TBT에서 Launch를 누르면 P단에서 5분 동안 열립니다. 차 화면에 나온 주소를 폰의 Chrome에 넣습니다.
+23번의 무선 받기 화면은 안드로이드 오토를 무선으로 연결하고 NEMESIS Manager의 Korea TBT에서 Launch를 누르면 5분 동안 열립니다. 차 화면에 나온 주소를 폰의 Chrome에 넣습니다.
 
 ## 이상이 아닌 것
 

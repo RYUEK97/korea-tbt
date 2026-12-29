@@ -45,4 +45,4 @@ distance jumps to the next turn's first:
  900 -> 10
  880 -> 0
  300 -> 80
-404880 inputs ok, near 160507
+404880 inputs ok, near 161143
