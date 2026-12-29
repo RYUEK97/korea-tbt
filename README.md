@@ -1,7 +1,7 @@
 # ⚠️ 베타버전입니다. 차 두 대에서만 달려 봤습니다
 
 > [!CAUTION]
-> **0.4.0은 PC 시험만 마친 베타버전입니다. 아직 차에서 달려 보지 못했습니다.** 바로 앞의 0.3.4는 기아 K7 프리미어 한 대에서 카플레이로 두 번, 0.3.3은 다른 차 한 대에서 안드로이드 오토로 한 번 달려 봤습니다. [차종별 확인표](docs/cars.md)
+> **베타버전입니다. 0.4.0은 기아 K7 프리미어 한 대에서 카플레이로 한 번, 5분쯤 달려 본 것이 전부입니다.** 안드로이드 오토는 0.3.3으로 다른 차 한 대에서 두 번 달려 봤고, 0.4.0으로는 아직입니다. [차종별 확인표](docs/cars.md)
 >
 > - 틀린 안내가 나오거나, 계기판·HUD·순정 내비가 이상하게 동작할 수 있습니다.
 > - 안내가 표지판이나 실제 도로와 다르면 **반드시 표지판과 도로를 따르세요.**
@@ -9,7 +9,7 @@
 >
 > 바탕이 된 개인용 버전은 기아 K7 프리미어 한 대에서만 테스트했습니다.
 >
-> **BETA: this version has not been driven in a car yet; the versions before it have been in two.** Guidance may be wrong. Always follow the road and its signs. Use at your own risk.
+> **BETA: this version has been driven only once, for about five minutes, in one car (CarPlay).** Guidance may be wrong. Always follow the road and its signs. Use at your own risk.
 
 > [!IMPORTANT]
 > **설치하기 전에 아래 세 가지가 차에 있어야 합니다.**

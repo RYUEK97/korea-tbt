@@ -11,12 +11,13 @@ for f in $S/src/*.java $W/kor/src/epp/Kor*.java $W/aa/epp/{KorNavi,KorRules,MapA
 javac -encoding UTF-8 --release 8 -nowarn -Xlint:-options -d "$O/o" "$O"/src/*.java $S/SimClock.java \
     $(find $S/st -name "*.java") $(cd $W/kor/stub && find . -name "*.java" | while read f; do [ -e $S/st/$f ] || echo $W/kor/stub/$f; done) \
     $W/stk/stub/com/mnsoft/navi/NativeCall.java || exit 1
-cd "$O"; export O GOLD=$S/gold.txt
+cd "$O"; export O GOLD=$S/gold.txt DELTA=$W/pkg/files/porter/delta
 # name: class, java options, arguments
 one() { n=$1; c=${n%%-*}; x=${LATE:+-Dlate=$LATE}; a=
     case $n in Sim-old) a=old ;; Drive*) x="$x -Dms=490" ;; esac
     case $n in Drive-nomap) a="nomap" ;; Drive-m40) a="map -40" ;; Drive-p40) a="map 40" ;; esac
     [ $n = Gold ] && x="-Dgold=$GOLD"
+    [ $n = Odd ] && a="$DELTA/HKMC_DiPO.delta $DELTA/HKMC_Navi_ExSL.delta"
     timeout 600 java $x -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Deppdir="$O/dir/$n" -cp o epp.$c $a > "$n.out" 2>&1; r=$?
     if [ $r != 0 ] || grep -q "^ *WRONG\|PROBLEMS* [1-9]\|^ *PROBLEM " "$n.out"; then echo "FAIL $n (rc $r): $(tail -n 1 "$n.out")"; else echo "ok   $n: $(tail -n 1 "$n.out")"; fi; }
 export -f one
