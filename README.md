@@ -20,7 +20,7 @@
 > | [Wireless CarPlay and Improved Android Auto](https://github.com/xwtk/projection.carplay-aa) (`projection.carplay-aa`) | 1.0.0 이상 (1.0.27로 시험) |
 > | [Enable Wireless Features](https://github.com/xwtk/wireless.projection) (`wireless.projection`) | 2.0.10 이상 (위 패키지 1.0.27이 요구) |
 >
-> **함께 쓸 수 없어 먼저 지워야 하는 것:** Turn-by-Turn (`projection.turn-by-turn`), K7 TBT (`k7.tbt`), Enhanced Phone Projection 3.x (`enhanced.projection`), ccNC Gen5W LivePatch (`ccnc.gen5w-livepatch`)
+> **함께 쓸 수 없어 먼저 지워야 하는 것:** Turn-by-Turn (`projection.turn-by-turn`), K7 TBT (`k7.tbt`), Enhanced Phone Projection (`enhanced.projection`), ccNC Gen5W LivePatch (`ccnc.gen5w-livepatch`)
 >
 > **HMG-API 1.1.0은 함께 설치하지 않는 것을 권합니다.** Korea TBT와 직접 충돌하지는 않지만, 위의 `projection.carplay-aa`가 있으면 HMG-API의 설치나 제거가 중간에 멈출 수 있습니다. [자세한 내용](docs/install.md#hmg-api를-쓰는-차)
 
@@ -84,7 +84,7 @@ flowchart LR
 
 NEMESIS 1.18.0 이상, `projection.carplay-aa`, `wireless.projection`이 필요합니다.
 
-1. Turn-by-Turn, K7 TBT, Enhanced Phone Projection 3.x, ccNC Gen5W LivePatch가 있으면 먼저 지우고 헤드유닛을 다시 켭니다.
+1. Turn-by-Turn, K7 TBT, Enhanced Phone Projection, ccNC Gen5W LivePatch가 있으면 먼저 지우고 헤드유닛을 다시 켭니다.
 2. [Releases](../../releases)에서 USB 설치 zip을 받아 USB 맨 위에 풀고 NEMESIS에서 설치합니다.
 3. 헤드유닛을 다시 켭니다.
 

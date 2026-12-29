@@ -17,12 +17,12 @@
 
 - Turn-by-Turn (`projection.turn-by-turn`)
 - K7 TBT (`k7.tbt`)
-- Enhanced Phone Projection 3.x (`enhanced.projection`)
+- Enhanced Phone Projection (`enhanced.projection`)
 - ccNC Gen5W LivePatch (`ccnc.gen5w-livepatch`, 1.1.25에서 확인)
 
 앞의 세 가지는 남아 있으면 NEMESIS가 설치를 막습니다. ccNC Gen5W LivePatch는 미리 막지 못하고, 몇 분 뒤 `Conflicts with ccNC Gen5W LivePatch: ...`로 멈춥니다. 둘이 순정 내비 앱의 같은 곳을 고치기 때문입니다. 지우면 그 패키지가 바꾸던 화면(음량 표시 등)은 순정으로 돌아갑니다. ccNC의 다른 패키지와 함께 쓸 수 있는지는 확인하지 못했습니다.
 
-Turn-by-Turn을 필요로 하는 패키지(예: EPP 4.1.4)가 있으면 그것부터 지웁니다.
+Enhanced Phone Projection처럼 Turn-by-Turn을 필요로 하는 패키지는 Turn-by-Turn보다 먼저 지웁니다.
 
 ## HMG-API를 쓰는 차
 
