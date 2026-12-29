@@ -87,6 +87,8 @@ final class KorMap {
     /** since when the turn ahead is asked about without any answer; -1: not asked, or answered */
     private static long openAt = -1;
     private static boolean heard;
+    /** the last question had no answer at all */
+    private static boolean nobody;
     /** so long the picture by the phone's lanes waits for the map's answer, as on CarPlay (approval 156) */
     private static final long ANSWER_MS = 5000L;
     /** km/h with that line */
@@ -120,8 +122,9 @@ final class KorMap {
             nextKey = -1;
             nextFound = null;
             openAt = -1;
-            heard = false;
-            if (soon(now)) nextAt = now;
+            // 0.4.2 (approval 264): a new turn is asked about at once, also in the long wait after no answer; with nobody there nothing waits for it
+            heard = nobody;
+            nextAt = now;
         }
         if (next == null || next.key() != nextKey || next.between != nextBetween) {
             nextKey = next == null ? -1 : next.key();
@@ -262,7 +265,8 @@ final class KorMap {
             synchronized (KorMap.class) {
                 if (l.equals("9")) continue;
                 line = null;
-                if (!take(a, at)) {
+                nobody = !take(a, at);
+                if (nobody) {
                     nextAt = at + RETRY_MS;
                     heard = true; // nobody there: nothing to wait for
                 }

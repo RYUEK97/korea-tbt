@@ -1,0 +1,37 @@
+package epp;
+import java.io.*;import java.nio.*;import java.util.*;
+/** 0.4.2, approval 269: EngineDiff on made-up libraries: a function elsewhere in the file, with its calls going elsewhere and its constants other ones, is
+ *  the same; another instruction, another size and none are told apart by name. With -Dengine=<the K7's library> (not in this repository) that one too. */
+public class M269{static int bad;
+ static void ck(String w,Object got,Object want){boolean ok=String.valueOf(got).equals(String.valueOf(want));System.out.println((ok?"  ok   ":"  WRONG ")+w+"  ["+got+"]");if(!ok)bad++;}
+ static int hash(String n){int h=0;for(int i=0;i<n.length();i++){h=(h<<4)+n.charAt(i);int g=h&0xf0000000;h=(h^g>>>24)&~g;}return h;}
+ /** push; ldr r0,[pc,#4]; bl <call>; mov r1,#<x>; pop; <word>, at an address that is a multiple of 4 */
+ static byte[] code(int x,int call,int word,boolean longer){ByteBuffer b=ByteBuffer.allocate(longer?20:16).order(ByteOrder.LITTLE_ENDIAN);
+  b.putShort((short)0xb510).putShort((short)0x4802).putShort((short)(0xf000|call>>12&0x3ff)).putShort((short)(0xf800|call>>1&0x7ff)).putShort((short)(0x2100|x)).putShort((short)0xbd10).putInt(word);return b.array();}
+ /** base: where it lies; the file offsets are others than the addresses */
+ static File lib(int base,Object... f)throws IOException{int n=f.length/2;ByteBuffer b=ByteBuffer.allocate(8192).order(ByteOrder.LITTLE_ENDIAN);
+  int va=0x10000,dyn=0x100,hash=0x200,sym=0x600,str=0xa00,at=0x1000+base;
+  b.putInt(0,0x464c457f).put(4,(byte)1).put(5,(byte)1).putShort(18,(short)40).putInt(28,52).putShort(44,(short)2);
+  int[] p={1,0,va,va,8192,8192,5,4096,2,dyn,va+dyn,va+dyn,40,40,6,4};for(int i=0;i<16;i++)b.putInt(52+4*i,p[i]);
+  int[] d={4,va+hash,5,va+str,6,va+sym,0,0};for(int i=0;i<8;i++)b.putInt(dyn+4*i,d[i]);
+  int buckets=3;b.putInt(hash,buckets).putInt(hash+4,n+1);int s=str+1;
+  for(int i=0;i<n;i++){String nm=(String)f[2*i];byte[] c=(byte[])f[2*i+1];b.position(s);b.put(nm.getBytes("US-ASCII"));int y=sym+16*(i+1);
+   b.putInt(y,s-str).putInt(y+4,va+at|1).putInt(y+8,c.length).put(y+12,(byte)0x12).putShort(y+14,(short)1);b.position(at);b.put(c);s+=nm.length()+1;at+=c.length+4;
+   int q=hash+8+4*(hash(nm)%buckets);while(b.getInt(q)!=0)q=hash+8+4*buckets+4*b.getInt(q);b.putInt(q,i+1);}
+  File o=File.createTempFile("lib",".so");o.deleteOnExit();try(FileOutputStream w=new FileOutputStream(o)){w.write(b.array());}return o;}
+ static String[] table(File l,String... names)throws IOException{EngineDiff.Engine e=new EngineDiff.Engine(l.getPath());try{String[] t=new String[names.length];for(int i=0;i<t.length;i++)t[i]=String.join(" ",e.of(names[i]));return t;}finally{e.close();}}
+ public static void main(String[] a)throws Exception{
+  String[] n={"_ZN1A1aEv","_ZN1A1bEv","_ZN1A2ccEv","_ZN1B1dEi","_ZN1B2eeEv"};
+  File k7=lib(0,n[0],code(1,0x100,5,false),n[1],code(2,0x200,6,false),n[2],code(3,0x300,7,false),n[3],code(4,0x400,8,false),n[4],code(5,0x500,9,false));
+  String[] t=table(k7,n);ck("itself: all the same",EngineDiff.compare(k7.getPath(),t),"[of 5 functions same 5 (constants differ 0) other size 0 other code 0 not there 0]");
+  File o=lib(64,"_ZN9other1xEv",code(9,2,2,true),n[4],code(5,0x7f0,9,false),n[3],code(4,0x10,80,false),n[2],code(3,0x300,7,true),n[1],code(7,0x200,6,false));
+  List<String> l=EngineDiff.compare(o.getPath(),t);
+  ck("another library: the counts",l.get(0),"of 5 functions same 2 (constants differ 1) other size 1 other code 1 not there 1");
+  ck("and which",l.subList(1,l.size()),"["+n[0]+" not there, "+n[1]+" other code, size 16, "+n[2]+" size 20, K7 16]");
+  File kept=File.createTempFile("engine",".txt");kept.deleteOnExit();
+  List<String> x=EngineDiff.lines(kept,o.getPath(),"sum1");ck("worked out",x.size(),EngineList.K7.length+1);
+  ck("the next start: as kept, the library not read",EngineDiff.lines(kept,"/nowhere","sum1"),x);
+  try{EngineDiff.lines(kept,"/nowhere","sum2");ck("another engine: anew","kept","read");}catch(IOException e){ck("another engine: anew","read","read");}
+  try{EngineDiff.compare("/bin/sh",t);ck("no 32-bit ARM library","read","refused");}catch(IOException e){ck("no 32-bit ARM library","refused","refused");}
+  String e=System.getProperty("engine");if(e!=null)ck("the K7's own engine",EngineDiff.compare(e,EngineList.K7),"[of 62 functions same 62 (constants differ 0) other size 0 other code 0 not there 0]");
+  System.out.println(bad==0?"M269 ok":"M269: "+bad+" WRONG");System.exit(bad==0?0:1);}}

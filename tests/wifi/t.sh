@@ -448,5 +448,29 @@ echo 3 > $W/sys/.why; echo 4 > $W/car/.why; ck "the drive record's own word, whe
 ck "turned off: the reason goes" '[ "$(P /set/tbt_record/0)" = 200 ] && [ ! -e $W/sys/.why ]'
 unset K7_SET
 L stop; unset K7_JOPTS
+
+echo "-- 20. 0.4.2 (approval 262): in P alone, in a car that tells it; an update is given up when P is left"
+rm -f $W/all $W/car/.guiding $W/car/.gear-p; GEAR() { echo $1 > $W/gear.new; mv $W/gear.new $W/gear; }; shut() { ! curl -s --noproxy '*' -m 2 -o /dev/null http://127.0.0.1:$PORT/; }
+to() { for i in $(seq 40); do [ "$(cat $W/run/state 2>/dev/null)" = "$1" ] && return; sleep .25; done; return 1; }
+export K7_JOPTS="-Dk7.gear=$W/gear"; echo own > $W/own
+GEAR 0; out=$(L); up; ck "never seen in P: not known, as until 0.4.1" 'echo "$out" | grep -q "5분 동안 엽니다" && ! echo "$out" | grep -q P단 && $C/ | grep -q "분 뒤 닫힙니다" && [ ! -e $W/run/gear ]'; L stop
+GEAR 1; L open 420 auto 180; up; ck "in P: open, 3 minutes, says when it closes" '$C/ | grep -q "약 3분 뒤, 또는 P단에서 빼면 닫힙니다" && [ -e $W/car/.gear-p ]'
+GEAR 0; to wait; sleep 1.5; ck "P left: closed, the firewall as before, the window kept" 'shut && fw | cmp -s - $W/before && [ -s $W/run/auto ]'
+L open 70 auto 60 now; ck "the first link's minute does not take its place" '[ "$(cat $W/run/auto.p)" = "180 " ]'
+GEAR 1; up; ck "back in P: open again" '$C/ | grep -q "약 3분 뒤, 또는"'
+L close; gone; ck "a guidance starts: closed for good" '[ ! -d $W/run ] && fw | cmp -s - $W/before'
+GEAR 0; L open 420 auto 180; to wait; ck "a guidance ended on the way: waits for P" 'shut'; GEAR 1; up; ck "then 3 minutes from P" '$C/ | grep -q "약 3분 뒤, 또는"'; L stop
+GEAR 1; L open 420 auto 3; up; sleep 5; gone; ck "its time in P is over: ends, though the clock's 420 s are not" '[ ! -d $W/run ] && fw | cmp -s - $W/before'
+GEAR 1; L open 70 auto 60 now; up; ck "the first link in P: 1 minute" '$C/ | grep -q "약 1분 뒤, 또는"'; L stop
+GEAR 0; L open 70 auto 60 now; gone; ck "the first link when already under way: not opened, not later" '[ ! -d $W/run ]'
+rm -f $W/all; GEAR 0; out=$(L); echo "   $out"; to wait; ck "launched when not in P: said so, nothing open, no phone let in yet" 'echo "$out" | grep -q "P단에 넣으면 .*5분 동안 열립니다" && shut && [ ! -e $W/all ]'
+GEAR 1; up; sleep .5; ck "P: 5 minutes, every phone let in as long" '$C/ | grep -q "약 5분 뒤, 또는" && d=$(( $(sed -n 2p $W/all) - $(cut -d. -f1 /proc/uptime) )) && [ $d -ge 290 ] && [ $d -le 300 ]'
+GEAR 0; to wait; sleep .5; ck "P left: no more" '[ ! -e $W/all ]'; L stop
+drive 20260122-120000 200000 1; GEAR 1; L open 420 auto 180; up; curl -s --noproxy 127.0.0.1 --limit-rate 500k http://127.0.0.1:$PORT/d/20260122-120000.zip -o $W/big20.zip & CP=$!
+sleep 3; GEAR 0; sleep 2.5; ck "P left while a drive is sent: no new visitors, the drive arrives whole" 'shut && [ "$(cat $W/run/state)" = finishing ] && wait $CP && unzip -tq $W/big20.zip >/dev/null'
+GEAR 0; L stop; GEAR 1; export K7_SESSION=$W/ses K7_ASK=8; g 0; rm -f $W/answer; L open 420 auto 180; up
+ck "the question has the note to stay in P; P left during it: given up, told in the car and on the phone" '[ "$(send $U)" = 200 ] && grep -q "P단에 두세요" $W/body && sleep 1 && GEAR 0 && said | grep -q "P단에서 빼서" && [ ! -s $W/queue.log ] && grep -q "nemesis_note 설치가 끝나고 다시 시작될 때까지 P단에 두세요" $W/am.log && grep -q "TOAST_MESSAGE P단에서 빼서" $W/am.log'
+L stop; unset K7_JOPTS K7_SESSION K7_ASK; rm -f $W/own
+
 echo "--"; cat $W/car/.wifi-log.txt | tail -25
 echo "$ok ok, $bad failed"; [ $bad = 0 ]

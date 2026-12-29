@@ -59,7 +59,9 @@ public final class KorAa {
     private static final long REROUTED_MS = 3000L;
 
     private static final class Turn {
-        final int event, side, angle, number;
+        final int event, side, angle;
+        /** the exit of a roundabout: another one is not another turn (take()) */
+        int number;
         String text;
         /** CarPlay's {type, side, junction, exit, exit known}, once asked for */
         int[] kind;
@@ -106,6 +108,11 @@ public final class KorAa {
     private static String heldText;
     private static Turn heldTurn;
     private static long lowAt = -1, highAt = -1;
+    /** the last distance that was another point's: a name change is held on while such ones come in between */
+    private static long oddAt = -1;
+    /** when the distance last changed: one that has stood still for long (no position) may jump by itself */
+    private static long movedAt = -1;
+    private static final long STALE_MS = 15000L;
 
     private static boolean turned;
     /** rerouting began or ended: the picture changes without a message of the phone's */
@@ -175,7 +182,7 @@ public final class KorAa {
         arrived = via = false;
         sameText = null;
         unhold();
-        turnAt = lowAt = highAt = waitAt = -1;
+        turnAt = lowAt = highAt = oddAt = waitAt = -1;
         passed = false;
         for (int i = 0; i < 3; i++) coming[i] = ahead[i] = null;
     }
@@ -213,6 +220,7 @@ public final class KorAa {
             if (holds(now)) {
                 change = t;
                 held = false;
+                // long after its event as well: held on only while distances of another point come in between (end())
                 changeBase = sameText != null ? -1 : metres;
                 pendAt = now;
                 return;
@@ -232,14 +240,33 @@ public final class KorAa {
 
     /** a real turn is ahead, and its event is not old: a name change may be about a road on the way to it */
     private static boolean holds(long now) {
-        return live && !rerouting && !passed && turn != null && turnAt >= 0 && now - turnAt < HOLD_MS && turn.event >= SLIGHT_TURN
+        return live && !rerouting && !passed && turn != null && turnAt >= 0 && (now - turnAt < HOLD_MS || ahead(now)) && turn.event >= SLIGHT_TURN
                 && turn.event != ROUNDABOUT_ENTER && turn.event <= STRAIGHT;
+    }
+
+    /** by its last own distance the turn cannot be passed yet */
+    private static boolean ahead(long now) {
+        return metres >= 0 && metres - SPEED * Math.max(0L, now - metresAt) / 1000L > HIGH_FROM_M;
+    }
+
+    /** the time for which a name change is held is over */
+    private static boolean over(long now) {
+        return now >= end();
+    }
+
+    private static long end() {
+        return Math.max(turnAt + HOLD_MS, oddAt < 0 ? 0 : oddAt + LOW_MS);
     }
 
     private static void take(Turn t, long now) {
         if (!t.like(turn)) {
             follow(t);
             return;
+        }
+        // 0.4.2 (approval 265): until 0.4.1 the first number stayed, and with it the picture of a roundabout without an angle
+        if (t.number > 0 && t.number != turn.number) {
+            turn.number = t.number;
+            turn.kind = null;
         }
         if (t.text.equals(turn.text)) {
             sameText = null;
@@ -265,7 +292,7 @@ public final class KorAa {
         first = true;
         arrived = via = false;
         sameText = null;
-        lowAt = highAt = -1;
+        lowAt = highAt = oddAt = -1;
         if (t.like(ahead[0])) {
             ahead[0] = ahead[1];
             ahead[1] = ahead[2];
@@ -304,9 +331,9 @@ public final class KorAa {
             if (changeBase < 0) {
                 changeBase = m;
                 pendAt = now;
-            } else if (up || now - turnAt >= HOLD_MS) release();
+            } else if (up || over(now)) release();
             else hold();
-        } else if (held && (up || now - turnAt >= HOLD_MS)) release();
+        } else if (held && (up || over(now))) release();
 
         if (jumpFrom >= 0 && metres >= 0) {
             // a second distance out there: the next turn, just like this one. KorTurn held the first
@@ -316,6 +343,7 @@ public final class KorAa {
             }
             jumpFrom = -1;
         } else if (!isFirst && metres >= 0 && (metres <= LAST_M && m > metres + RISE_M || m > metres + JUMP_M)) jumpFrom = metres;
+        if (m != metres) movedAt = now;
         metres = m;
         metresAt = now;
         if (turn.event == DESTINATION) {
@@ -341,17 +369,21 @@ public final class KorAa {
 
     /** a low distance in between, as some phones give one with a voice prompt while a name change is held: not used */
     private static boolean low(int m, long now) {
-        boolean waiting = change != null && (held || changeBase >= 0) && turnAt >= 0 && now - turnAt < HOLD_MS;
-        if (!waiting || metres < 0 || metres - m <= SLACK_M + SPEED * Math.max(0L, now - metresAt) / 1000L) {
+        // also without a name change: some phones send the other point's distance a second before its message
+        boolean waiting = change == null ? turnAt >= 0 && turn.event >= SLIGHT_TURN && turn.event <= STRAIGHT && sameText == null && metres >= 1000 && m < metres / 2 && now - movedAt < STALE_MS : (held || changeBase >= 0) && turnAt >= 0 && !over(now);
+        if (!waiting || metres < 0 || metres - m <= (metres >= 1000 ? 120 : SLACK_M) + SPEED * Math.max(0L, now - metresAt) / 1000L) {
             lowAt = -1;
             return false;
         }
         if (lowAt < 0) lowAt = now;
         if (now - lowAt >= LOW_MS) {
             lowAt = -1;
+            // it stays that near: the way has changed, and a name change held with it is what is ahead now
+            if (change != null && metres >= 1000 && m < metres / 2) release();
             return false;
         }
-        if (!held) hold();
+        oddAt = now;
+        if (!held && change != null) hold();
         return true;
     }
 
@@ -360,7 +392,7 @@ public final class KorAa {
      * the distance to a later point for a moment and then the turn ahead again (a straight picture for 3 s, twice in one drive). Held for HIGH_MS
      */
     private static boolean high(int m, long now) {
-        boolean waiting = change != null && turnAt >= 0 && now - turnAt < HOLD_MS && !passed && change.text.equals(turn.text);
+        boolean waiting = change != null && turnAt >= 0 && !over(now) && !passed && (change.text.equals(turn.text) || ahead(now));
         if (!waiting || metres <= HIGH_FROM_M || m <= metres + SLACK_M) {
             highAt = -1;
             return false;
@@ -370,6 +402,7 @@ public final class KorAa {
             highAt = -1;
             return false;
         }
+        oddAt = now;
         if (!held) hold();
         return true;
     }
@@ -417,7 +450,7 @@ public final class KorAa {
         if (waitAt >= 0) return waitAt;
         if (rerouting) return -1;
         if (sameText != null || change != null && !held) return pendAt + PEND_MS;
-        return held ? turnAt + HOLD_MS : -1;
+        return held ? end() : -1;
     }
 
     private static void expire(long now) {
@@ -496,6 +529,7 @@ public final class KorAa {
         }
         KorTurn.show(c, 0, miles, now);
         shown = KorTurn.shownName();
+        if (!searching) KorSaid.lanes(index, k[0], metres);
     }
 
     /** the words say nothing of a toll gate, rest area, underpass or overpass: another name does not change the picture */

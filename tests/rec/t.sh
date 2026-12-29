@@ -122,20 +122,20 @@ ok "$x: whether a guidance runs and the map is read is known" '[ "$(sed -n 2p $W
 nav 10:04:00.000 0 >> $W/feed; : > /tmp/rt/logs.calls; K7_BOOT=/tmp/rt/boot run
 ok "$x: the phone app's own lines are not asked for (approval 195)" '[ ! -s /tmp/rt/logs.calls ] && [ "$(sed -n 2p $W/car/.guiding)" = 1 ]'
 own 10:05:00.000 0 >> $W/feed; K7_BOOT=/tmp/rt/boot run
-ok "$x: the page opens when it ends" '[ "$(cat /tmp/rt/logs.calls)" = "open 420 auto" ]'
+ok "$x: the page opens when it ends" '[ "$(cat /tmp/rt/logs.calls)" = "open 420 auto 180" ]'
 ok "$x: the service goes on" '! grep -q "service stop" /tmp/rt/nemesis.log'
 done
 fresh; echo tbt_record=0 > $W/settings; mkdrive 20261201-000001 2 600; mkdrive 20261202-000001 2 500; echo $W/car/20261202-000001 > $W/car/.current; mkdir $W/usb1/Korea-TBT; : > $W/feed; LOOPS=2 run
 ok "what an earlier time left goes to the USB, the newest too" '[ $(ndirs) = 0 ] && [ -s $W/usb1/Korea-TBT/20261201-000001/turns.txt ] && [ -s $W/usb1/Korea-TBT/20261202-000001/turns.txt ]'
 
 fresh; echo tbt_record=0 > $W/settings; { line 10:00:00.000 EPP-TBT "aa guidance 1"; own 10:00:05.000 1; own 10:09:00.000 0; } > $W/feed; K7_BOOT=/tmp/rt/boot run
-ok "the recorder off, CarPlay after an Android Auto that went without a word: its end is the end" '[ "$(sed -n 2p $W/car/.guiding)" = 0 ] && [ "$(cat /tmp/rt/logs.calls)" = "open 420 auto" ]'
+ok "the recorder off, CarPlay after an Android Auto that went without a word: its end is the end" '[ "$(sed -n 2p $W/car/.guiding)" = 0 ] && [ "$(cat /tmp/rt/logs.calls)" = "open 420 auto 180" ]'
 fresh; { nav 10:00:00.000 1; own 10:00:00.010 1; line 10:00:01.000 EPP-TBT "turn 3"; own 10:04:00.000 0; line 10:04:01.000 EPP-TBT "turn 4"; } > $W/feed; K7_BOOT=/tmp/rt/boot run
 ok "the recorder on: the phone app's lines count as before, ours are only kept" '[ "$(sed -n 2p $W/car/.guiding)" = 1 ] && [ $(cat $W/car/*/turns.txt | wc -l) = 5 ]'
 
 echo "-- 8b. Android Auto's guidance (approval 147)"
 fresh; { line 10:00:00.000 EPP-TBT "aa guidance 1"; line 10:00:01.000 EPP-TBT "turn 5"; line 10:09:00.000 EPP-TBT "aa guidance 0"; } > $W/feed; K7_BOOT=/tmp/rt/boot run
-ok "a folder, and the page when it ends" '[ $(ndirs) = 1 ] && [ $(cat $W/car/*/turns.txt | wc -l) = 3 ] && [ "$(cat /tmp/rt/logs.calls)" = "open 420 auto" ]'
+ok "a folder, and the page when it ends" '[ $(ndirs) = 1 ] && [ $(cat $W/car/*/turns.txt | wc -l) = 3 ] && [ "$(cat /tmp/rt/logs.calls)" = "open 420 auto 180" ]'
 fresh; { line 10:00:00.000 EPP-TBT "aa guidance 1"; line 10:00:01.000 EPP-STOCK "turn display 8 dir 0"; } > $W/feed; K7_BOOT=/tmp/rt/boot run
 ok "the car's own compass meanwhile does not end it" '[ "$(sed -n 2p $W/car/.guiding)" = 1 ] && [ ! -s /tmp/rt/logs.calls ]'
 
@@ -205,22 +205,22 @@ ok "MAXLINES=150000 and MAXKB=153600 in the script" 'grep -q "^MAXLINES=150000 "
 echo "-- 13. 1.7.2 (approval 66): the wireless fetch opens 420 s when the guidance ends, closes when one starts"
 fresh
 { nav 10:00:00.000 0; nav 10:00:00.010 1; line 10:00:01.000 EPP-TBT "turn 3"; nav 10:05:00.000 0; } > $W/feed; run
-ok "the start's 0 before 1 opens nothing; the end opens: one call" '[ "$(cat /tmp/rt/logs.calls)" = "open 420 auto" ]'
+ok "the start's 0 before 1 opens nothing; the end opens: one call" '[ "$(cat /tmp/rt/logs.calls)" = "open 420 auto 180" ]'
 { nav 10:05:30.000 1; } >> $W/feed; : > /tmp/rt/logs.calls; rm -rf /tmp/rt/lt; run
-ok "the whole feed again (0, 1, 0, 1): opened, then closed by the new guidance" '[ "$(tr "\n" "|" < /tmp/rt/logs.calls)" = "open 420 auto|close|" ]'
+ok "the whole feed again (0, 1, 0, 1): opened, then closed by the new guidance" '[ "$(tr "\n" "|" < /tmp/rt/logs.calls)" = "open 420 auto 180|close|" ]'
 fresh
 { line 11:00:00.000 EPP-STOCK "turn display 2 streets 0 dir 3 combi 0 unit 0 bar 15 dist 0.0"; line 11:00:20.000 EPP-STOCK "turn display 13 streets 2056 dir 9 combi 0 unit 0 bar 1 dist 40.0"
   line 11:01:00.000 EPP-STOCK "turn display 9 streets 65535 dir 0 combi 15 unit 15 bar 15 dist 65535.15"; line 11:01:03.000 EPP-STOCK "turn display 13 streets 2056 dir 9 combi 0 unit 0 bar 1 dist 40.0"; } > $W/feed; run
 ok "the car's own guidance, a search (9) between: nothing opened" '[ ! -s /tmp/rt/logs.calls ]'
 line 11:09:00.000 EPP-STOCK "turn display 8 streets 0 dir 6 combi 0 unit 0 bar 15 dist 0.0" >> $W/feed; run
-ok "its picture goes to the compass 8: opened" '[ "$(cat /tmp/rt/logs.calls)" = "open 420 auto" ]'
+ok "its picture goes to the compass 8: opened" '[ "$(cat /tmp/rt/logs.calls)" = "open 420 auto 180" ]'
 fresh
 { nav 10:00:00.010 1; line 10:00:20.000 EPP-STOCK "turn display 8 streets 0 dir 6 combi 0 unit 0 bar 15 dist 0.0"; line 10:00:30.000 EPP-STOCK "turn display 8 streets 0 dir 9 combi 0 unit 0 bar 15 dist 0.0"; } > $W/feed; run
 ok "the stock's compass while the phone guides: nothing opened" '[ ! -s /tmp/rt/logs.calls ]'
 fresh; { nav 10:00:00.010 1; nav 10:05:00.000 0; } > $W/feed; ANY= run
 ok "lines of logcat's buffer from before (not the clock's minute): nothing opened" '[ ! -s /tmp/rt/logs.calls ]'
 fresh; h=$(/usr/bin/date +%H:%M); { nav $h:00.010 1; nav $h:01.000 0; } > $W/feed; ANY= run
-ok "a line of this minute: opened" '[ "$(cat /tmp/rt/logs.calls)" = "open 420 auto" ]'
+ok "a line of this minute: opened" '[ "$(cat /tmp/rt/logs.calls)" = "open 420 auto 180" ]'
 fresh; { nav 10:00:00.010 1; line 10:00:01.000 EPP-LOGS "window open auto 420 s"; line 10:00:02.000 EPP-STOCK "car lanes f10302 phone 1"; } > $W/feed; run
 ok "the fetch's own lines (EPP-LOGS) and the car's lanes (approval 65) are kept" 'grep -q "EPP-LOGS" $W/car/*/turns.txt && grep -q "car lanes f10302" $W/car/*/turns.txt'
 fresh; mkdrive 20261219-100000 7 2000; mkdrive 20261219-200000 3 1000; echo "12-22 window" > $W/car/.wifi-log.txt
@@ -279,13 +279,13 @@ echo "-- 1.7.8 (approval 101): the first wireless CarPlay link of this start of 
 N=/tmp/rt/tbt-now; B2() { K7_NOW=$N K7_BOOT=/tmp/rt/boot run; }; now() { printf '%s\n100\nAA:BB:CC:DD:EE:FF\nphone\n' $1 > $N; }; calls() { cat /tmp/rt/logs.calls | tr '\n' ' '; }
 fresh; rm -f $N; : > $W/feed; B2; ok "no link: nothing opened, nothing noted" '[ -z "$(calls)" ] && [ ! -e $W/car/.first-link ]'
 now boot-old; B2; ok "the note of a link of another start of the car: nothing" '[ -z "$(calls)" ] && [ ! -e $W/car/.first-link ]'
-now boot-abc; LOOPS=5 B2; ok "the link: opened once, 70 s" '[ "$(calls)" = "open 70 auto " ] && [ "$(cat $W/car/.first-link)" = boot-abc ]'
+now boot-abc; LOOPS=5 B2; ok "the link: opened once, 70 s" '[ "$(calls)" = "open 70 auto 60 now " ] && [ "$(cat $W/car/.first-link)" = boot-abc ]'
 : > /tmp/rt/logs.calls; rm -f $N; B2; now boot-abc; B2; ok "gone and there again, the service started again: not opened again" '[ -z "$(calls)" ]'
-echo boot-next > /tmp/rt/boot; now boot-next; B2; ok "the next start of the car: opened again" '[ "$(calls)" = "open 70 auto " ]'; echo boot-abc > /tmp/rt/boot
+echo boot-next > /tmp/rt/boot; now boot-next; B2; ok "the next start of the car: opened again" '[ "$(calls)" = "open 70 auto 60 now " ]'; echo boot-abc > /tmp/rt/boot
 fresh; now boot-abc; { nav 09:00:02.000 1; line 09:00:03.000 EPP-TBT "turn 3"; } > $W/feed; B2; ok "a guidance runs already: not opened, and not later" '[ -z "$(calls)" ] && [ "$(cat $W/car/.first-link)" = boot-abc ]'
-fresh; rm -f $N; ( sleep 2.5; now boot-abc ) & : > $W/feed; LOOPS=6 B2; ok "the link comes while the service runs: opened" '[ "$(calls)" = "open 70 auto " ]'
-fresh; now boot-abc; { nav 09:00:02.000 1; nav 09:10:00.000 0; } > $W/feed; B2; ok "a guidance that has ended: its own 7 minutes and this one" 'calls | grep -q "open 420 auto" && calls | grep -q "open 70 auto"'
-fresh; now boot-abc; echo tbt_record=0 > $W/settings; : > $W/feed; B2; ok "the recorder off: opened all the same" '[ "$(calls)" = "open 70 auto " ]'
+fresh; rm -f $N; ( sleep 2.5; now boot-abc ) & : > $W/feed; LOOPS=6 B2; ok "the link comes while the service runs: opened" '[ "$(calls)" = "open 70 auto 60 now " ]'
+fresh; now boot-abc; { nav 09:00:02.000 1; nav 09:10:00.000 0; } > $W/feed; B2; ok "a guidance that has ended: its own 7 minutes and this one" 'calls | grep -q "open 420 auto 180" && calls | grep -q "open 70 auto"'
+fresh; now boot-abc; echo tbt_record=0 > $W/settings; : > $W/feed; B2; ok "the recorder off: opened all the same" '[ "$(calls)" = "open 70 auto 60 now " ]'
 rm -f $N
 
 echo "-- 0.4.0 (approval 246): the system log goes to the USB with the drives"
@@ -336,5 +336,26 @@ fresh; { line 10:00:00.000 EPP-TBT "aa guidance 1"; line 10:00:00.100 EPP-TBT 'a
   for x in "1 type 1 a" "1 type 1 b" "2 type 2 a"; do line 10:00:01.000 EPP-TBT "kor turn $x"; done; line 10:00:02.000 EPP-TBT "kor no turn state 1"
   line 10:05:00.000 EPP-TBT "aa guidance 0"; line 10:06:00.000 EPP-TBT "aa guidance 1"; line 10:06:01.000 EPP-TBT "kor turn 1 type 1 a"; line 10:06:02.000 EPP-TBT "error in turn 5 type 1: x"; } > $W/feed; run
 ok "193 Android Auto's turns: 1, 2 and the next guidance's 1" 'grep -qx "turns 3" $W/car/*/summary.txt'
+
+echo "-- 0.4.2 (approval 269): how another map engine differs goes into log.txt"
+fresh; printf 'sum 1\nof 62 functions same 61\n_ZN1A1aEv not there\nend\n' > $W/engine; { nav 10:00:00.000 1; } > $W/feed; K7_ENGINE=$W/engine run
+ok "269 its lines, whole" 'grep -A4 "^map engine, against" $W/car/*/log.txt | tail -n +2 | cmp -s - $W/engine'
+
+echo "-- 0.4.2 (approval 263): the disk fills up while a drive is recorded: recording stops, the drives before stay, the guidance is watched on"
+if mkdir -p /tmp/rt/full && mount -t tmpfs -o size=${FULLKB:-1500}k tmpfs /tmp/rt/full 2>/dev/null; then
+  W0=$W; W=/tmp/rt/full/w
+  long(){ nav 10:00:00.500 1; for i in $(seq 1 $1); do line 10:00:01.000 EPP-TBT "turn 13 350 $(printf 'a%.0s' $(seq 1 100))"; done; nav 10:20:00.000 0; }
+  old(){ rm -rf $W; fresh; for i in 1 2 3 4 5 6; do mkdrive 20261201-00000$i 100 $((1000-i)); done; ln -s /tmp/rt/feed.full $W/feed; }
+  old; long 9000 > /tmp/rt/feed.full; LOOPS=6 run 2>/tmp/rt/full.err
+  ok "it filled up: the six drives before stay, one new one, with what fitted" '[ $(ls -d $W/car/20261201-* | wc -l) = 6 ] && [ $(ndirs) = 7 ] && [ "$(cat $(ls $W/car/*/turns.txt | tail -1) | wc -l)" -gt 1000 ]'
+  ok "the page is told, and that nothing is being written" '[ -f $W/car/.why ] && [ "$(cat $W/car/.why)" != 4 ] && [ -f $W/car/.current ] && [ ! -s $W/car/.current ]'
+  ok "the guidance's end is still seen: the page opens" 'grep -qx "open 420 auto 180" /tmp/rt/logs.calls'
+  ok "its end is written down, or nothing (not known), never the old word" '[ ! -e $W/car/.guiding ] || [ "$(sed -n 2p $W/car/.guiding)" = 0 ]'
+  old; long 50 > /tmp/rt/feed.full; dd if=/dev/zero of=/tmp/rt/full/other bs=1k 2>/dev/null; LOOPS=4 run 2>/tmp/rt/full.err
+  ok "full before the drive begins (another program's file): the six stay, no new folder, the page told" '[ $(ndirs) = 6 ] && [ -f $W/car/.why ] && grep -qx "open 420 auto 180" /tmp/rt/logs.calls'
+  rm -f /tmp/rt/full/other; echo tbt_record=1 > $W/settings; LOOPS=4 run
+  ok "room again, the next start: recorded, no reason left" '[ $(ndirs) = 7 ] && [ ! -e $W/car/.why ]'
+  umount /tmp/rt/full; W=$W0
+else echo "  (no tmpfs here: not run)"; fi
 
 echo; [ $fails = 0 ] && echo "record tests ok" || { echo "record tests WRONG $fails"; exit 1; }

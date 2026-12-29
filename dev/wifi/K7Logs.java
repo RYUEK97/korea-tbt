@@ -37,6 +37,8 @@ import java.util.zip.*;
  * The versions and approval numbers above are those of the K7 edition this comes from (NOTICE.md).
  * 0.4.0 (approval 246): one switch (tbt_record), one download (/new.zip) and one button to delete them all (POST /delete-all) for the drive records and
  * the system log; /syslog.zip and the POSTs /syslog/... and /delete-got are gone. 0.4.1 (approval 254): POST /road/... is gone.
+ * 0.4.2 (approval 262): a window counts and is open in P alone, where the car tells it (K7Gear); an update is taken and asked about in P alone.
+ * K7Logs gear <record folder>                 tells svc/logs.sh whether the car is in P
  * K7Logs <port> <record folder> <control folder> [interface] [version] [svc/logs.sh]
  */
 public final class K7Logs {
@@ -45,13 +47,65 @@ public final class K7Logs {
     static File dir, ctl, log;
     static String dev;
     static final AtomicInteger sending = new AtomicInteger();
+    /** s until the window ends: by the clock, or of the time in P */
     static volatile long left;
+
+    /** a window as svc/logs.sh wrote it down: "auto" or "launch" the uptime it ends at, for a car whose P is not known; "<kind>.p" its s in P */
+    static final class Window {
+        final String kind;
+        private long end, spent;
+        private boolean over;
+
+        Window(String kind) {
+            this.kind = kind;
+        }
+
+        /** s that are left; gear as K7Gear.p, ns since the last call */
+        long left(int gear, long ns) {
+            long e = until(kind);
+            if (e == 0) return 0;
+            if (e != end) {
+                end = e;
+                spent = 0;
+                over = false;
+                if (gear >= 0) ns = 0;
+            }
+            if (over) return 0;
+            if (gear < 0) return Math.max(0, e - uptime());
+            String[] p = {"", ""};
+            try {
+                p = (first(new File(ctl, kind + ".p")).trim() + " -").split(" ");
+            } catch (IOException x) {
+                // none: nothing
+            }
+            if (gear == 1) spent += ns;
+            long s = (p[0].matches("[0-9]{1,6}") ? Long.parseLong(p[0]) : 0) - spent / 1000000000L;
+            // "now": for a car that stands in P when the window comes, not for later
+            if (s <= 0 || gear == 0 && spent == 0 && p[1].equals("now")) {
+                over = true;
+                write(new File(ctl, kind + ".done"), String.valueOf(e));
+                return 0;
+            }
+            return s;
+        }
+    }
+
+    /** 1.8.2 (approval 124), 0.4.2: every phone may take the link while a window from the Manager is open, so only in P */
+    static void allPhones(long s) {
+        if (script.length() == 0) return;
+        try {
+            new ProcessBuilder("sh", script, "all", String.valueOf(s)).start().getOutputStream().close();
+        } catch (IOException e) {
+            say("all phones: " + e);
+        }
+    }
     /** 1.7.3 (approval 80): the installed package's version as svc/logs.sh read it from the Manager's list; "" not known */
     static String ver = "";
     /** 1.7.4 (approval 83): svc/logs.sh, for its "ask"; "" none: no updates taken */
     static String script = "";
 
     public static void main(String[] a) throws Exception {
+        if (a[0].equals("gear")) System.exit(K7Gear.once(new File(a[1])));
         final int port = Integer.parseInt(a[0]);
         dir = new File(a[1]);
         ctl = new File(a[2]);
@@ -66,17 +120,38 @@ public final class K7Logs {
         ServerSocket s = null;
         String was = "";
         say("start");
+        K7Gear.once(dir); // begins, and waits for the first answer
+        Window auto = new Window("auto"), launch = new Window("launch");
+        long last = System.nanoTime(), ended = 0;
+        int gear = -2;
+        boolean all = false;
         while (true) {
-            long up = uptime(), end = Math.max(until("auto"), until("launch"));
-            left = end - up;
-            if (left <= 0 && (sending.get() == 0 && !updating.get() || left <= -OVER_S)) break;
+            int g = K7Gear.p();
+            if (g != gear) {
+                if (g < 0) new File(ctl, "gear").delete();
+                else write(new File(ctl, "gear"), String.valueOf(g));
+                say(g < 0 ? "P not known" : g == 1 ? "in P" : "not in P");
+                gear = g;
+            }
+            long t = System.nanoTime(), l = launch.left(g, t - last);
+            left = Math.max(auto.left(g, t - last), l);
+            last = t;
+            if (g >= 0 && all != (g == 1 && l > 0)) {
+                all = !all;
+                allPhones(all ? l : 0);
+            }
+            if (left > 0) ended = 0;
+            else {
+                if (ended == 0) ended = t;
+                if (sending.get() == 0 && !updating.get() || t - ended >= OVER_S * 1000000000L) break;
+            }
             // window over: no new connections, the zips being sent go on; while the car asks about an update the page still gets its answer
-            InetAddress now = left > 0 || updating.get() ? address() : null;
+            InetAddress now = left > 0 && g != 0 || updating.get() ? address() : null;
             if (s == null || now == null || !now.equals(at)) { // the hotspot came, went or changed
                 if (s != null) { s.close(); s = null; }
                 if (now == null) {
-                    String why = left <= 0 ? "finishing" : client() ? "client" : "none";
-                    if (!why.equals(was)) { write(state, why); say(why.equals("finishing") ? "window over, " + sending.get() + " being sent" : why.equals("client") ? dev + " is a client of another network: closed" : "no address on " + dev); }
+                    String why = left <= 0 || g == 0 && sending.get() > 0 ? "finishing" : g == 0 ? "wait" : client() ? "client" : "none";
+                    if (!why.equals(was)) { write(state, why); say(why.equals("wait") ? "not in P: closed" : why.equals("finishing") ? "window over, " + sending.get() + " being sent" : why.equals("client") ? dev + " is a client of another network: closed" : "no address on " + dev); }
                     was = why;
                     at = null;
                     Thread.sleep(1000);
@@ -241,6 +316,7 @@ public final class K7Logs {
         if (script.length() == 0) return "이 설치에서는 무선 업데이트를 쓸 수 없습니다.";
         int g = guiding();
         if (g > 0) return "길안내 중에는 업데이트할 수 없습니다. 안내가 끝난 뒤 다시 해 주세요.";
+        if (K7Gear.p() == 0) return "P단에 있을 때만 업데이트할 수 있습니다. 주차한 뒤 다시 해 주세요.";
         if (g < 0) return "길안내 중인지 확인할 수 없어 업데이트하지 않습니다. 차 시동을 다시 건 뒤 해 주세요.";
         return null;
     }
@@ -364,7 +440,7 @@ public final class K7Logs {
             final String v = p[1] == null ? "" : (String) p[1];
             if (!v.matches("[0-9]{1,6}(\\.[0-9]{1,6}){0,7}")) return bad("400 Bad Request", "업데이트 파일의 버전을 읽을 수 없습니다.");
             say("update " + v + " received, " + size + " bytes");
-            news = "1 차 화면에 " + v + " 설치를 묻는 창을 띄웠습니다. 차에서 60초 안에 Yes를 눌러 주세요.";
+            news = "1 차 화면에 " + v + " 설치를 묻는 창을 띄웠습니다. 차에서 60초 안에 Yes를 눌러 주세요. 설치가 끝나고 다시 시작될 때까지 P단에 두세요.";
             Thread t = new Thread() {
                 public void run() { ask((File) p[0], v); }
             };
@@ -399,10 +475,11 @@ public final class K7Logs {
             say("update: " + e);
         }
         say("update " + v + ": answer " + rc);
-        news = rc == 0 ? "0 " + v + " 설치를 시작했습니다. 설치하는 동안 이 화면은 끊깁니다. 진행 상황은 차 화면에서 보세요. 끝나면 차가 다시 시작됩니다."
+        news = rc == 0 ? "0 " + v + " 설치를 시작했습니다. 설치하는 동안 이 화면은 끊깁니다. 진행 상황은 차 화면에서 보세요. 설치가 끝나고 다시 시작될 때까지 P단에 두세요."
                 : rc == 2 ? "0 차에서 No를 눌러 설치하지 않았습니다."
                 : rc == 3 ? "0 60초 동안 답이 없어 설치하지 않았습니다. 파일을 다시 올려 주세요."
                 : rc == 4 ? "0 길안내가 시작되어 설치하지 않았습니다. 안내가 끝난 뒤 다시 올려 주세요."
+                : rc == 8 ? "0 P단에서 빼서 설치하지 않았습니다. 주차한 뒤 다시 올려 주세요."
                 : rc == 7 ? "0 이 파일은 시스템을 직접 고치는 패키지라 무선으로 설치하지 않습니다."
                 : "0 설치를 시작하지 못했습니다(" + rc + "). USB로 설치해 주세요.";
         remove(updateDir());
@@ -1140,6 +1217,9 @@ public final class K7Logs {
         b.append("<div id=y><p><b>문제 기록</b>").append(on ? "<span class='t f'>켜짐</span>" : "<span class=t>꺼짐</span>")
                 .append("</p><p class=s>문제를 찾을 때만 위 설정에서 켜세요. 끌 때까지 주행 기록(150 MB까지)과 시스템 로그(50 MB까지)를 차 안에 남깁니다. 시스템 로그는 기기 주소, 폰 이름, 전화번호, 위치, 도로 이름을 가린 뒤 저장하지만 빠진 것이 있을 수 있으니 공개된 곳이나 GitHub에 올리지 마세요.</p>");
         if (on && no.length() > 0) b.append("<p class=s>").append(why(no)).append("</p>");
+        // 0.4.2 (approval 263): it filled up while a drive was written; a full disk may leave the note empty
+        File full = new File(dir, ".why");
+        if (on && full.isFile() && !value(full).equals("4")) b.append("<p class=s>차의 저장 공간이 꽉 차 주행 기록을 멈췄습니다. 그 전까지의 기록은 그대로 있습니다. 자리를 비운 뒤 차 시동을 다시 걸면 다시 남깁니다.</p>");
         // 0.4.1 (approval 257): the drive record looks for itself (svc/record.sh)
         if (on && !no.equals("4") && value(new File(dir, ".why")).equals("4")) b.append("<p class=s>차의 저장 공간이 모자라 주행 기록을 남기지 않습니다. 200 MB가 비어 있을 때 차 시동을 다시 걸면 남깁니다.</p>");
         return b.append("<p class=s>").append(l.isEmpty() ? "남긴 시스템 로그가 없습니다." : "시스템 로그 " + l.size() + "개, " + mb(sysSize(l)) + ". 기록 받기에 함께 들어 있습니다.").append("</p></div>").toString();
@@ -1292,7 +1372,7 @@ public final class K7Logs {
                 + "#w li button{margin-top:0}#r li button{margin-top:0}input{font:inherit;padding:8px;border-radius:10px;border:1px solid #8888;width:100%;box-sizing:border-box}select{font:inherit;padding:8px;border-radius:10px;max-width:45%}"
                 + "#k{display:none;position:fixed;left:0;right:0;top:0;z-index:9;padding:14px 18px;padding-top:max(14px,env(safe-area-inset-top));background:#0a5fd0;color:#fff;box-shadow:0 2px 10px #0006}"
                 + "#k.ok{background:#1a7f37}#k.bad{background:#c33}#k b{display:block;font-size:24px}#k span{font-size:15px}#k i{display:block;height:6px;border-radius:3px;background:#fff;margin-top:8px;width:0}</style><div id=k></div>"
-                + "<h1>Korea TBT</h1><p class=s>약 ").append(m).append("분 뒤 닫힙니다. 받는 중인 파일은 끝까지 받습니다.</p><p class=s>").append(status()).append("</p>");
+                + "<h1>Korea TBT</h1><p class=s>약 ").append(m).append(K7Gear.p() == 1 ? "분 뒤, 또는 P단에서 빼면 닫힙니다" : "분 뒤 닫힙니다").append(". 받는 중인 파일은 끝까지 받습니다.</p><p class=s>").append(status()).append("</p>");
         b.append("<div id=l>"); // 1.7.5.1 (approval 90): this part is read anew when a zip was sent whole
         if (all.isEmpty()) b.append("<p>차 안에 주행 기록이 없습니다.</p>");
         if (fresh > 0) b.append("<a class=b href='/new.zip' onclick='dl(this)'>안 받은 기록 모두 받기 (").append(fresh).append("개, ").append(mb(bytes)).append(sys.isEmpty() ? "" : " + " + log).append(")</a>");
@@ -1314,7 +1394,7 @@ public final class K7Logs {
         String no = closed();
         b.append("<div id=u><p><b>업데이트 올리기</b></p>");
         if (no != null && !updating.get()) b.append("<p class=s>").append(no).append("</p>");
-        else b.append("<p class=s>이 패키지의 새 버전 zip 파일(USB용 파일 그대로)을 고르면, 차 화면에서 Yes를 눌러야 설치됩니다. 주차한 상태에서 해 주세요.</p>"
+        else b.append("<p class=s>이 패키지의 새 버전 zip 파일(USB용 파일 그대로)을 고르면, 차 화면에서 Yes를 눌러야 설치됩니다. 주차한 상태에서 하고, 설치가 끝나고 다시 시작될 때까지 P단에 두세요.</p>"
                 + "<input type=file id=f accept='.zip,application/zip'><button class=w id=go onclick=up()>올리기</button>");
         b.append("<p id=m></p></div>").append(SCRIPT);
         b.append("<p class=s>받아도 차 안의 기록은 지워지지 않습니다. 지운 기록은 되살릴 수 없습니다. 기록에는 지나간 길과 차 위치가 들어 있으니 공개된 곳에 올리지 마세요.</p></html>");
