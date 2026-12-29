@@ -331,7 +331,7 @@ fresh; { line 09:00:00.000 EPP-MAP "ready"; line 09:00:01.000 EPP-ONE "another p
   for i in $(seq 1 60); do line 09:01:$(printf %02d $((i % 60))).$(printf %03d $i) EPP-STOCK "camera all car $i"; done; nav 09:02:00.000 1; line 09:03:00.000 EPP-ONE "gave up waiting"; } > $W/feed; run
 ok "192 long before the guidance: at the head of its folder; during it: where it came" '[ "$(sed -n 2p $W/car/*/turns.txt | grep -c "closed, 1 of 3")" = 1 ] && [ "$(tail -1 $W/car/*/turns.txt | grep -c "gave up waiting")" = 1 ] && [ $(cat $W/car/*/turns.txt | wc -l) = 45 ]'
 fresh; { line 09:00:01.000 EPP-AUTO "carplay: opened, 2100 ms after the link"; nav 09:02:00.000 1; line 09:03:00.000 EPP-AUTO "carplay: link gone"; } > $W/feed; run
-ok "279 the opener's lines, from before a guidance too" '[ $(ndirs) = 1 ] && [ $(grep -c "EPP-AUTO" $W/car/*/log.txt) = 2 ]'
+ok "279 the opener's lines, from before a guidance too" '[ $(ndirs) = 1 ] && [ $(grep -c "EPP-AUTO" $W/car/*/turns.txt) = 2 ]'
 fresh; { line 09:00:01.000 EPP-ONE "another phone's wireless CarPlay closed, 1 of 3"; } > $W/feed; run
 ok "192 alone it opens no folder" '[ $(ndirs) = 0 ]'
 fresh; { line 10:00:00.000 EPP-TBT "aa guidance 1"; line 10:00:00.100 EPP-TBT 'aa turn event 4 side 1 angle -1 number -1 road name "turn 9 type 1"'
