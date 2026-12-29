@@ -559,7 +559,7 @@ final class MapRead {
             la += on * Math.cos(k) / 111320.0;
             lo += on * Math.sin(k) / 111320.0 / Math.cos(Math.toRadians(la));
             long t = now();
-            OsmFork.Fork f = osm.look(la, lo, he, a.meters, a.type);
+            OsmFork.Fork f = osm.look(la, lo, he, a.meters, a.type, OSM.passed());
             int ms = (int) (now() - t);
             osmMs += ms;
             osmMost = Math.max(osmMost, ms);
@@ -1119,7 +1119,7 @@ final class MapRead {
                     preAt = now();
                     // this walk's own fork, not one that is still held
                     if ("matched-stable".equals(AHEAD.state) && into != null) {
-                        preRoad = registered(into, GuideFork.intoParcel, GuideFork.intoLink);
+                        preRoad = (int) into[1];
                         preLink = (int) into[6];
                     }
                 }
@@ -1142,7 +1142,7 @@ final class MapRead {
                     preFar = far;
                     preAt = now();
                     if (into != null) {
-                        preRoad = registered(into, GuideFork.intoParcel, GuideFork.intoLink);
+                        preRoad = (int) into[1];
                         preLink = (int) into[6];
                     }
                 } else
@@ -1427,22 +1427,6 @@ final class MapRead {
     private static long tgtAsked = -100000L;
     private static boolean walked;
 
-    /** 0.4.0 (approval 237): the road type of kindOk()'s answer, or an urban expressway's for a name the driver registered */
-    private static int registered(long[] r, long parcel, long link) {
-        try {
-            return KorRoads.type((int) r[1], (int) r[6], parcel, link, new KorRoads.Names() {
-                @Override
-                public String of(long p, long l) {
-                    if (guard.namesOff()) return null;
-                    String n = name(p, l);
-                    return n.startsWith("?") ? null : n;
-                }
-            });
-        } catch (RuntimeException e) {
-            return (int) r[1];
-        }
-    }
-
     private static void into(Ask a, long[] road, double lo, double la) {
         if (a.id != tgtId) {
             tgtId = a.id;
@@ -1475,10 +1459,9 @@ final class MapRead {
         if (r == null) return;
         tgtKey = k;
         tgtHow = how;
-        tgtRoad = registered(r, GuideFork.intoParcel, GuideFork.intoLink);
+        tgtRoad = (int) r[1];
         tgtLink = (int) r[6];
-        String s = "type " + r[1] + " link " + r[6] + " class " + r[2] + " rank " + r[3] + " lanes " + r[5] + (how == 2 ? " at the fork" : " by the distance")
-                + (tgtRoad != r[1] ? " registered" : "");
+        String s = "type " + r[1] + " link " + r[6] + " class " + r[2] + " rank " + r[3] + " lanes " + r[5] + (how == 2 ? " at the fork" : " by the distance");
         if (s.equals(tgtLogged)) return;
         tgtLogged = s;
         Log.i("EPP-MAP", "road into the turn " + s + " turn " + a.id + " m " + (int) a.meters);
@@ -1901,6 +1884,11 @@ final class MapRead {
             if (m.getInt(B_BUILD) != BUILD) {
                 for (int i = 0; i < SIZE; i++) m.put(i, (byte) 0);
                 m.putInt(B_BUILD, BUILD);
+            }
+            // 0.4.1 (approval 256): off for the app's two ends outside a lookup only until the car is started again (until 0.4.0 for good)
+            if (m.getLong(B_BOOT) != boot && m.getInt(B_OFF) == 2) {
+                m.putInt(B_OFF, 0);
+                m.putInt(B_DEATHS, 0);
             }
             // the enlarged picture is the newest part: it goes first, and alone. 1 for good, 2 until the car is started again
             if (m.getLong(B_BOOT) != boot && m.getInt(B_PIC_OFF) == 2) m.putInt(B_PIC_OFF, 0);

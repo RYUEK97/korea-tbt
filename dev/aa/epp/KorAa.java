@@ -53,7 +53,7 @@ public final class KorAa {
     private static final int SLACK_M = 20, SPEED = 40;
     private static final long LOW_MS = 3000L;
     /** and one up by more than SLACK this far before the turn */
-    private static final int HIGH_FROM_M = 60;
+    private static final int HIGH_FROM_M = 30;
     private static final long HIGH_MS = 3000L;
     /** rerouting is over, but no turn or distance has come */
     private static final long REROUTED_MS = 3000L;

@@ -115,6 +115,17 @@ public final class M242 {
         return o.look(la(north), lo(east), heading, metres, type);
     }
 
+    private static OsmFork.Fork look(OsmFork o, double east, double north, int heading, double metres, int type, long skip) throws Exception {
+        return o.look(la(north), lo(east), heading, metres, type, skip);
+    }
+
+    /** a turn to the left into the underpass, driven to 5 m before its end */
+    private static OsmUse passed(OsmFork o) throws Exception {
+        OsmUse u = new OsmUse();
+        for (int m = 60; m >= 5; m -= 5) if (u.asks(7, 13, 0, m, false, false, 100000 - m * 100)) u.take(look(o, 0, 500 - m, 0, m, 13, u.passed()));
+        return u;
+    }
+
     private static String s(OsmFork.Fork f) {
         return f == null ? "none" : f.picture + " " + f.degrees + " " + f.type + "/" + f.link;
     }
@@ -247,6 +258,47 @@ public final class M242 {
         ck("it stands with none and with one other", u.take(null) == p && u.take(q) == p && u.take(q) == q, "");
         u.asks(6, 13, 0, 900, false, false, 1);
         ck("not for the next turn", u.take(q) == null, "");
+        // 253: two forks 20 m apart, the car's place not yet past the first as the phone goes on
+        String two = "";
+        u = new OsmUse();
+        for (int m = 60; m >= 5; m -= 5) if (u.asks(7, 13, 0, m, false, false, 100000 - m * 100)) u.take(look(o, 0, 500 - m, 0, m, 13, u.passed()));
+        ck("the first fork's picture to its end", u.take(null) != null, "");
+        for (int[] x : new int[][] {{14, 20}, {13, 20}, {3, 25}}) {
+            OsmUse v = passed(o);
+            for (int i = 0; i < 4; i++) two += v.asks(8, x[0], 0, x[1], false, false, 200000 + i * 500) ? s(v.take(look(o, 0, 490, 0, x[1], x[0], v.passed()))) + ", " : "not asked, ";
+        }
+        ck("the second fork does not take the first one's", two.equals("none, none, none, none, none, none, none, none, none, none, none, none, "), two);
+        // the same kind with the first one's last metres until its own distance comes
+        OsmUse v = passed(o);
+        two = "";
+        for (int i = 0; i < 4; i++) two += v.asks(8, 13, 0, i < 2 ? 5 : 18, false, false, 200000 + i * 500) ? s(v.take(look(o, 0, 490, 0, 18, 13, v.passed()))) + ", " : "not asked, ";
+        ck("nor before its own distance comes", two.equals("not asked, not asked, none, none, "), two);
+        // the same turn under a new number near its end: its picture again
+        v = passed(o);
+        two = "";
+        for (int i = 0; i < 6; i++) two += v.asks(8, 13, 0, 5, false, false, 200000 + i * 500) ? s(v.take(look(o, 0, 495, 0, 5, 13, v.passed()))) + ", " : "not asked, ";
+        ck("the same turn under a new number has it still", two.equals("not asked, not asked, not asked, none, 46 270 1/2, 46 270 1/2, "), two);
+        // it was a new one after all, its own distance came late: the first one's picture goes
+        two = "";
+        for (int i = 0; i < 3; i++) two += v.asks(8, 13, 0, 18, false, false, 203000 + i * 500) ? s(v.take(look(o, 0, 495, 0, 18, 13, v.passed()))) + ", " : "not asked, ";
+        ck("and loses it when a farther distance comes", two.equals("none, none, none, "), two);
+        // the same fork truly ahead again (round a block)
+        v = passed(o);
+        two = "";
+        for (int i = 0; i < 2; i++) two += v.asks(8, 13, 0, 400, false, false, 200000 + i) ? s(v.take(look(o, 0, 100, 0, 400, 13, v.passed()))) + ", " : "not asked, ";
+        ck("the same fork 400 m ahead again counts", two.equals("none, 46 270 1/2, "), two);
+        // a new number far from it (another way): asked at once, nothing left out
+        v = new OsmUse();
+        for (int i = 0; i < 3; i++) if (v.asks(7, 13, 0, 400, false, false, 1000 + i)) v.take(look(o, 0, 100, 0, 400, 13, v.passed()));
+        two = "";
+        for (int i = 0; i < 2; i++) two += v.asks(8, 14, 0, 390, false, false, 2000 + i) ? s(v.take(look(o, 0, 110, 0, 390, 14, v.passed()))) + ", " : "not asked, ";
+        ck("a turn given up 400 m before: its fork may be the next one's", two.equals("none, 46 90 1/2, "), two);
+        // the fork stood 60 m behind the first turn's point, so it is the second's (80 m on): not left out
+        v = new OsmUse();
+        for (int m = 60; m >= 5; m -= 5) if (v.asks(7, 13, 0, m, false, false, 1000)) v.take(look(o, 0, 440 - m, 0, m, 13, v.passed()));
+        two = "";
+        for (int i = 0; i < 2; i++) two += v.asks(8, 14, 0, 80, false, false, 9000 + i) ? s(v.take(look(o, 0, 440, 0, 80, 14, v.passed()))) + ", " : "not asked, ";
+        ck("a fork behind the first turn's point is the second's", two.equals("none, 46 90 1/2, "), two);
         o.close();
 
         // MapRead in a car with another engine

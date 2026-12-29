@@ -30,6 +30,7 @@ GPL-3.0 코드는 GPL-3.0 제13조와 AGPL-3.0 제13조에 따라 AGPL-3.0 코�
 - 지도 자료 © [OpenStreetMap](https://www.openstreetmap.org/copyright) 기여자. [BBBike](https://data.bbbike.org/osm/pbf/region/asia/)의 한국 추출본(2026-12-27까지의 편집)에서 tertiary 등급 이상 도로와 그 연결로의 모양, 등급, 다리와 지하차도, 일방통행, 자동차전용 여부, 이름이 같은지 비교하는 숫자만 뽑았습니다.
 - 이 파일은 원본 데이터베이스에서 파생된 데이터베이스이며 [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/)을 따릅니다. 전문은 `LICENSES/ODbL-1.0.txt`에 있습니다. 파일을 고쳐 배포하면 같은 라이선스로 공개해야 합니다.
 - 만드는 프로그램은 `dev/osm/make.py`이고, 파일 형식도 거기에 적었습니다. 프로그램은 나머지 소스처럼 AGPL-3.0입니다.
+- 0.4.1부터 자동차전용도로 표시를 국토교통부의 2025년 도로업무편람(2024년 말 지정 현황)과 견주어 고쳤습니다. 고친 길의 OpenStreetMap 번호는 `dev/osm/motorroad.txt`에 있고, 번호만 담았습니다.
 
 ## 코드 없이 참고만 한 것
 

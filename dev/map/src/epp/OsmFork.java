@@ -24,7 +24,7 @@ import java.util.zip.Inflater;
  * On MapRead's thread only. Nothing thrown is caught here: MapRead leaves the map alone after an error.
  */
 final class OsmFork {
-    private static final double BEFORE = 200, BEYOND = 400, OVER_ONLY = 1200;
+    private static final double BEFORE = 200, BEYOND = 400, OVER_ONLY = 1200, PASSED = 100;
     static final double MOST = 3000;
     private static final int TILE = 5000, HEAD = 16, ENTRY = 12, MOST_TILES = 20000, BRIDGE = 16, TUNNEL = 32, ONE_WAY = 64, CARS_ONLY = 128, LINK = 5;
     private static final double UNIT = 1.1132, STEP = 1e-5;
@@ -322,6 +322,11 @@ final class OsmFork {
      * bridge or an underpass on one of its ways only
      */
     Fork look(double lat, double lon, double heading, double metres, int type) throws IOException {
+        return look(lat, lon, heading, metres, type, 0);
+    }
+
+    /** skip: the point of a fork just passed (OsmUse.passed), not looked at while the car seems up to PASSED metres before it; 0 none */
+    Fork look(double lat, double lon, double heading, double metres, int type, long skip) throws IOException {
         load(lat, lon);
         if (metres > MOST || points == 0) return null;
         double cx = (lon / STEP - column * TILE) * UNIT * Math.cos(Math.toRadians((row + .5) * TILE * STEP)), cy = (lat / STEP - row * TILE) * UNIT;
@@ -348,7 +353,7 @@ final class OsmFork {
         double after = Math.max(45, Math.min(100, metres * .15)), d = metres(p, q) - on, near = 1e9;
         Fork best = null;
         for (int k = 0; k < 600; k++) {
-            if (d - metres >= -BEFORE && d - metres <= after && Math.abs(d - metres) < near && first[q + 1] - first[q] >= 2) {
+            if (d - metres >= -BEFORE && d - metres <= after && Math.abs(d - metres) < near && (key[q] != skip || d > PASSED) && first[q + 1] - first[q] >= 2) {
                 Fork f = fork(p, q, type, metres);
                 if (f != null) {
                     near = Math.abs(d - metres);

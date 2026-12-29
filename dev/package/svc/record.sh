@@ -12,7 +12,7 @@
 #    log.txt에는 설치된 패키지와 그때의 설정값.
 #   남기지 않는 것: 목적지 이름, 지금 달리는 도로 이름, 도착 예정 시각, 남은 시간, 폰의 이름과 주소.
 #   안내 문구·다음 도로 이름·차 위치에는 지나간 길이 남으니 공개된 곳에 올리지 마세요. 차 안에도 그대로 남습니다.
-#  차 안: /data/nemesis/tbt-record (최근 KEEP개, 모두 합쳐 MAXKB 이하). 넘으면 가장 오래 전에 쓴 것부터 지운다. 패키지를 지우면 함께 지운다.
+#  차 안: /data/nemesis/tbt-record (최근 KEEP개, 모두 합쳐 MAXKB 이하). 시동 때 200 MB가 비어 있어야 남긴다(0.4.1, 승인 257). 넘으면 가장 오래 전에 쓴 것부터 지운다. 패키지를 지우면 함께 지운다.
 #  USB: 꽂고 10초쯤 뒤 <USB>/Korea-TBT/<날짜-시각>/에 USB에 아직 다 없는 기록을 복사하고, 크기를 확인한 뒤 차 안에서 지운다
 #   (가장 최근 것은 기록 중일 수 있어 차 안에 남기고, 다음에 꽂을 때 늘어난 만큼 다시 복사한다). 문제 기록을 꺼도 남은 것은 옮긴다.
 #   시스템 로그 파일(가린 것)도 그 폴더의 syslog/로 같은 방법으로 옮긴다(0.4.0, 승인 246). 쓰고 있는 파일은 차 안에 남는다.
@@ -33,6 +33,7 @@ PRE=40         # lines from before the guidance started that go into its folder
 DIAG=16        # and the map helper's lines of its start and end and EPP-ONE's from before, kept apart (1.7.2.1, approval 74; 0.1.1, 192)
 LOGS=${K7_LOGS:-${0%/*}/logs.sh} # the wireless fetch (approval 66)
 LT=${K7_LT:-/dev/k7logs}
+JAR=${K7_JAR:-${0%/*}/../files/k7logs.jar}
 CONF=${K7_CONF:-${0%/*}/../scripts/settings.sh} # prints the settings in force (approval 189)
 AFTER=420      # s the wireless fetch stays open after a guidance ended
 FIRST=70       # and after the first wireless CarPlay link of this start of the car: 1 minute, and 10 s for the page to come up
@@ -424,6 +425,13 @@ wanted && REC=1
 SETS=
 [ -z "$REC" ] || SETS=$(settings_now)
 mkdir -p "$D" || { sleep 60; exit 1; }
+# 0.4.1 (approval 257): not with less than 200 MB free, as the system log (KorMask.ROOM); .why tells the page. Only that answer counts: a car in which
+# the program does not run records as before. Looked at once in each start of this service
+rm -f "$D/.why"
+if [ -n "$REC" ]; then
+    CLASSPATH=$JAR app_process /system/bin KorMask room "$D" >/dev/null 2>&1 </dev/null
+    [ $? != 4 ] || { REC=; print -r -- 4 > "$D/.why"; }
+fi
 guiding_start
 [ -n "$REC" ] || : > "$D/.current" # nothing is being written: every drive on the page may be deleted
 

@@ -307,6 +307,15 @@ fresh; echo tbt_record=0 > $W/settings; sys c; mkdir -p $U; : > $W/feed; ( sleep
 ok "just turned on, before a restart: the one being written stays" '[ "$(ls $W/syslog/kor-*)" = $W/syslog/kor-100003.log ]'
 fresh; mkdrive 20261201-000000 10 600; mkdrive 20261202-000000 10 500; mkdrive 20261203-000000 10 400; K7_D=$W/car K7_SET=$W/settings mksh $R clear; ok "clear without a note: all but the newest" '[ $? = 0 ] && [ "$(ls $W/car)" = 20261203-000000 ]'
 
+echo "-- 0.4.1 (approval 257): no drive record with less than 200 MB free"
+printf '%s\n' '#!/bin/sh' 'echo "$CLASSPATH $*" >> /tmp/rt/ap; exit ${RT_ROOM:-0}' > $B/app_process; chmod 755 $B/app_process
+for x in 0 4 3 1; do fresh; rm -f /tmp/rt/ap; { nav 10:00:00.500 1; own 10:00:00.600 1; line 10:00:01.000 EPP-TBT "turn"; } > $W/feed; RT_ROOM=$x; export RT_ROOM; K7_BOOT=/tmp/rt/boot run
+  if [ $x = 4 ]; then ok "no room: no folder, the reason kept, the guidance watched all the same" '[ $(ndirs) = 0 ] && [ "$(cat $W/car/.why)" = 4 ] && [ "$(tail -1 $W/car/.guiding)" = 1 ] && [ ! -s $W/car/.current ]'
+  else ok "answer $x: recorded, no reason" '[ $(ndirs) = 1 ] && [ ! -e $W/car/.why ]'; fi
+  ok "  asked once, for the records' folder" '[ $(wc -l < /tmp/rt/ap) = 1 ] && grep -q "k7logs.jar /system/bin KorMask room $W/car$" /tmp/rt/ap'; done
+echo 4 > $W/car/.why; rm -f /tmp/rt/ap; echo tbt_record=0 > $W/settings; RT_ROOM=4 run; ok "the recorder off: not asked, no reason left" '[ ! -e /tmp/rt/ap ] && [ ! -e $W/car/.why ]'
+unset RT_ROOM; rm $B/app_process
+
 echo "-- 0.1.1 (approvals 189, 192, 193): the settings in log.txt, the one-phone lines, Android Auto's turns counted"
 S1="settings tbt=1 tbt_map=1 tbt_osm=1 tbt_lane_words=1 tbt_angle=1 tbt_one=1 tbt_offer=0 tbt_record=1 tbt_offset=0"
 fresh; { nav 10:00:00.000 1; } > $W/feed; run
