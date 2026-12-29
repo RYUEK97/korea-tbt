@@ -39,13 +39,6 @@ public final class V032 {
         }
     }
 
-    /** what waits for CarPlay; the requests for the guidance of the same switch (KorOneAsk, 0.4.0) are V241's */
-    private static int waits() {
-        int n = 0;
-        for (Runnable r : Handler.later) if (r instanceof KorOneOffer) n++;
-        return n;
-    }
-
     /** how often CarPlay was asked for since the last time */
     private static int sent() {
         int n = 0;
@@ -105,7 +98,7 @@ public final class V032 {
         is("the same Bluetooth link, iAP2 up again: not a third time either", 0);
         BT.spp.clear();
         steps(2);
-        ck("the Bluetooth link gone: nothing waits any more", waits() == 0, waits() + "");
+        ck("the Bluetooth link gone: nothing waits any more", Handler.later.isEmpty(), Handler.later.size() + "");
         BT.spp.add(MINE);
         KorOne.connected(app, 5, MINE);
         steps(15);
@@ -133,7 +126,7 @@ public final class V032 {
         steps(3);
         app.nemSess = true;
         steps(1);
-        ck("CarPlay up after 12 s, as it should be: nothing waits any more", waits() == 0, waits() + "");
+        ck("CarPlay up after 12 s, as it should be: nothing waits any more", Handler.later.isEmpty(), Handler.later.size() + "");
         steps(60);
         is("and nothing is sent", 0);
 
@@ -141,7 +134,7 @@ public final class V032 {
             fresh();
             put(set, s);
             KorOne.connected(app, 5, MINE);
-            ck("switched off (" + s.trim().replace('\n', ' ') + "): nothing waits", waits() == 0, waits() + "");
+            ck("switched off (" + s.trim().replace('\n', ' ') + "): nothing waits", Handler.later.isEmpty(), Handler.later.size() + "");
             steps(60);
             is("and nothing is sent", 0);
         }

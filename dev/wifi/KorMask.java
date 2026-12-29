@@ -52,11 +52,16 @@ public final class KorMask {
         if (!m.find()) return null;
         String tag = m.group(3).trim();
         if (tag.equals("EPP-MAP") && ENGINE.matcher(m.group(4)).matches()) return m.group(1) + tag + ": " + m.group(4);
+        if (tag.startsWith("CarPlay_") && MAP_APP.matcher(m.group(4)).matches()) return m.group(1) + tag + ": " + m.group(4).trim();
         return kept(m.group(2), tag) ? m.group(1) + mask(tag) + ": " + mask(m.group(4)) : null;
     }
 
     /** 0.1.0 (approval 183): epp/MapRead's line of a map engine it does not know: the file's SHA-256 is the same in every car with that engine */
     private static final Pattern ENGINE = Pattern.compile("stopped: other map engine [0-9a-f]{64}");
+
+    /** 1.0.0 (approval 276): which map app the phone's guidance comes from, only when it is one of these and nothing else stands there; any other name is masked */
+    private static final Pattern MAP_APP = Pattern.compile("(?i)\\[ \\w{1,3} \\] onRouteGuidanceUpdate => mSourceName "
+            + "(?:\ub124\uc774\ubc84 ?\uc9c0\ub3c4|naver ?map|tmap|t map|\ud2f0\ub9f5|t ?\ub9f5|\uce74\uce74\uc624 ?\ub0b4\ube44|kakao ?navi|(?:\uc560\ud50c |apple )?(?:\uc9c0\ub3c4|maps)) *");
 
     private static final String HEX = "[0-9A-Fa-f]";
     /** a package, class or file name is no person's */
@@ -235,6 +240,9 @@ public final class KorMask {
         {"D BTCMService: linkKey: 00112233445566778899aabbccddeeff ok", "0011|ddeeff| ok", "linkKey"},
         {"I EPP-MAP: track 37.123456 127.654321 h 90 kmh 42", "37.12|127.65", "h 90 kmh 42"},
         {"I CarPlay_: [ u ] onRouteGuidanceUpdate => mCurrentRoadName \uac00\ub098\ub85c 12", "\uac00|\ub098|12", "mCurrentRoadName"},
+        // 1.0.0 (approval 276): the map apps' own names alone
+        {"I CarPlay_: [ u ] onRouteGuidanceUpdate => mSourceName \ub124\uc774\ubc84\uc9c0\ub3c4", GONE, "mSourceName \ub124\uc774\ubc84\uc9c0\ub3c4"},
+        {"I CarPlay_: [ u ] onRouteGuidanceUpdate => mSourceName \ubbfc\uc218 \uc9c0\ub3c4", "\ubbfc\uc218|\uc9c0\ub3c4", "mSourceName"},
         {"I EPP-STOCK: name \"Sample-daero 5\"", "Sample|5\"", "name"},
         {"W Iap2Service: call from 010-1234-5678 or +82 10 1234 5678 or 01012345678", "1234|5678", "call from"},
         {"D Wifi: ssid: MyHomeNet, psk=secret99 channel 36", "MyHome|secret99|36", "ssid"},
