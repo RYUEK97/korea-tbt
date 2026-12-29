@@ -2,6 +2,7 @@
 # NEMESIS Manager에 있는 우리 설정 화면([setting.N])과 실제 값이 있는 곳(/data/nemesis/epp/settings)을 같게 한다.
 #  값은 그 파일 한 곳에만 있다: 고친 앱들, svc/record.sh, 무선 받기 화면(K7Logs)이 모두 그 파일을 읽는다. 다른 줄은 건드리지 않는다.
 #  tbt_record(문제 기록)는 주행 기록과 시스템 로그를 함께 켠다(0.4.0, 승인 246): 주행 기록은 재시동 뒤부터, 시스템 로그는 svc/syslog.sh로 바로.
+#  tbt_auto(폰 프로젝션 자동 전환)는 svc/auto.sh를 바로 켜고 끈다(1.0.1, 승인 279).
 #   settings.sh <이름> <값>   changed=: 화면에서 바꾼 뒤. 파일에 적는다
 #   settings.sh               read=: 화면이 열릴 때(와 설치 때 scripts/post.sh). 지금 값을 이름=값으로 찍는다
 #  파일에는 선택지가 번호로 있다. 화면 크기는 projection.carplay-aa가 등록한 switches/<이름>의 choices에서 몇 번째인지이고, 우리 화면에는
@@ -51,7 +52,7 @@ put() { # <이름> <번호>
 if [ -n "$1" ]; then
     v=$2
     case "$1=$2" in
-        tbt=[01]|tbt_map=[01]|tbt_osm=[01]|tbt_lane_words=[01]|tbt_angle=[01]|tbt_one=[01]|tbt_offer=[01]|tbt_record=[01]|tbt_offset=[0-4]) ;;
+        tbt=[01]|tbt_map=[01]|tbt_osm=[01]|tbt_lane_words=[01]|tbt_angle=[01]|tbt_auto=[01]|tbt_one=[01]|tbt_offer=[01]|tbt_record=[01]|tbt_offset=[0-4]) ;;
         carplay_scale=*|aa_scale=*)
             size_no "$1" "$2"; v=$V
             [ -n "$v" ] || { print -r -- "이 크기는 쓸 수 없습니다"; exit 1; } ;;
@@ -73,6 +74,12 @@ if [ -n "$1" ]; then
         tbt_record=0)
             sh "$H/../svc/syslog.sh" off >/dev/null 2>&1 && exit 0
             print -r -- "시스템 로그를 끄지 못했습니다. 재시동하면 꺼집니다"; exit 1 ;;
+        tbt_auto=1)
+            sh "$H/../svc/auto.sh" on >/dev/null 2>&1 && exit 0
+            print -r -- "바로 시작하지 못했습니다. 재시동하면 적용됩니다"; exit 1 ;;
+        tbt_auto=0)
+            sh "$H/../svc/auto.sh" off >/dev/null 2>&1 && exit 0
+            print -r -- "바로 끄지 못했습니다. 재시동하면 꺼집니다"; exit 1 ;;
     esac
     exit 0
 fi
@@ -80,7 +87,7 @@ for k in tbt tbt_map tbt_osm tbt_lane_words tbt_angle; do
     field "$S" $k
     [ "${V%%[!0-9]*}" = 0 ] && print -r -- "$k=0" || print -r -- "$k=1"
 done
-for k in tbt_one tbt_offer tbt_record; do # 이 셋은 값이 없으면 꺼짐
+for k in tbt_auto tbt_one tbt_offer tbt_record; do # 이 넷은 값이 없으면 꺼짐
     field "$S" $k
     [ "${V%%[!0-9]*}" = 1 ] && print -r -- "$k=1" || print -r -- "$k=0"
 done

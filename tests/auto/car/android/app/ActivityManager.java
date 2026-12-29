@@ -1,0 +1,2 @@
+package android.app; import java.util.*; public class ActivityManager { public static class RunningTaskInfo { public android.content.ComponentName topActivity; }
+ public List<RunningTaskInfo> getRunningTasks(int n) { RunningTaskInfo t = new RunningTaskInfo(); String[] f = fake.Car.get("front", "kr.drive.home/kr.drive.home.DriveHome").split("/"); t.topActivity = new android.content.ComponentName(f[0], f[1]); return Collections.singletonList(t); } }

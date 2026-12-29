@@ -884,7 +884,7 @@ public final class K7Logs {
 
     // ---- 1.8.2 (approval 124): this package's switches. The file is EPP's own, one <key>=<number> a line, read by the patched apps when they
     // start, by svc/record.sh when it starts, tbt_one and tbt_offer at every link. All but the drive
-    // records, tbt_offer and (1.0.1, approval 278) tbt_one are on without a line, off with 0.
+    // records, tbt_offer and (1.0.1, approvals 278, 279) tbt_one and tbt_auto are on without a line, off with 0.
     // 1.8.3 (approval 127): tbt, the guidance as a whole, and the choices below. The page in NEMESIS Manager (scripts/settings.sh) has the same.
 
     static final String SET = System.getProperty("k7.set", "/data/nemesis/epp/settings");
@@ -892,6 +892,7 @@ public final class K7Logs {
     static final String[][] SWITCHES = {
         {"tbt", "길안내 표시", "카플레이와 안드로이드 오토의 길안내를 계기판과 HUD에 보여 줍니다.", "계기판과 HUD에 순정 내비의 안내만 나오게 됩니다."},
         {"tbt_lane_words", "차로를 글자로 보여 주기", "카플레이의 차로 안내를 도로 이름과 번갈아 글자로 보여 줍니다. 계기판이 차로 화살표를 그리는 차에서는 꺼도 됩니다.", ""},
+        {"tbt_auto", "폰 프로젝션 자동 전환", "폰이 연결되면 안드로이드 오토나 카플레이 화면을 자동으로 엽니다. 순정 내비나 홈 화면이 떠 있을 때만, 연결마다 한 번 바뀝니다.", "", "0"},
         {"tbt_one", "내 폰만 카플레이", "등록한 폰만 무선 카플레이에 붙습니다. 등록한 폰이 없으면 모든 폰이 붙습니다. 폰을 등록하면 저절로 켜집니다.", "모든 폰이 카플레이에 붙을 수 있게 됩니다.", "0"},
         {"tbt_offer", "카플레이 다시 연결 요청", "등록한 폰이 무선으로 연결됐는데 45초가 지나도 카플레이 화면이 안 뜨면 한 번 더 연결을 요청합니다(최대 2번).", "", "0"},
         {"tbt_map", "차 지도의 교차로 모양", "차 지도에서 읽은 옆길, 지하차도, 고가를 안내 그림에 보여 줍니다.", ""},
@@ -950,6 +951,7 @@ public final class K7Logs {
             boolean on = what.equals(w[0] + "/1");
             if (!on && !what.equals(w[0] + "/0")) continue;
             String[] r = put(w[0], on ? 1 : 0, w[1] + ": " + (on ? "켰습니다. " : "껐습니다. "));
+            if (w[0].equals("tbt_auto") && r[0].startsWith("200")) return new String[] {r[0], w[1] + ": " + (on ? "켰습니다. " : "껐습니다. ") + auto(on)};
             return w[0].equals("tbt_record") && r[0].startsWith("200") ? new String[] {r[0], syslog(on)} : r;
         }
         for (Choice h : choices())
@@ -991,7 +993,7 @@ public final class K7Logs {
     }
 
     static String switchPart() {
-        StringBuilder b = new StringBuilder("<div id=w><p><b>설정</b></p><p class=s>저장된 값입니다. 내 폰만 카플레이는 다음 연결부터, 나머지는 차 시동을 다시 건 뒤부터 적용됩니다. 차의 NEMESIS Manager에서도 바꿀 수 있습니다.</p><ul>");
+        StringBuilder b = new StringBuilder("<div id=w><p><b>설정</b></p><p class=s>저장된 값입니다. 폰 프로젝션 자동 전환은 바로, 내 폰만 카플레이는 다음 연결부터, 나머지는 차 시동을 다시 건 뒤부터 적용됩니다. 차의 NEMESIS Manager에서도 바꿀 수 있습니다.</p><ul>");
         for (String[] w : SWITCHES) {
             boolean on = isOn(w);
             b.append("<li><span>").append(w[1]).append(on ? "<span class='t f'>켜짐</span>" : "<span class=t>꺼짐</span>").append("<br><span class=s>").append(w[2]).append("</span></span>")
@@ -1121,6 +1123,19 @@ public final class K7Logs {
         File[] old = SYS.listFiles();
         if (old != null) for (File f : old) if (f.getName().startsWith("kor-") || f.getName().startsWith("sys-")) f.delete();
         return n;
+    }
+
+    /** 1.0.1 (approval 279): svc/auto.sh starts or ends at once */
+    private static String auto(boolean on) {
+        String rc = "-1";
+        BUSY.lock();
+        try {
+            if (script.length() > 0) rc = run(20, "sh", new File(new File(script).getParentFile(), "auto.sh").getPath(), on ? "on" : "off")[1];
+        } finally {
+            BUSY.unlock();
+        }
+        say("auto " + (on ? "on: " : "off: ") + rc);
+        return rc.equals("0") ? "바로 적용됩니다." : "차 시동을 다시 건 뒤부터 적용됩니다.";
     }
 
     /** the switch has just been saved: the system log goes by it at once, the drive record from the next start on. What the page says */
