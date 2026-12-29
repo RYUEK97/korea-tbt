@@ -360,6 +360,10 @@ public final class KorTurn {
     private static long endAt = Long.MIN_VALUE / 2, blankAt = -1;
     private static boolean rerouting;
     private static int tollKey = -1;
+    /** the turn whose name told a toll gate, a rest area, an underpass or overpass, and which */
+    private static int saidKey = -1;
+    private static boolean saidToll, saidRest, saidWords;
+    private static int[] said;
     private static long tollAt;
     /** stopovers passed in this guidance; the turn ahead is one */
     private static int stops;
@@ -421,6 +425,24 @@ public final class KorTurn {
         } else if (k != tollKey) tollKey = -1;
         boolean rest = !arrived && !toll && r.side == 0 && r.junction == 0 && KorWords.rest(r.type, text);
         int[] f = arrived || toll || rest || r.junction != 0 || r.side != 0 ? null : KorStruct.facility(r.type, text);
+        // 1.0.2 (approval 280): TMAP gives one turn two names in turns, every 3 s; only one of them says what is there. What a name of this turn said first stays
+        // until the turn is passed (until 1.0.1 an overpass went back to a plain straight for 1 s): the map's answer, near or far go on as before.
+        // Words of what to do there ("into the underpass") count for more than a structure's name, once
+        boolean words = f != null && KorStruct.said(r.type, text) != null;
+        if (k != saidKey || words && !saidWords) {
+            saidKey = -1;
+            if (toll || rest || f != null) {
+                saidKey = k;
+                saidWords = words;
+                saidToll = toll;
+                saidRest = rest;
+                said = f;
+            }
+        } else if (!arrived) {
+            toll = saidToll;
+            rest = saidRest;
+            f = said;
+        }
         stopping = !arrived && !toll && f == null && stop(r);
         int far = arrived ? KorRules.ARRIVED : toll ? KorRules.TOLL : f != null ? f[0] : rest ? REST : stopping ? stopFar(stops + 1) : picture(r);
         // {picture, bit of the way out, direction}
@@ -565,6 +587,11 @@ public final class KorTurn {
 
     private static Shot search() {
         return new Shot(SEARCH, SEARCH, 0, 0, 0, 0, true, "");
+    }
+
+    /** 1.0.2 (approval 281): the guidance that ends now has arrived, although the phone did not say so (KorAa.finished) */
+    static synchronized void arrive() {
+        state = ARRIVED;
     }
 
     /** guidance is over */
@@ -718,7 +745,7 @@ public final class KorTurn {
             leftM = last <= LAST_M ? last : -1;
             leftKey = key;
         }
-        key = last = putKey = tollKey = fillKey = -1;
+        key = last = putKey = tollKey = saidKey = fillKey = -1;
         held = near = false;
         was = null;
     }

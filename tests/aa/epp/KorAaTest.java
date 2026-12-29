@@ -66,6 +66,8 @@ public final class KorAaTest {
         names();
         reroute();
         ends();
+        saids();
+        quiet();
         ahead();
         exits();
         asks();
@@ -362,6 +364,156 @@ public final class KorAaTest {
         now += 3000;
         show();
         is("nothing came: the turn without a distance", c.pic + " " + c.err, "67 -1");
+    }
+
+    /** approval 280: a turn whose name goes back and forth keeps what one of them said */
+    static void saids() {
+        String[][] two = {{"가나 고가차도", "가나IC", "14"}, {"가나 지하차도", "다라", "14"}, {"가나톨게이트", "다라", "14"}, {"가나휴게소", "다라", "14"}, {"가나 고가차도", "다라IC", "9"}};
+        for (String[] t : two) {
+            int event = Integer.parseInt(t[2]), side = event == 9 ? LEFT : NONE;
+            for (int first = 0; first < 2; first++) {
+                fresh();
+                turn(event, side, t[first]);
+                go(330);
+                String before = c.pic + "";
+                turn(event, side, t[1 - first]);
+                go(320);
+                String then = c.pic + " " + c.side + " " + c.dir, name = c.name;
+                StringBuilder s = new StringBuilder();
+                for (int i = 0; i < 4; i++) {
+                    turn(event, side, t[(first + i) % 2]);
+                    go(310 - 10 * i);
+                    if (!then.equals(c.pic + " " + c.side + " " + c.dir)) s.append(c.pic).append(' ');
+                }
+                is(t[0] + " and " + t[1] + ", " + first + ": the picture stays", s, "");
+                if (first == 0) is("from the first on", then.split(" ")[0], before);
+                else is("the name that says it still counts later", before.equals(then.split(" ")[0]), t[0].equals("가나휴게소"));
+                turn(4, RIGHT, "마바");
+                go(200);
+                is("not for the next turn", c.pic + " " + c.side, "13 16");
+            }
+        }
+        fresh();
+        turn(9, LEFT, "가나고가차도");
+        go(300);
+        turn(9, LEFT, "왼쪽 지하차도 진입");
+        go(290);
+        String way = c.pic + "";
+        turn(9, LEFT, "가나고가차도");
+        go(280);
+        is("the words of the way count for more than a name, and stay", way + " " + c.pic, "46 46");
+        fresh();
+        turn(14, NONE, "가나 고가차도");
+        go(300);
+        turn(14, NONE, "가나IC");
+        go(20);
+        go(900);
+        go(1000);
+        go(600);
+        go(310);
+        is("nor for the next straight on", c.pic + " " + c.side, "13 1");
+    }
+
+    /** a car: its positions and the app's tick */
+    static final java.util.List<android.content.BroadcastReceiver> cars = new java.util.ArrayList<android.content.BroadcastReceiver>();
+    static double lat;
+
+    static void car(boolean there) throws Exception {
+        java.lang.reflect.Field f = KorNavi.class.getDeclaredField("context");
+        f.setAccessible(true);
+        KorNavi.track(false);
+        f.set(null, !there ? null : new android.content.Context() {
+            @Override public android.content.Intent registerReceiver(android.content.BroadcastReceiver r, android.content.IntentFilter i) {
+                cars.add(r);
+                return null;
+            }
+
+            @Override public void unregisterReceiver(android.content.BroadcastReceiver r) {
+                if (!cars.remove(r)) throw new IllegalArgumentException();
+            }
+        });
+    }
+
+    /** so many seconds at so many metres a second; the second in which the guidance is ended, or -1 */
+    static int drive(int seconds, double mps, boolean placed) {
+        for (int i = 1; i <= seconds; i++) {
+            now += 1000;
+            lat += mps / 111320.0;
+            android.content.Intent p = new android.content.Intent("");
+            p.putExtra("com.hkmc.telematics.gis.extra.LAT", lat).putExtra("com.hkmc.telematics.gis.extra.LON", 1.0);
+            if (placed) for (android.content.BroadcastReceiver r : cars.toArray(new android.content.BroadcastReceiver[0])) r.onReceive(null, p);
+            if (KorAa.finished(now)) {
+                KorAa.status(2, now);
+                KorTurn.over(c, now);
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    static void close(int metres) {
+        fresh();
+        lat = 10;
+        turn(19, NONE, "a");
+        go(80);
+        is("80 m: no position asked for", cars.size(), 0);
+        go(metres);
+    }
+
+    /** approval 281: the phone goes quiet just before the destination */
+    static void quiet() {
+        try {
+            car(true);
+            close(37);
+            is("close: listened to, and the tick goes on", cars.size() + " " + KorAa.waits(), "1 true");
+            is("the car goes on: arrived after 10 s", drive(300, 8, true) + " " + c.pic, "10 3");
+            is("nobody listens any more", cars.size() + " " + KorAa.waits(), "0 false");
+            is("the same distance again is nothing", KorAa.back(37) + " " + KorAa.back("a", NONE, 19, -1, -1), "false false");
+            is("another one is, and another turn", KorAa.back(30) + " " + KorAa.back("b", RIGHT, 4, -1, -1), "true true");
+            KorAa.status(1, now);
+            KorAa.distance(33, now);
+            show();
+            is("the phone goes on: its picture again", c.pic + " " + c.dist, "112 33.0");
+            KorAa.status(2, now += 100);
+            is("the phone's own end: nothing to go on with", KorAa.back(20), false);
+            close(37);
+            is("slowly", drive(300, 2, true), 22);
+            close(37);
+            is("at a light: nothing for 2 min", drive(119, 0.02, true) + " " + c.pic + " " + drive(5, 0, true) + " " + c.pic, "-1 112 1 3");
+            close(37);
+            drive(60, 0, true);
+            go(30);
+            is("the light is green", c.pic + " " + drive(9, 5, true) + " " + drive(9, 5, true), "3 -1 1");
+            close(50);
+            is("50 m", drive(300, 8, true), 10);
+            close(51);
+            is("51 m", drive(300, 8, true) + " " + cars.size(), "-1 0");
+            close(37);
+            is("no position: 2 min", drive(300, 8, false), 120);
+            close(20);
+            is("arrived as the phone said, and quiet: the flag goes as well", c.pic + " " + drive(300, 8, true), "3 10");
+            close(37);
+            turn(4, RIGHT, "b");
+            is("another turn", drive(300, 8, true) + " " + cars.size(), "-1 0");
+            close(37);
+            KorAa.status(3, now += 100);
+            is("another way is looked for", drive(300, 8, true) + " " + cars.size(), "-1 0");
+            point = 1;
+            close(37);
+            point = 1;
+            go(35);
+            is("a stopover", drive(300, 8, true) + " " + cars.size(), "-1 0");
+            fresh();
+            turn(4, RIGHT, "a");
+            go(37);
+            is("a plain turn", drive(300, 8, true) + " " + cars.size(), "-1 0");
+            car(false);
+            close(37);
+            is("no context yet: 2 min", drive(300, 8, true), 120);
+            car(false);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
     }
 
     static void ends() {

@@ -101,7 +101,15 @@ new-array v1, v0, [I
 iput-object v1, p0, Lcom/google/android/projection/sink/navigation/GpmNaviTBTManager;->mAheadOk:[I
 K setDistanceValue(III)V
 M a900f0238ac22aa9 3 1
-H 3 3 1 5 7157aaf0142ea9aa 51
+H 3 3 1 5 7157aaf0142ea9aa 59
+sget-boolean v5, Lcom/google/android/projection/sink/navigation/GpmNaviTBTManager;->sOemRoute:Z
+if-nez v5, :sd_on
+invoke-static {p1}, Lepp/KorAa;->back(I)Z
+move-result v5
+if-eqz v5, :sd_on
+const/4 v5, 0x1
+invoke-virtual {p0, v5}, Lcom/google/android/projection/sink/navigation/GpmNaviTBTManager;->onStatus(I)V
+:sd_on
 invoke-static {p1}, Lepp/KorAa;->distance(I)V
 iget-object v5, p0, Lcom/google/android/projection/sink/navigation/GpmNaviTBTManager;->mContext:Landroid/content/Context;
 if-eqz v5, :unit_keep
@@ -505,7 +513,7 @@ H 8 8 6 10 dd96c450b49fc3ae 1
 invoke-virtual {v0, v1}, Landroid/os/Handler;->removeCallbacksAndMessages(Ljava/lang/Object;)V
 K onNextTurn(Ljava/lang/String;IIII)V
 M d5c37c92c6825c8b 0 1
-H 1 1 0 3 3f32bc6bbfd9c662 57
+H 1 1 0 3 3f32bc6bbfd9c662 65
 const/16 v0, 0x22
 if-ne p3, v0, :not_lanes
 invoke-direct {p0, p1}, Lcom/google/android/projection/sink/navigation/GpmNaviTBTManager;->sendLanes(Ljava/lang/String;)V
@@ -561,6 +569,14 @@ move v5, p5
 invoke-virtual/range {v0 .. v5}, Lcom/google/android/projection/sink/navigation/GpmNaviTBTManager;->onAhead(ILjava/lang/String;III)V
 return-void
 :ahead_skip
+sget-boolean v0, Lcom/google/android/projection/sink/navigation/GpmNaviTBTManager;->sOemRoute:Z
+if-nez v0, :turn_on
+invoke-static {p1, p2, p3, p4, p5}, Lepp/KorAa;->back(Ljava/lang/String;IIII)Z
+move-result v0
+if-eqz v0, :turn_on
+const/4 v0, 0x1
+invoke-virtual {p0, v0}, Lcom/google/android/projection/sink/navigation/GpmNaviTBTManager;->onStatus(I)V
+:turn_on
 invoke-static {p1, p2, p3, p4, p5}, Lepp/KorAa;->turn(Ljava/lang/String;IIII)Ljava/lang/String;
 move-result-object p1
 A onTrip(III)V 39
@@ -1621,10 +1637,24 @@ A releaseGuidance()V 48
     :rel_done
     return-void
 .end method
-A onUnitTick()V 24
+A onUnitTick()V 38
 .method public onUnitTick()V
     .registers 2
 
+    # the destination is close and the phone has gone quiet: the guidance ends as if the phone had ended it
+    invoke-static {}, Lepp/KorAa;->finished()Z
+
+    move-result v0
+
+    if-eqz v0, :tick_on
+
+    const/4 v0, 0x2
+
+    invoke-virtual {p0, v0}, Lcom/google/android/projection/sink/navigation/GpmNaviTBTManager;->onStatus(I)V
+
+    return-void
+
+    :tick_on
     # a name change or the end of rerouting that epp/KorAa waited for: the turn goes out again
     invoke-static {}, Lepp/KorAa;->due()Z
 
