@@ -87,7 +87,7 @@ i.external_attr = 0o644 << 16
 z.writestr(i, open(D + "/wifi/k.dex", "rb").read())
 z.close()
 head = read("NEMESIS.data").encode("utf-8")[:16384].decode("utf-8", "ignore")
-assert all(re.search(r"^\[%s\]" % re.escape(s), head, re.M) for s in ("service.0", "service.1", "app.0")), "NEMESIS reads services and apps in the first 16 KB only"
+assert all(re.search(r"^\[%s\]" % re.escape(s), head, re.M) for s in ("service.0", "service.1", "service.2", "app.0")), "NEMESIS reads services and apps in the first 16 KB only"
 for f in ("LICENSE", "NOTICE.md"):
     shutil.copy(D + "/../" + f, f)
 shutil.copytree(D + "/../LICENSES", "LICENSES")
