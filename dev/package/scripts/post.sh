@@ -40,7 +40,7 @@ default=0
 package=korea.tbt
 applies=connect" || exit 1
 addsw tbt_map "name=차 지도의 교차로 모양
-summary=차 지도에서 읽은 옆길, 지하차도, 고가를 안내 그림에 보여 줍니다. 내비 앱이 갑자기 종료되면 저절로 꺼집니다. 다시 쓰려면 끄고 재시동한 뒤 켜고 한 번 더 재시동하세요.
+summary=차 지도에서 읽은 옆길, 지하차도, 고가를 안내 그림에 보여 줍니다. 지도를 읽다가 내비 앱이 종료되면 저절로 꺼집니다. 다시 쓰려면 끄고 재시동한 뒤 켜고 한 번 더 재시동하세요.
 default=1
 package=korea.tbt
 applies=restart" || exit 1
@@ -68,6 +68,8 @@ if grep -q '^tbt_units=' $S 2>/dev/null || grep -q '^tbt_side=' $S 2>/dev/null |
     done < $S > $S.new && chmod 644 $S.new && mv $S.new $S || exit 1
 fi
 rm -f $D/switches/tbt_units $D/switches/tbt_side $D/switches/tbt_lane_ahead
+# 0.4.1 (approval 254): the roads registered by name are not read any more
+rm -f $D/tbt-roads $D/tbt-roads.new
 # 0.4.0 (approvals 242, 245): the map of the forks (OpenStreetMap, NOTICE.md) goes where the navigation app can read it. Without room for it the app
 # goes on without that map: the install does not stop for it
 if cat files/osm.map > $D/osm.map.new 2>/dev/null && chmod 644 $D/osm.map.new; then mv $D/osm.map.new $D/osm.map; else rm -f $D/osm.map.new $D/osm.map; fi

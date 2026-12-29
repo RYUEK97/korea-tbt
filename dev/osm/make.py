@@ -10,6 +10,7 @@ Tertiary roads and up with their slip roads; nothing else of the extract. The fi
   bytes of the name's CRC32 (0 no name), varint points, then the points as signed varint differences, latitude first, from the tile's corner.
 Two different points never have the same place: one is moved by a step (about 1 m), or a bridge would meet the road under it."""
 import collections
+import os
 import pickle
 import struct
 import sys
@@ -22,8 +23,22 @@ CLASSES = ["motorway", "trunk", "primary", "secondary", "tertiary"]
 CLASSES += [c + "_link" for c in CLASSES]
 
 
-def flags(t):
-    """the way's flags, and whether it is one way against its points"""
+def official():
+    """{way number: whether it is for motor vehicles only}, motorroad.txt: goes before the way's own tag"""
+    d, now = {}, None
+    for line in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "motorroad.txt"), encoding="utf-8"):
+        line = line.split("#")[0].strip()
+        if line in ("[on]", "[off]"):
+            now = line == "[on]"
+        else:
+            for n in line.split():
+                assert int(n) not in d, n
+                d[int(n)] = now
+    return d
+
+
+def flags(t, only=None):
+    """the way's flags, and whether it is one way against its points; only: motorroad.txt's word on it"""
     h, one = t["highway"], t.get("oneway", "no")
     f = CLASSES.index(h)
     if t.get("bridge", "no") != "no":
@@ -32,7 +47,7 @@ def flags(t):
         f |= 32
     if one in ("yes", "1", "true", "-1") or t.get("junction") == "roundabout" or h in ("motorway", "motorway_link") and one != "no":
         f |= 64
-    if t.get("motorroad") == "yes":
+    if t.get("motorroad") == "yes" if only is None else only:
         f |= 128
     return f, one == "-1"
 
@@ -47,7 +62,7 @@ def varint(b, x):
 
 def roads(pbf):
     """[(flags, name's number, [(row, column)])], and the newest change in the extract"""
-    ways, newest = [], None
+    ways, newest, only = [], None, official()
     for w in osmium.FileProcessor(pbf).with_locations("flex_mem").with_filter(osmium.filter.EntityFilter(osmium.osm.WAY)).with_filter(osmium.filter.KeyFilter("highway")):
         t = {k.k: k.v for k in w.tags}
         if t["highway"] not in CLASSES:
@@ -56,8 +71,9 @@ def roads(pbf):
         p = [(n.ref, round(n.lat * 1e5), round(n.lon * 1e5)) for n in w.nodes if n.location.valid()]
         p = [a for i, a in enumerate(p) if i == 0 or a[0] != p[i - 1][0]]
         if len(p) > 1:
-            f, back = flags(t)
+            f, back = flags(t, only.pop(w.id, None))
             ways.append((f, zlib.crc32(t["name"].encode()) % 65535 + 1 if t.get("name") else 0, p[::-1] if back else p))
+    assert not only, "motorroad.txt: not in the extract: %s" % sorted(only)
     taken, place = {}, {}
     for _, _, p in ways:
         for r, a, o in p:

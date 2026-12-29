@@ -318,6 +318,8 @@ public final class KorMask {
     }
 
     public static void main(String[] a) throws Exception {
+        // 0.4.1 (approval 257): the room alone, for the drive record (svc/record.sh), whether the masking works or not
+        if (a.length == 2 && a[0].equals("room")) System.exit(new File(a[1]).getUsableSpace() < ROOM ? 4 : 0);
         if (!works()) System.exit(3);
         if (a.length == 2 && a[0].equals("check")) System.exit(new File(a[1]).getUsableSpace() < ROOM ? 4 : 0);
         if (a.length != 3 || !a[0].equals("run")) System.exit(1);

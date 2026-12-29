@@ -11,12 +11,12 @@ public class V98{static int lastM;static int bad;static long t=5000000;static In
  static int[] drive(int idx,int type,int from,int to,double kmh,String road,int nextIcon,int nextType,int nextDist,String nextRoad){int[] r=null;double m=from;while(m>=to){lastM=(int)m;r=up(idx,type,(int)m,road,0,1000);if(nextType>=0)list(nextIcon,nextType,nextDist,nextRoad);m-=kmh/3.6;}return r;}
  public static void main(String[] a)throws Exception{
   // ---- 1. the distance as the stock shows it
-  int[][] w={{0,0},{1,5},{7,5},{8,10},{10,10},{11,10},{19,10},{20,20},{299,290},{300,300},{349,300},{350,400},{449,400},{450,500},{949,900},{950,1000},{1049,1000},{1050,1100},{1949,1900},{9949,9900},{9950,10000},{99949,99900},{99950,100000},{100499,100000},{100500,101000}};
+  int[][] w={{0,0},{1,1},{7,7},{8,8},{10,10},{11,11},{18,18},{19,19},{20,20},{299,299},{300,300},{349,300},{350,400},{449,400},{450,500},{949,900},{950,1000},{1049,1000},{1050,1100},{1949,1900},{9949,9900},{9950,10000},{99949,99900},{99950,100000},{100499,100000},{100500,101000}};
   int e=0;for(int[] x:w)if(KorTbt.shown(x[0])!=x[1]){e++;System.out.println("   shown("+x[0]+") = "+KorTbt.shown(x[0])+" not "+x[1]);}
-  ck("distance as shown: 25 values of the engine's rule",e==0,e+" wrong");
+  ck("distance as shown: the phone's metres below 300 m (255), the engine's rule from there",e==0,e+" wrong");
   // every metre: the unit, and what the cluster service makes of the float (ClusterService$NaviCluster.updateTBTInfo: whole part, tenths = (int)(x*10 % 10))
   e=0;for(int m=1;m<=120000;m++){int s=KorTbt.shown(m,2),u=KorTbt.unitOf(s,2);float f=u==0?s/1000f:s;int tenth=(int)((f*10f)%10f),whole=(int)f;
-   if(m<99950?s>m+50||s<m-50:s>m+500||s<m-500){e++;continue;}if(s<=0){e++;continue;}
+   if(m<300?s!=m:m<99950?s>m+50||s<m-50:s>m+500||s<m-500){e++;continue;}if(s<=0){e++;continue;}
    if(u==0){if(s<1000||whole!=s/1000||tenth!=s/100%10)e++;}else if(u!=2||s>=1000||whole!=s||tenth!=0)e++;}
   ck("every metre to 120 km: unit and the cluster's whole and tenths",e==0,e+" wrong");
   ck("miles, feet and yards are left alone",KorTbt.shown(417,1)==417&&KorTbt.shown(417,4)==417&&KorTbt.shown(417,3)==417&&KorTbt.unitOf(417,1)==1&&KorTbt.unitOf(2000,4)==4,"");

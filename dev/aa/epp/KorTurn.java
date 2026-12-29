@@ -309,14 +309,14 @@ public final class KorTurn {
     private static final int[] NO_PARTS = {15, 15, 65535};
 
     /**
-     * The metres as the stock navigation shows them: 5 for the last ones, tens (down) below 300, hundreds (to the nearest) from 300 on,
-     * so tenths of a km from 950 m; whole km from 99.95 km.
+     * The metres as the stock navigation shows them from 300 on: hundreds (to the nearest), so tenths of a km from 950 m; whole km from
+     * 99.95 km. Below 300 the phone's own metres, as KorTbt.shown (approval 255).
      */
     static int shown(int m) {
         if (m <= 0) return 0;
         if (m >= 99950) return (int) ((m + 500L) / 1000L * 1000L);
         if (m >= 300) return (m + 50) / 100 * 100;
-        return m <= 7 ? 5 : m <= 10 ? 10 : m / 10 * 10;
+        return m;
     }
 
     /** {value, unit}; below 290 m a car set to miles shows feet, as CarPlay does */

@@ -147,7 +147,7 @@ st boot-1 "ready"; ck "ready: on" '[ "$(P)" = "패키지 1.7.3 · 지도 읽기 
 st boot-1 "ready, enlarged pictures off: the app died with them before, lane reads off: the app died in one before"; ck "ready with parts off: on, and which" 'P | grep -q "지도 읽기 켜짐 (확대 그림, 차로 읽기는 꺼짐"'
 st boot-1 "stopped: the app died in a lookup before"; ck "stopped by the guard: off, why, how to retry" 'P | grep -q "지도 읽기 꺼짐 (순정 내비 앱이 지도 조회 중에 종료되어 꺼 둠. 이 화면에서 차 지도 스위치를 끄고 시동을 다시 건 뒤, 켜고 한 번 더 걸면 다시 시도합니다)"'
 echo "   $(P)"
-st boot-1 "stopped: the app died twice after a lookup"; ck "stopped by the guard (twice after)" 'P | grep -q "꺼짐 (순정 내비 앱이 지도 조회 뒤 두 번 종료되어 꺼 둠"'
+st boot-1 "stopped: the app died twice after a lookup"; ck "stopped by the guard (twice after)" '[ "$(P)" = "패키지 1.7.3 · 지도 읽기 꺼짐 (순정 내비 앱이 지도 조회 뒤 두 번 종료되어 다음 시동까지 꺼 둠)" ]'
 st boot-1 "stopped: error IllegalStateException 3 in a row"; ck "three errors in a row (approval 48): off until the next start" 'P | grep -q "꺼짐 (조회 오류가 3번 이어져 다음 시동까지 꺼 둠)"'
 st boot-1 "off by switch"; ck "off by switch" 'P | grep -q "꺼짐 (스위치로 끔)"'
 st boot-1 "stopped: other map engine $(printf "0123456789abcdef%.0s" 1 2 3 4)"; ck "another map engine" 'P | grep -q "꺼짐 (차의 지도 엔진이 다른 버전)"'
@@ -178,6 +178,7 @@ ck "names that are no drive: 409, nothing gone" 'for n in ../other/keep .got .. 
 ck "one not fetched: gone, the others stay" '[ "$(code $C/delete/20260123-080000 -d x $X -H "Origin: http://127.0.0.1:$PORT")" = 200 ] && [ ! -e $W/car/20260123-080000 ] && [ $(ls -d $W/car/2* | wc -l) = 4 ] && grep -q "1개" $W/body'
 ck "again: 409" '[ "$(code $C/delete/20260123-080000 -d x $X)" = 409 ]'
 mkdir -p $W/sys11; echo x > $W/sys11/kor-100001.log; echo x > $W/sys11/kor-100002.log.gz; echo x > $W/sys11/other
+: > $W/sys11/kor-100003.log; echo x > $W/sys11/kor-100001.log.gz # 0.4.1 (approval 261): one just begun, one being packed: not counted, but deleted too
 ck "the question tells of what was not fetched; the system log is counted" '$C/ | grep -q "delAll(1).*기록 모두 지우기 (주행 3개, 시스템 로그 0.0 MB)"'
 ck "all: gone, the system log too; the one being written stays, and other files" '[ "$(code $C/delete-all -d x $X)" = 200 ] && grep -q "주행 기록 3개와 시스템 로그 파일 2개" $W/body && [ "$(cd $W/car; echo 2*)" = "20260125-080000" ] && [ "$(ls $W/sys11)" = other ]'
 ck "the list of what was fetched has the rest only; nothing half gone" '[ "$(cut -d" " -f1 $W/car/.got)" = 20260125-080000 ] && ! ls -d $W/car/.del-* 2>/dev/null'
@@ -376,17 +377,9 @@ cp $SETF $W/before17; printf 'default=1\nchoices=<b>|100%%\n' > $W/lists/aa_scal
 ck "no other number; the names are escaped" 'for x in carplay_scale/7 carplay_scale/-1 carplay_scale/06 aa_scale/2 tbt_units/1 projection_net/0; do [ "$(P /set/$x)" = 404 ] || { echo "   $x"; exit 1; }; done; cmp -s $SETF $W/before17 && $C/ | grep -q "&lt;b&gt;</option>"'
 echo 'choices=' > $W/lists/aa_scale; ck "a list without choices: not shown" '! $C/ | grep -q "안드로이드 오토 화면 크기"'
 
-echo "-- 17b. 0.4.0 (approval 237): names of roads"
-L stop; export K7_JOPTS="-Dk7.set=$SETF -Dk7.roads=$W/roads -Dk7.sys=$W/sys"; L open 300 auto; up
-R() { curl -s --noproxy 127.0.0.1 -o $W/ans -w "%{http_code}" -X POST -H "x-k7: 1" --data-binary "$2" http://127.0.0.1:$PORT/road/$1; }
-ck "none yet; the place to write one is there" '$C/ > $W/page; grep -q "자동차전용도로 이름" $W/page && ! grep -q "data-n=" $W/page'
-ck "added: in the file, one a line, readable for the navigation app; from the next start on" '[ "$(R add "가나 순환로")" = 200 ] && grep -q "차 시동을 다시 건 뒤부터" $W/ans && [ "$(R add "  다라   대로 ")" = 200 ] && [ "$(tr "\n" "|" < $W/roads)" = "가나 순환로|다라 대로|" ] && [ "$(stat -c %a $W/roads)" = 644 ]'
-ck "the same but for blanks, empty, too long, broken lines, 21 of them: refused or one line" '[ "$(R add "가나순환로")" = 409 ] && [ "$(R add "")" = 409 ] && [ "$(R add "$(printf "%050d" 0)")" = 409 ] && [ "$(R add "마바
-사로")" = 200 ] && [ $(wc -l < $W/roads) = 3 ] && for i in $(seq 17); do [ "$(R add "road $i")" = 200 ] || exit 1; done; [ "$(R add "one more")" = 409 ] && [ $(wc -l < $W/roads) = 20 ]'
-ck "names are escaped on the page" '[ "$(R remove "road 17")" = 200 ] && [ "$(R add "<b>\"x")" = 200 ] && $C/ | grep -q "&lt;b&gt;\"x</span><button data-n=\"&lt;b&gt;&quot;x\""'
-ck "removed: that one alone; again: 409" '[ "$(R remove "가나 순환로")" = 200 ] && ! grep -q "순환로" $W/roads && [ $(wc -l < $W/roads) = 19 ] && [ "$(R remove "가나 순환로")" = 409 ] && [ "$(R other x)" = 404 ]'
-ck "not from this page: refused; no name in the log" '[ "$(curl -s --noproxy 127.0.0.1 -o /dev/null -w "%{http_code}" -X POST -d x http://127.0.0.1:$PORT/road/add)" = 403 ] && [ "$($C/road/add -o /dev/null -w "%{http_code}")" = 404 ] && grep -q "POST /road: 200" $W/run/log.txt && ! grep -q "순환로\|대로\|road 1" $W/run/log.txt'
-rm $W/roads; mkdir $W/roads; touch $W/roads/x; ck "it cannot be saved: 500, nothing left over" '[ "$(R add "가나로")" = 500 ] && [ ! -e $W/roads.new ]'; rm -r $W/roads
+echo "-- 17b. 0.4.1 (approval 254): the names of roads are gone"
+L stop; export K7_JOPTS="-Dk7.set=$SETF -Dk7.sys=$W/sys"; L open 300 auto; up
+ck "nothing of them on the page, nothing taken" '! $C/ | grep -q "자동차전용" && [ "$(curl -s --noproxy 127.0.0.1 -o /dev/null -w "%{http_code}" -X POST -H "x-k7: 1" --data-binary x http://127.0.0.1:$PORT/road/add)" != 200 ]'
 
 echo "-- 18. 1.8.3 (approval 129): the state"
 cat > $W/bin/nemesis <<E
@@ -425,9 +418,11 @@ ck "full ones are packed, all together stay at the cap (and the one being writte
 ck "nothing for others to read" '[ "$(find $W/sys -type f -perm /077 | wc -l)" = 0 ] && [ "$(stat -c %a $W/sys)" = 700 ]'
 $C"/new.zip?t=sys1" -o $W/sys.zip -D $W/hdr; ck "one download has both: the drive and the system log, told as sent; the list of fetched drives has the drive alone" 'unzip -tq $W/sys.zip >/dev/null && unzip -l $W/sys.zip | grep -q "syslog/kor-1" && unzip -l $W/sys.zip | grep -q "20260301-080000/turns.txt" && grep -q "Korea-TBT-new-1-20260301" $W/hdr && is sys1 2 && [ "$(cut -d" " -f1 $W/car/.got)" = 20260301-080000 ]'
 $C/ > $W/page; $C"/new.zip?t=sys2" -o $W/sys2.zip -D $W/hdr; ck "every drive fetched already: the system log alone, the page says so" 'grep -q "/new.zip.*>시스템 로그 [0-9.]* MB 받기<" $W/page && unzip -tq $W/sys2.zip >/dev/null && ! unzip -l $W/sys2.zip | grep -q turns.txt && unzip -l $W/sys2.zip | grep -q "syslog/kor-1" && grep -q "Korea-TBT-syslog-2" $W/hdr && $C"/sent?t=sys2" | grep -q "^2 .* 0$"'
-q=$(cat $W/sys/.seq); ck "deleted while it is on: it goes on in a new file" '[ "$(P /delete-all)" = 200 ] && sleep 2.5 && [ -s "$(ls $W/sys/kor-*.log | tail -1)" ] && [ $(cat $W/sys/.seq) -gt $q ]'
-ck "the first line of a file: product and firmware, not masked (approval 183)" '[ "$(head -1 "$(ls $W/sys/kor-*.log | tail -1)")" = "Korea TBT system log package ABCDE12345678 / ABC.KOR.0123456789.V001" ]'
-ck "one logcat runs" '[ $(pgrep -f "logcat -v threadtime .*K7TBTSYS" | wc -l) = 1 ]'
+newest() { ls $W/sys/kor-*.log | tail -1; }
+soon() { for i in $(seq 20); do eval "$1" && return 0; sleep .2; done; return 1; } # 0.4.1 (approval 261): a file just begun is empty until the program runs; here one begins every 2 s
+q=$(cat $W/sys/.seq); ck "deleted while it is on: it goes on in a new file" '[ "$(P /delete-all)" = 200 ] && sleep 2.5 && soon "[ -s \"\$(newest)\" ]" && [ $(cat $W/sys/.seq) -gt $q ]'
+ck "the first line of a file: product and firmware, not masked (approval 183)" 'soon "[ \"\$(head -1 \"\$(newest)\")\" = \"Korea TBT system log package ABCDE12345678 / ABC.KOR.0123456789.V001\" ]"'
+ck "one logcat runs" 'soon "[ \$(pgrep -f \"logcat -v threadtime .*K7TBTSYS\" | wc -l) = 1 ]"'
 ck "masked, and only the chosen programs' lines" 'cat $W/sys/kor-*.log > $W/k; for g in $W/sys/kor-*.gz; do [ -f $g ] && zcat $g >> $W/k; done; grep -q "TccCarPlay: from \*\*\* name=\*\*\*" $W/k && grep -q "EPP-TBT: more" $W/k && ! grep -q "Somebody\|0A:1B\|private\|Contacts" $W/k'
 ck "turned off: ends, no logcat left, the files stay" '[ "$(P /set/tbt_record/0)" = 200 ] && grep -q "주행 기록은 차 시동을 다시 건 뒤부터 남기지 않습니다" $W/ans && sleep 1.5 && ! pgrep -f "$SL" >/dev/null && ! pgrep -f K7TBTSYS >/dev/null && ls $W/sys/kor-* >/dev/null && H t 꺼짐'
 ck "deleted: none left" '[ "$(P /delete-all)" = 200 ] && ! ls $W/sys/kor-* 2>/dev/null'
@@ -448,7 +443,8 @@ ck "and at a start of the car: ends, nothing kept" '[ "$(cat $W/sys/.why)" = 3 ]
 sed 's/System.exit(3)/System.exit(a[0].equals("check") ? 0 : 3)/' $W/c2/KorMask.java > $W/KorMask.java; javac -d $W/c2 $W/KorMask.java; K7_BOOT=$W/boot19 timeout 20 $W/bin/sh $W/svc/syslog.sh
 ck "it stops working later: ends, the page has the reason, nothing kept" '[ "$(cat $W/sys/.why)" = 3 ] && [ "$(cat $W/sys/kor-* | wc -c)" = 0 ]'
 cp $W/ap $W/bin/app_process
-L stop; K7_JOPTS="$K7_JOPTS -Dk7.room=99999999999999"; L open 60 auto; up; ck "little room left in the car: the drive record alone, told" '[ "$(P /set/tbt_record/1)" = 200 ] && grep -q "저장 공간이 모자라 시스템 로그는" $W/ans && [ "$(cat $W/sys/.why)" = 4 ] && ! pgrep -f "$SL" >/dev/null'
+L stop; K7_JOPTS="$K7_JOPTS -Dk7.room=99999999999999"; L open 60 auto; up; ck "little room left in the car: neither, told at once and on the page (approval 257)" '[ "$(P /set/tbt_record/1)" = 200 ] && grep -q "저장 공간이 모자라 주행 기록과 시스템 로그를 남기지 않습니다" $W/ans && ! grep -q "뒤부터 남깁니다" $W/ans && [ $($C/ | grep -o "저장 공간이 모자라" | wc -l) = 1 ] && [ "$(cat $W/sys/.why)" = 4 ] && ! pgrep -f "$SL" >/dev/null'
+echo 3 > $W/sys/.why; echo 4 > $W/car/.why; ck "the drive record's own word, when the system log has another reason" '$C/ | grep -q "저장 공간이 모자라 주행 기록을 남기지 않습니다" && $C/ | grep -q "가리기가 이 차에서"'; rm $W/car/.why
 ck "turned off: the reason goes" '[ "$(P /set/tbt_record/0)" = 200 ] && [ ! -e $W/sys/.why ]'
 unset K7_SET
 L stop; unset K7_JOPTS

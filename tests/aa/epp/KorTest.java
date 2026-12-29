@@ -172,7 +172,7 @@ public final class KorTest {
         say(1, 15200, 360, turn);
         is("the picture comes up by the phone's own distance", c.pic + " " + c.dist, "67 300.0");
         say(1, 15200, 12, turn);
-        is("never below the last metres", c.pic + " " + c.dist + " " + c.bar, "13 5.0 10");
+        is("never below 1 m", c.pic + " " + c.dist + " " + c.bar, "13 1.0 10");
         KorSet.shift = 0;
         String s = both(turn, 1);
         ArHud.subInfo(c, 1f, 0, 1, 0, 0, 0, 0, 0f, -1, 0);
@@ -262,9 +262,10 @@ public final class KorTest {
         say(1, 20034, 389, r);
         is("a little back: stays", c.pic + " " + c.bar, "13 100");
         say(1, 19700, 37, r);
-        is("tens, down", c.dist + " " + c.bar, "30.0 10");
+        is("the phone's own metres below 300 m (255)", c.dist + " " + c.bar, "37.0 10");
         say(1, 19700, 6, r);
-        is("the last metres", c.dist + "", "5.0");
+        is("the last metres too", c.dist + "", "6.0");
+        is("299 m and 300 m, 349 m, 350 m", KorTurn.shown(299) + " " + KorTurn.shown(300) + " " + KorTurn.shown(349) + " " + KorTurn.shown(350), "299 300 300 400");
         is("speed: 40, 60, 80, wide 80", KorTurn.grown(350, false, 40) + " " + KorTurn.grown(350, false, 60) + " " + KorTurn.grown(350, false, 80) + " "
                 + KorTurn.grown(1050, true, 80), "350 370 390 1126");
         is("miles", Arrays.toString(KorTurn.distance(1609, true)) + Arrays.toString(KorTurn.distance(100, true)), "[1.0, 2.0][320.0, 3.0]");

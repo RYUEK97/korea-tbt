@@ -36,7 +36,7 @@ import java.util.zip.*;
  * Korea TBT 0.0.1 (approvals 133, 135 and 136): the drive records are off until turned on here or in the Manager; the page works without them.
  * The versions and approval numbers above are those of the K7 edition this comes from (NOTICE.md).
  * 0.4.0 (approval 246): one switch (tbt_record), one download (/new.zip) and one button to delete them all (POST /delete-all) for the drive records and
- * the system log; /syslog.zip and the POSTs /syslog/... and /delete-got are gone. (approval 237): POST /road/add and /road/remove, names of roads.
+ * the system log; /syslog.zip and the POSTs /syslog/... and /delete-got are gone. 0.4.1 (approval 254): POST /road/... is gone.
  * K7Logs <port> <record folder> <control folder> [interface] [version] [svc/logs.sh]
  */
 public final class K7Logs {
@@ -666,7 +666,7 @@ public final class K7Logs {
                 query = path.substring(q + 1);
                 path = path.substring(0, q);
             }
-            if (p[0].equals("POST") && (path.equals("/update") || path.equals("/delete-all") || path.startsWith("/delete/") || path.equals("/one/off") || path.startsWith("/one/on/") || path.startsWith("/set/") || path.startsWith("/road/"))) {
+            if (p[0].equals("POST") && (path.equals("/update") || path.equals("/delete-all") || path.startsWith("/delete/") || path.equals("/one/off") || path.startsWith("/one/on/") || path.startsWith("/set/"))) {
                 post(c, in, who, path, hs, mine);
                 return;
             }
@@ -776,17 +776,6 @@ public final class K7Logs {
         } else if (path.startsWith("/set/")) {
             r = set(path.substring(5));
             if (r[0].startsWith("404")) path = "/set";
-        } else if (path.startsWith("/road/")) {
-            // the name comes as the body: it is in no log
-            byte[] b = new byte[0];
-            try {
-                int n = Integer.parseInt(hs.get("content-length"));
-                if (n > 0 && n <= 1024) new DataInputStream(in).readFully(b = new byte[n]);
-            } catch (NumberFormatException e) {
-                // none
-            }
-            r = road(path.substring(6), new String(b, "UTF-8"));
-            path = "/road";
         } else if (path.equals("/delete-all")) {
             int n = delete(null), logs = sysDelete();
             r = new String[] {"200 OK", "주행 기록 " + n + "개와 시스템 로그 파일 " + logs + "개를 지웠습니다."};
@@ -795,7 +784,7 @@ public final class K7Logs {
             int n = !name(one) ? -1 : delete(one);
             r = n < 0 ? new String[] {"409 Conflict", "기록 중이거나 받는 중인 기록, 또는 이미 없는 기록이라 지우지 못했습니다."} : new String[] {"200 OK", "기록 " + n + "개를 지웠습니다."};
         }
-        say(who + " POST " + (path.equals("/update") || path.equals("/one") || path.equals("/road") || path.equals("/delete-all") || path.startsWith("/set") ? path : "/delete") + ": " + r[0].substring(0, 3));
+        say(who + " POST " + (path.equals("/update") || path.equals("/one") || path.equals("/delete-all") || path.startsWith("/set") ? path : "/delete") + ": " + r[0].substring(0, 3));
         send(c, r[0], type, r[1].getBytes("UTF-8"), false);
     }
 
@@ -1117,8 +1106,9 @@ public final class K7Logs {
     static int sysDelete() {
         int n = 0;
         for (File f : sysFiles()) if (f.delete()) n++;
+        // 0.4.1 (approval 261): those the page does not list too, an empty one just begun and one being packed; sys-* are K7 TBT 1.8.3's, not masked: never sent
         File[] old = SYS.listFiles();
-        if (old != null) for (File f : old) if (f.getName().startsWith("sys-") && f.delete()) n++; // K7 TBT 1.8.3's, not masked: never sent
+        if (old != null) for (File f : old) if (f.getName().startsWith("kor-") || f.getName().startsWith("sys-")) f.delete();
         return n;
     }
 
@@ -1133,11 +1123,11 @@ public final class K7Logs {
         }
         say("syslog " + (on ? "on: " : "off: ") + rc);
         if (!on) return "문제 기록: 껐습니다. " + (rc.equals("0") ? "" : "시스템 로그는 차 시동을 다시 걸면 꺼집니다.") + later + " 남긴 파일은 그대로 있습니다.";
-        return "문제 기록: 켰습니다. " + (rc.equals("0") ? "시스템 로그를 남기기 시작했습니다." : why(rc)) + later;
+        return "문제 기록: 켰습니다. " + (rc.equals("0") ? "시스템 로그를 남기기 시작했습니다." : why(rc)) + (rc.equals("4") ? "" : later);
     }
 
     private static String why(String rc) {
-        return rc.equals("4") ? "차의 저장 공간이 모자라 시스템 로그는 남기지 않습니다."
+        return rc.equals("4") ? "차의 저장 공간이 모자라 주행 기록과 시스템 로그를 남기지 않습니다. 200 MB가 비어 있을 때 차 시동을 다시 걸면 남깁니다."
                 : rc.equals("3") ? "개인정보 가리기가 이 차에서 되지 않아 시스템 로그는 남기지 않습니다." : "시스템 로그를 켜지 못했습니다. 차 시동을 다시 걸면 다시 켭니다.";
     }
 
@@ -1150,6 +1140,8 @@ public final class K7Logs {
         b.append("<div id=y><p><b>문제 기록</b>").append(on ? "<span class='t f'>켜짐</span>" : "<span class=t>꺼짐</span>")
                 .append("</p><p class=s>문제를 찾을 때만 위 설정에서 켜세요. 끌 때까지 주행 기록(150 MB까지)과 시스템 로그(50 MB까지)를 차 안에 남깁니다. 시스템 로그는 기기 주소, 폰 이름, 전화번호, 위치, 도로 이름을 가린 뒤 저장하지만 빠진 것이 있을 수 있으니 공개된 곳이나 GitHub에 올리지 마세요.</p>");
         if (on && no.length() > 0) b.append("<p class=s>").append(why(no)).append("</p>");
+        // 0.4.1 (approval 257): the drive record looks for itself (svc/record.sh)
+        if (on && !no.equals("4") && value(new File(dir, ".why")).equals("4")) b.append("<p class=s>차의 저장 공간이 모자라 주행 기록을 남기지 않습니다. 200 MB가 비어 있을 때 차 시동을 다시 걸면 남깁니다.</p>");
         return b.append("<p class=s>").append(l.isEmpty() ? "남긴 시스템 로그가 없습니다." : "시스템 로그 " + l.size() + "개, " + mb(sysSize(l)) + ". 기록 받기에 함께 들어 있습니다.").append("</p></div>").toString();
     }
 
@@ -1160,72 +1152,6 @@ public final class K7Logs {
         } catch (IOException e) {
             return "";
         }
-    }
-
-    // ---- 0.4.0 (approval 237): roads that count as an urban expressway for the distance at which the near picture comes up (epp/KorRoads reads the file)
-
-    static final String ROADS = System.getProperty("k7.roads", "/data/nemesis/epp/tbt-roads");
-    static final int ROADS_MOST = 20, ROAD_LONGEST = 40;
-
-    static List<String> roads() {
-        List<String> l = new ArrayList<String>();
-        try {
-            BufferedReader r = new BufferedReader(new InputStreamReader(new FileInputStream(ROADS), "UTF-8"));
-            try {
-                for (String s; (s = r.readLine()) != null && l.size() < ROADS_MOST; ) if (s.trim().length() > 0) l.add(s.trim());
-            } finally {
-                r.close();
-            }
-        } catch (IOException e) {
-            // none yet
-        }
-        return l;
-    }
-
-    /** a name as it is compared: without blanks */
-    private static String bare(String n) {
-        return n.replaceAll("\\s+", "");
-    }
-
-    static synchronized String[] road(String what, String name) throws IOException {
-        name = name.replaceAll("[\\p{Cntrl}\\s]+", " ").trim();
-        List<String> l = roads();
-        int at = -1;
-        for (int i = 0; i < l.size(); i++) if (bare(l.get(i)).equals(bare(name))) at = i;
-        if (what.equals("add")) {
-            if (name.length() < 2 || name.length() > ROAD_LONGEST) return new String[] {"409 Conflict", "길 이름을 2자에서 " + ROAD_LONGEST + "자까지 적어 주세요."};
-            if (at >= 0) return new String[] {"409 Conflict", "이미 등록한 길입니다."};
-            if (l.size() >= ROADS_MOST) return new String[] {"409 Conflict", "길은 " + ROADS_MOST + "개까지 등록할 수 있습니다."};
-            l.add(name);
-        } else if (what.equals("remove")) {
-            if (at < 0) return new String[] {"409 Conflict", "이미 없는 길입니다. 화면을 새로 고쳐 주세요."};
-            l.remove(at);
-        } else return new String[] {"404 Not Found", "없는 기능입니다."};
-        File f = new File(ROADS), t = new File(ROADS + ".new");
-        StringBuilder b = new StringBuilder();
-        for (String s : l) b.append(s).append('\n');
-        try {
-            FileOutputStream o = new FileOutputStream(t);
-            try {
-                o.write(b.toString().getBytes("UTF-8"));
-                o.getFD().sync();
-            } finally {
-                o.close();
-            }
-            if (!t.setReadable(true, false) || !t.renameTo(f)) throw new IOException("not put in place");
-        } catch (IOException e) {
-            t.delete();
-            say("road: not saved");
-            return new String[] {"500 Internal Server Error", "저장하지 못했습니다."};
-        }
-        return new String[] {"200 OK", (what.equals("add") ? "등록했습니다." : "뺐습니다.") + " 차 시동을 다시 건 뒤부터 적용됩니다."};
-    }
-
-    static String roadPart() {
-        StringBuilder b = new StringBuilder("<div id=r><p><b>자동차전용도로 이름</b></p><p class=s>차 지도가 일반 도로로 아는 자동차전용도로의 이름을 적어 두면, 그 길의 회전 그림이 도시고속도로처럼 550 m 앞에서 뜹니다(일반 도로는 350 m). 차 지도의 이름과 같아야 하고, 띄어쓰기는 보지 않습니다. 이름은 이 차 안에만 남습니다. 차 시동을 다시 건 뒤부터 적용됩니다.</p><ul>");
-        for (String n : roads())
-            b.append("<li><span>").append(esc(n)).append("</span><button data-n=\"").append(esc(n).replace("\"", "&quot;")).append("\" onclick='road(\"remove\",this.getAttribute(\"data-n\"))'>빼기</button></li>");
-        return b.append("</ul><input id=rn maxlength=").append(ROAD_LONGEST).append(" placeholder='길 이름'><button class=w onclick='road(\"add\",$(\"rn\").value)'>등록</button></div>").toString();
     }
 
     static String line(InputStream in) throws IOException {
@@ -1331,7 +1257,7 @@ public final class K7Logs {
         if (st.startsWith("stopped: ")) {
             String why = st.substring(9);
             if (why.startsWith("the app died")) return "\uaebc\uc9d0 (\uc21c\uc815 \ub0b4\ube44 \uc571\uc774 \uc9c0\ub3c4 \uc870\ud68c " + (why.contains("twice") ? "\ub4a4 \ub450 \ubc88" : "\uc911\uc5d0")
-                    + " \uc885\ub8cc\ub418\uc5b4 \uaebc \ub460." + again + ")";
+                    + " \uc885\ub8cc\ub418\uc5b4 " + (why.contains("twice") ? "\ub2e4\uc74c \uc2dc\ub3d9\uae4c\uc9c0 \uaebc \ub460" : "\uaebc \ub460." + again) + ")"; // 0.4.1 (approval 256)
             if (why.startsWith("error ") && why.endsWith("in a row")) return "\uaebc\uc9d0 (\uc870\ud68c \uc624\ub958\uac00 3\ubc88 \uc774\uc5b4\uc838 \ub2e4\uc74c \uc2dc\ub3d9\uae4c\uc9c0 \uaebc \ub460)";
             if (why.startsWith("other map engine")) return "\uaebc\uc9d0 (\ucc28\uc758 \uc9c0\ub3c4 \uc5d4\uc9c4\uc774 \ub2e4\ub978 \ubc84\uc804)";
             if (why.startsWith("map engine not loaded")) return "\uaebc\uc9d0 (\ucc28\uc758 \uc9c0\ub3c4 \uc5d4\uc9c4\uc774 \uc62c\ub77c\uc624\uc9c0 \uc54a\uc74c, \ub2e4\uc74c \uc2dc\ub3d9\uae4c\uc9c0)";
@@ -1384,7 +1310,6 @@ public final class K7Logs {
         b.append("</div>");
         b.append(onePart());
         b.append(switchPart());
-        b.append(roadPart());
         b.append(sysPart());
         String no = closed();
         b.append("<div id=u><p><b>업데이트 올리기</b></p>");
@@ -1408,7 +1333,6 @@ public final class K7Logs {
             + "function sw(w,q){if(confirm(q))post('/set/'+w,null,gone,gone)}"
             // 1.8.3 (approvals 127, 129)
             + "function ch(s,k,n){if(confirm(n+': '+s.options[s.selectedIndex].text+'. 바꿀까요?'))post('/set/'+k+'/'+s.value,null,gone,gone);else s.value=s.getAttribute('data-v')}"
-            + "function road(w,n){n=n.trim();if(n&&(w=='add'||confirm(n+' 이름을 뺄까요?')))post('/road/'+w,n,gone,gone)}"
             + "(function(){var x=new XMLHttpRequest();x.open('GET','/state');x.timeout=25000;x.onload=function(){$('st').textContent=x.status==200?x.responseText:'상태를 읽지 못했습니다.'};"
             + "x.onerror=x.ontimeout=function(){$('st').textContent='상태를 읽지 못했습니다.'};x.send()})();"
             + "function busy(b){if($('go'))$('go').disabled=$('f').disabled=b}"

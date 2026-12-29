@@ -2528,15 +2528,15 @@ public final class KorTbt {
 
     /**
      * The distance as the stock navigation shows it (ConvertGuidance::convertDistanceToString of the K7's engine, metric; the ten K7 stock
-     * drives have just these values: 5, tens up to 300, hundreds up to 900, tenths of a km): 5 for the last metres, tens below 300 m
-     * (down), hundreds from 300 m (to the nearest), so tenths of a km from 950 m, whole km from 99.95 km. The bar and the near picture go
-     * by the phone's own metres as before.
+     * drives have just these values): hundreds from 300 m (to the nearest), so tenths of a km from 950 m, whole km from 99.95 km.
+     * Below 300 m the phone's own metres, unlike the stock's 5 and tens (down): 18 m read as 10 m misled the driver (approval 255).
+     * The bar and the near picture go by the phone's own metres as before.
      */
     static int shown(int m) {
         if (m <= 0) return 0;
         if (m >= 99950) return (int) ((m + 500L) / 1000L * 1000L);
         if (m >= 300) return (m + 50) / 100 * 100;
-        return m <= 7 ? 5 : m <= 10 ? 10 : m / 10 * 10;
+        return m;
     }
 
     /** the car counts in miles and feet, as the turn ahead was last given (rawUnit 1, 3, 4): the turns after it then too (ahead) */
