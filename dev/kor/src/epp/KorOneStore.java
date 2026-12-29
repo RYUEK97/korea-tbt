@@ -52,21 +52,11 @@ public final class KorOneStore {
 
     static boolean address(String a) { return a.matches("([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}"); }
 
-    /** the registered phone's address; "" (every phone may) without one, with a file that is not one, with the switch tbt_one off, or while open() */
+    /** the registered phone's address; "" (every phone may) without one, with a file that is not one, without the switch tbt_one on, or while open() */
     public static String own() {
         String a = lines(new File(own))[0];
-        if (!address(a) || open()) return "";
-        try {
-            BufferedReader b = new BufferedReader(new InputStreamReader(new FileInputStream(set), "UTF-8"));
-            try {
-                for (String l; (l = b.readLine()) != null;) if (l.trim().equals("tbt_one=0")) return "";
-            } finally {
-                b.close();
-            }
-        } catch (IOException e) {
-            // nothing chosen: on
-        }
-        return a;
+        // 1.0.1 (approval 278): off without a line; registering a phone writes it (K7Logs.one), the update does for a phone registered before (post.sh)
+        return address(a) && on("tbt_one") && !open() ? a : "";
     }
 
     /** 0.3.2 (approval 226): a switch that is off without a line in the settings file */

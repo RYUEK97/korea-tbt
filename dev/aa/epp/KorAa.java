@@ -47,6 +47,9 @@ public final class KorAa {
     private static final int PASSED_NEAR_M = 50;
     /** the same turn's distance up by this from its last metres, or by this from anywhere: the next one, just like it */
     private static final int LAST_M = 30, RISE_M = 20, JUMP_M = 100;
+    /** 1.0.1 (approval 277): from here on a distance under half of the last one waits also without a name change (until 1.0.0 from 1,000 m: an exit at 950 m was
+     *  shown at a speed camera's 239 m for 7 s) */
+    private static final int LOW_FROM_M = 300;
     /** waiting for the distance that decides; a name change held at most, from the turn's last event */
     private static final long PEND_MS = 2000L, HOLD_MS = 8000L;
     /** a distance down by more than SLACK and SPEED (m/s) while a name change is held is not the turn's, unless it goes on so long */
@@ -370,7 +373,7 @@ public final class KorAa {
     /** a low distance in between, as some phones give one with a voice prompt while a name change is held: not used */
     private static boolean low(int m, long now) {
         // also without a name change: some phones send the other point's distance a second before its message
-        boolean waiting = change == null ? turnAt >= 0 && turn.event >= SLIGHT_TURN && turn.event <= STRAIGHT && sameText == null && metres >= 1000 && m < metres / 2 && now - movedAt < STALE_MS : (held || changeBase >= 0) && turnAt >= 0 && !over(now);
+        boolean waiting = change == null ? turnAt >= 0 && turn.event >= SLIGHT_TURN && turn.event <= STRAIGHT && sameText == null && metres >= LOW_FROM_M && m < metres / 2 && now - movedAt < STALE_MS : (held || changeBase >= 0) && turnAt >= 0 && !over(now);
         if (!waiting || metres < 0 || metres - m <= (metres >= 1000 ? 120 : SLACK_M) + SPEED * Math.max(0L, now - metresAt) / 1000L) {
             lowAt = -1;
             return false;
@@ -379,7 +382,7 @@ public final class KorAa {
         if (now - lowAt >= LOW_MS) {
             lowAt = -1;
             // it stays that near: the way has changed, and a name change held with it is what is ahead now
-            if (change != null && metres >= 1000 && m < metres / 2) release();
+            if (change != null && metres >= LOW_FROM_M && m < metres / 2) release();
             return false;
         }
         oddAt = now;

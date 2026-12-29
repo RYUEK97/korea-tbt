@@ -55,7 +55,7 @@ public final class V032 {
         steps(40); // what still waits sees that the link is gone
         Handler.later.clear();
         Context.sent.clear();
-        put(set, "tbt=1\ntbt_offer=1\n");
+        put(set, "tbt=1\ntbt_one=1\ntbt_offer=1\n");
         put(own, MINE + "\n");
         app = new com.daudio.app.dipo.e.b();
         KorOne.bt = null;
@@ -130,7 +130,7 @@ public final class V032 {
         steps(60);
         is("and nothing is sent", 0);
 
-        for (String s : new String[] {"tbt=1\n", "tbt_offer=0\n", "tbt_offer=\n", "tbt_offer=1\ntbt_one=0\n"}) {
+        for (String s : new String[] {"tbt=1\ntbt_one=1\n", "tbt_one=1\ntbt_offer=0\n", "tbt_one=1\ntbt_offer=\n", "tbt=1\ntbt_offer=1\n", "tbt_offer=1\ntbt_one=0\n"}) {
             fresh();
             put(set, s);
             KorOne.connected(app, 5, MINE);
@@ -146,7 +146,7 @@ public final class V032 {
         fresh();
         KorOne.connected(app, 5, MINE);
         steps(5);
-        put(set, "tbt_offer=0\n");
+        put(set, "tbt_one=1\ntbt_offer=0\n");
         steps(60);
         is("switched off while it waits", 0);
 

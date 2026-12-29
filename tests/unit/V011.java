@@ -28,7 +28,7 @@ public class V011{static int bad;static PrintStream out=System.out;static ByteAr
   // 192
   File d=File.createTempFile("v011","");d.delete();d.mkdirs();String MINE="AA:00:00:00:00:01",OTH="BB:00:00:00:00:02";
   KorOneStore.own=d+"/own";KorOneStore.set=d+"/set";KorOneStore.boot=d+"/b";KorOneStore.all=d+"/a";Context.dir=new File(d,"app");Context.service=new android.phoneprojection.PPManager();
-  FileOutputStream o=new FileOutputStream(d+"/own");o.write((MINE+"\nmy phone\n").getBytes());o.close();
+  FileOutputStream o=new FileOutputStream(d+"/own");o.write((MINE+"\nmy phone\n").getBytes());o.close();o=new FileOutputStream(d+"/set");o.write("tbt_one=1\n".getBytes());o.close(); // 1.0.1 (approval 278): off without a line
   com.broadcom.bt.hfdevice.hfbtcm.HfDeviceBTCMManager bt=com.broadcom.bt.hfdevice.hfbtcm.HfDeviceBTCMManager.one;bt.spp.add(OTH);bt.hfp=new android.bluetooth.BluetoothDevice(MINE,"x");
   android.os.Handler.later.clear();lines("EPP-ONE");KorOne.connected(null,5,OTH);for(int i=0;i<4;i++){List<Runnable> l=new ArrayList<Runnable>(android.os.Handler.later);android.os.Handler.later.clear();for(Runnable q:l)q.run();}s=lines("EPP-ONE");
   ck("192 another phone's link closed and the own one asked for: two lines",s.equals("another phone's wireless CarPlay closed, 1 of 3 | own phone's asked for | "),s);

@@ -263,6 +263,42 @@ public final class KorAaTest {
         go(180);
         go(170);
         is("unless it goes on", c.pic + " " + c.dist, "13 170.0");
+        // 1.0.1 (approval 277): a speed camera's distance a second before its message, under 1,000 m too
+        fresh();
+        turn(9, RIGHT, "a");
+        go(993);
+        go(968);
+        String[] want = {c.pic + "", "" + c.dist};
+        go(239);
+        is("277 a camera's distance before its message: not used", c.pic + " " + c.dist, want[0] + " " + want[1]);
+        turn(2, NONE, "b");
+        go(213);
+        is("277 and its message: the turn stays", c.pic + " " + c.dist, want[0] + " " + want[1]);
+        go(893);
+        is("277 the turn's own again", c.pic + " " + c.dist, want[0] + " 900.0");
+        turn(9, RIGHT, "a");
+        go(868);
+        turn(2, NONE, "b");
+        go(139);
+        go(113);
+        is("277 the second time", c.pic + " " + c.dist, want[0] + " 900.0");
+        turn(9, RIGHT, "a");
+        go(798);
+        is("277 and on", c.pic + " " + c.dist, want[0] + " 800.0");
+        fresh();
+        turn(4, RIGHT, "a");
+        go(600);
+        go(200);
+        go(190);
+        go(180);
+        is("277 a new way at 600 m, the same kind of turn: 3 s at most", c.pic + " " + c.dist, "67 600.0");
+        go(170);
+        is("277 then its distance", c.pic + " " + c.dist, "13 170.0");
+        fresh();
+        turn(4, RIGHT, "a");
+        go(290);
+        go(100);
+        is("277 under 300 m: at once, as before", c.pic + " " + c.dist, "13 100.0");
         // the same kind of turn with another name
         fresh();
         turn(4, RIGHT, "a");
@@ -275,6 +311,7 @@ public final class KorAaTest {
         turn(4, RIGHT, "c");
         go(320);
         is("farther: the next one", c.pic + " " + c.dist + " [" + c.name + "]", "13 300.0 [c]");
+        go(170); // 1.0.1 (approval 277): 320 to 15 m in a second would wait
         go(15);
         turn(4, RIGHT, "d");
         now += 2000;

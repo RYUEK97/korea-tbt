@@ -76,11 +76,11 @@ if [ -n "$1" ]; then
     esac
     exit 0
 fi
-for k in tbt tbt_map tbt_osm tbt_lane_words tbt_angle tbt_one; do
+for k in tbt tbt_map tbt_osm tbt_lane_words tbt_angle; do
     field "$S" $k
     [ "${V%%[!0-9]*}" = 0 ] && print -r -- "$k=0" || print -r -- "$k=1"
 done
-for k in tbt_offer tbt_record; do # 이 둘은 값이 없으면 꺼짐
+for k in tbt_one tbt_offer tbt_record; do # 이 셋은 값이 없으면 꺼짐
     field "$S" $k
     [ "${V%%[!0-9]*}" = 1 ] && print -r -- "$k=1" || print -r -- "$k=0"
 done

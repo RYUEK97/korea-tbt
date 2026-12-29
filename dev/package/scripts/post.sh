@@ -30,8 +30,8 @@ default=1
 package=korea.tbt
 applies=restart" || exit 1
 addsw tbt_one "name=내 폰만 카플레이
-summary=무선 받기 화면에서 등록한 폰만 무선 카플레이에 붙습니다. 다른 폰은 음악과 통화만 됩니다. 등록한 폰이 없으면 모든 폰이 붙습니다. 폰을 바꿨으면 끄고 연결한 뒤 새 폰을 등록하고 다시 켜세요.
-default=1
+summary=무선 받기 화면에서 등록한 폰만 무선 카플레이에 붙습니다. 다른 폰은 음악과 통화만 됩니다. 등록한 폰이 없으면 모든 폰이 붙습니다. 폰을 등록하면 저절로 켜집니다. 폰을 바꿨으면 끄고 연결한 뒤 새 폰을 등록하세요.
+default=0
 package=korea.tbt
 applies=connect" || exit 1
 addsw tbt_offer "name=카플레이 다시 연결 요청
@@ -68,6 +68,16 @@ if grep -q '^tbt_units=' $S 2>/dev/null || grep -q '^tbt_side=' $S 2>/dev/null |
     done < $S > $S.new && chmod 644 $S.new && mv $S.new $S || exit 1
 fi
 rm -f $D/switches/tbt_units $D/switches/tbt_side $D/switches/tbt_lane_ahead
+# 1.0.1 (approval 278): tbt_one is off without a line now. A car with a registered phone and no line had it on: it stays on
+if ! grep -q '^tbt_one=' $S 2>/dev/null; then
+    a=; [ ! -f $D/tbt-one ] || IFS= read -r a < $D/tbt-one
+    case $a in ??:??:??:??:??:??*)
+        {
+            [ ! -f $S ] || while IFS= read -r l || [ -n "$l" ]; do print -r -- "$l" || exit 1; done < $S
+            print -r -- "tbt_one=1" || exit 1
+        } > $S.new && chmod 644 $S.new && mv $S.new $S || exit 1 ;;
+    esac
+fi
 # 0.4.1 (approval 254): the roads registered by name are not read any more
 rm -f $D/tbt-roads $D/tbt-roads.new
 # 0.4.0 (approvals 242, 245): the map of the forks (OpenStreetMap, NOTICE.md) goes where the navigation app can read it. Without room for it the app

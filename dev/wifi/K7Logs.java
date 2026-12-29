@@ -853,6 +853,8 @@ public final class K7Logs {
         } finally {
             o.close();
         }
+        // 1.0.1 (approval 278): the switch is off until a phone is registered. First the switch: when it cannot be saved nothing is registered
+        if (!"1".equals(setting("tbt_one")) && !put("tbt_one", 1, "")[0].startsWith("200")) { t.delete(); return new String[] {"500 Internal Server Error", "등록하지 못했습니다."}; }
         if (!t.setReadable(true, false) || !t.renameTo(f)) { t.delete(); return new String[] {"500 Internal Server Error", "등록하지 못했습니다."}; } // logs.sh has umask 077; the CarPlay app must read it
         return new String[] {"200 OK", p[1] + "만 카플레이에 붙게 했습니다."};
     }
@@ -861,7 +863,7 @@ public final class K7Logs {
         String[] p = phone(), o = four(OWN);
         boolean reg = o[0].length() == 17, same = reg && p != null && o[0].equalsIgnoreCase(p[0]);
         StringBuilder b = new StringBuilder("<div id=o><p><b>내 폰만 카플레이</b></p><p class=s>");
-        if (reg) b.append("등록된 폰: ").append(esc(o[1])).append("0".equals(setting("tbt_one")) ? " (아래 스위치로 꺼 둠)" : "").append("<br>");
+        if (reg) b.append("등록된 폰: ").append(esc(o[1])).append("1".equals(setting("tbt_one")) ? "" : " (아래 스위치가 꺼져 있어 모든 폰이 붙을 수 있음)").append("<br>");
         else b.append("등록된 폰이 없습니다. 모든 폰이 카플레이에 붙을 수 있습니다.<br>");
         long all = allPhones();
         if (reg && all > 0) b.append("지금은 등록하지 않은 폰도 붙을 수 있습니다(약 ").append((all + 59) / 60).append("분 동안). 새 폰을 연결한 뒤 이 화면에서 등록해 주세요.<br>");
@@ -882,7 +884,7 @@ public final class K7Logs {
 
     // ---- 1.8.2 (approval 124): this package's switches. The file is EPP's own, one <key>=<number> a line, read by the patched apps when they
     // start, by svc/record.sh when it starts, tbt_one and tbt_offer at every link. All but the drive
-    // records and tbt_offer are on without a line, off with 0.
+    // records, tbt_offer and (1.0.1, approval 278) tbt_one are on without a line, off with 0.
     // 1.8.3 (approval 127): tbt, the guidance as a whole, and the choices below. The page in NEMESIS Manager (scripts/settings.sh) has the same.
 
     static final String SET = System.getProperty("k7.set", "/data/nemesis/epp/settings");
@@ -890,7 +892,7 @@ public final class K7Logs {
     static final String[][] SWITCHES = {
         {"tbt", "길안내 표시", "카플레이와 안드로이드 오토의 길안내를 계기판과 HUD에 보여 줍니다.", "계기판과 HUD에 순정 내비의 안내만 나오게 됩니다."},
         {"tbt_lane_words", "차로를 글자로 보여 주기", "카플레이의 차로 안내를 도로 이름과 번갈아 글자로 보여 줍니다. 계기판이 차로 화살표를 그리는 차에서는 꺼도 됩니다.", ""},
-        {"tbt_one", "내 폰만 카플레이", "등록한 폰만 무선 카플레이에 붙습니다. 등록한 폰이 없으면 모든 폰이 붙습니다.", "모든 폰이 카플레이에 붙을 수 있게 됩니다."},
+        {"tbt_one", "내 폰만 카플레이", "등록한 폰만 무선 카플레이에 붙습니다. 등록한 폰이 없으면 모든 폰이 붙습니다. 폰을 등록하면 저절로 켜집니다.", "모든 폰이 카플레이에 붙을 수 있게 됩니다.", "0"},
         {"tbt_offer", "카플레이 다시 연결 요청", "등록한 폰이 무선으로 연결됐는데 45초가 지나도 카플레이 화면이 안 뜨면 한 번 더 연결을 요청합니다(최대 2번).", "", "0"},
         {"tbt_map", "차 지도의 교차로 모양", "차 지도에서 읽은 옆길, 지하차도, 고가를 안내 그림에 보여 줍니다.", ""},
         {"tbt_osm", "고가와 지하차도 보충 지도", "차 지도를 읽을 수 없는 차에서, 또는 차 지도의 답이 없는 갈림길에서만 OpenStreetMap 지도로 고가와 지하차도 그림을 고릅니다. 지도 자료 © OpenStreetMap 기여자.", ""},

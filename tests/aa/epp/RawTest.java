@@ -49,9 +49,9 @@ final class RawTest {
         KorAa.turn("가상로", 1, 4, -1, 2, now += 10);
         KorAa.show(c, 9000, 0, false, false, now += 10);
         is("the same again: told short", "distance 500 | turn again | ");
-        KorAa.distance(200, now += 1000);
+        KorAa.distance(260, now += 1000); // not under half: that would wait since 1.0.1 (approval 277)
         KorAa.show(c, 8700, 0, false, false, now += 10);
-        is("the near picture: the name", "distance 200 | trip 8700 point 0 | sent road name \"가상로\" | ");
+        is("the near picture: the name", "distance 260 | trip 8700 point 0 | sent road name \"가상로\" | ");
         KorAa.ahead(0, "나상로", 2, 90, 4 | 1 << 8);
         KorAa.ahead(1, "비밀집", 3, -1, 19 | 255 << 8);
         KorAa.aheadEnd(2);
