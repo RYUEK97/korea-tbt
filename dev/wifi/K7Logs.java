@@ -1106,8 +1106,9 @@ public final class K7Logs {
     static int sysDelete() {
         int n = 0;
         for (File f : sysFiles()) if (f.delete()) n++;
+        // 0.4.1 (approval 261): those the page does not list too, an empty one just begun and one being packed; sys-* are K7 TBT 1.8.3's, not masked: never sent
         File[] old = SYS.listFiles();
-        if (old != null) for (File f : old) if (f.getName().startsWith("sys-") && f.delete()) n++; // K7 TBT 1.8.3's, not masked: never sent
+        if (old != null) for (File f : old) if (f.getName().startsWith("kor-") || f.getName().startsWith("sys-")) f.delete();
         return n;
     }
 

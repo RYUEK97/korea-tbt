@@ -1890,8 +1890,11 @@ final class MapRead {
                 m.putInt(B_OFF, 0);
                 m.putInt(B_DEATHS, 0);
             }
-            // the enlarged picture is the newest part: it goes first, and alone. 1 for good, 2 until the car is started again
+            // the enlarged picture is the newest part: it goes first, and alone. 1 (the app ended in one) for good, 2 until the car is started again
             if (m.getLong(B_BOOT) != boot && m.getInt(B_PIC_OFF) == 2) m.putInt(B_PIC_OFF, 0);
+            // B_PIC_DEATHS was counted until 0.4.1 (approval 260): 2 means that they were off for good for such ends alone
+            if (m.getInt(B_PIC_DEATHS) >= 2) m.putInt(B_PIC_OFF, 0);
+            m.putInt(B_PIC_DEATHS, 0);
             if (m.getInt(B_ACTIVE) == 1) {
                 boolean in = m.getInt(B_PIC_IN) == 1 && m.getInt(B_PID) != pid;
                 if (in) m.putInt(B_PIC_OFF, 1);
@@ -1923,8 +1926,7 @@ final class MapRead {
                 else if (m.getInt(B_PID) != pid && !in) {
                     if (m.getInt(B_IN) == 1) m.putInt(B_OFF, 1);
                     else if (m.getInt(B_PIC_OFF) == 0 && m.getInt(B_PIC_USED) == 1) {
-                        m.putInt(B_PIC_DEATHS, m.getInt(B_PIC_DEATHS) + 1);
-                        m.putInt(B_PIC_OFF, m.getInt(B_PIC_DEATHS) >= 2 ? 1 : 2);
+                        m.putInt(B_PIC_OFF, 2); // 0.4.1 (approval 260): never for good from this alone
                     }
                     else {
                         m.putInt(B_DEATHS, m.getInt(B_DEATHS) + 1);

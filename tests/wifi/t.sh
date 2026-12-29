@@ -178,6 +178,7 @@ ck "names that are no drive: 409, nothing gone" 'for n in ../other/keep .got .. 
 ck "one not fetched: gone, the others stay" '[ "$(code $C/delete/20260123-080000 -d x $X -H "Origin: http://127.0.0.1:$PORT")" = 200 ] && [ ! -e $W/car/20260123-080000 ] && [ $(ls -d $W/car/2* | wc -l) = 4 ] && grep -q "1개" $W/body'
 ck "again: 409" '[ "$(code $C/delete/20260123-080000 -d x $X)" = 409 ]'
 mkdir -p $W/sys11; echo x > $W/sys11/kor-100001.log; echo x > $W/sys11/kor-100002.log.gz; echo x > $W/sys11/other
+: > $W/sys11/kor-100003.log; echo x > $W/sys11/kor-100001.log.gz # 0.4.1 (approval 261): one just begun, one being packed: not counted, but deleted too
 ck "the question tells of what was not fetched; the system log is counted" '$C/ | grep -q "delAll(1).*기록 모두 지우기 (주행 3개, 시스템 로그 0.0 MB)"'
 ck "all: gone, the system log too; the one being written stays, and other files" '[ "$(code $C/delete-all -d x $X)" = 200 ] && grep -q "주행 기록 3개와 시스템 로그 파일 2개" $W/body && [ "$(cd $W/car; echo 2*)" = "20260125-080000" ] && [ "$(ls $W/sys11)" = other ]'
 ck "the list of what was fetched has the rest only; nothing half gone" '[ "$(cut -d" " -f1 $W/car/.got)" = 20260125-080000 ] && ! ls -d $W/car/.del-* 2>/dev/null'
@@ -417,9 +418,11 @@ ck "full ones are packed, all together stay at the cap (and the one being writte
 ck "nothing for others to read" '[ "$(find $W/sys -type f -perm /077 | wc -l)" = 0 ] && [ "$(stat -c %a $W/sys)" = 700 ]'
 $C"/new.zip?t=sys1" -o $W/sys.zip -D $W/hdr; ck "one download has both: the drive and the system log, told as sent; the list of fetched drives has the drive alone" 'unzip -tq $W/sys.zip >/dev/null && unzip -l $W/sys.zip | grep -q "syslog/kor-1" && unzip -l $W/sys.zip | grep -q "20260301-080000/turns.txt" && grep -q "Korea-TBT-new-1-20260301" $W/hdr && is sys1 2 && [ "$(cut -d" " -f1 $W/car/.got)" = 20260301-080000 ]'
 $C/ > $W/page; $C"/new.zip?t=sys2" -o $W/sys2.zip -D $W/hdr; ck "every drive fetched already: the system log alone, the page says so" 'grep -q "/new.zip.*>시스템 로그 [0-9.]* MB 받기<" $W/page && unzip -tq $W/sys2.zip >/dev/null && ! unzip -l $W/sys2.zip | grep -q turns.txt && unzip -l $W/sys2.zip | grep -q "syslog/kor-1" && grep -q "Korea-TBT-syslog-2" $W/hdr && $C"/sent?t=sys2" | grep -q "^2 .* 0$"'
-q=$(cat $W/sys/.seq); ck "deleted while it is on: it goes on in a new file" '[ "$(P /delete-all)" = 200 ] && sleep 2.5 && [ -s "$(ls $W/sys/kor-*.log | tail -1)" ] && [ $(cat $W/sys/.seq) -gt $q ]'
-ck "the first line of a file: product and firmware, not masked (approval 183)" '[ "$(head -1 "$(ls $W/sys/kor-*.log | tail -1)")" = "Korea TBT system log package ABCDE12345678 / ABC.KOR.0123456789.V001" ]'
-ck "one logcat runs" '[ $(pgrep -f "logcat -v threadtime .*K7TBTSYS" | wc -l) = 1 ]'
+newest() { ls $W/sys/kor-*.log | tail -1; }
+soon() { for i in $(seq 20); do eval "$1" && return 0; sleep .2; done; return 1; } # 0.4.1 (approval 261): a file just begun is empty until the program runs; here one begins every 2 s
+q=$(cat $W/sys/.seq); ck "deleted while it is on: it goes on in a new file" '[ "$(P /delete-all)" = 200 ] && sleep 2.5 && soon "[ -s \"\$(newest)\" ]" && [ $(cat $W/sys/.seq) -gt $q ]'
+ck "the first line of a file: product and firmware, not masked (approval 183)" 'soon "[ \"\$(head -1 \"\$(newest)\")\" = \"Korea TBT system log package ABCDE12345678 / ABC.KOR.0123456789.V001\" ]"'
+ck "one logcat runs" 'soon "[ \$(pgrep -f \"logcat -v threadtime .*K7TBTSYS\" | wc -l) = 1 ]"'
 ck "masked, and only the chosen programs' lines" 'cat $W/sys/kor-*.log > $W/k; for g in $W/sys/kor-*.gz; do [ -f $g ] && zcat $g >> $W/k; done; grep -q "TccCarPlay: from \*\*\* name=\*\*\*" $W/k && grep -q "EPP-TBT: more" $W/k && ! grep -q "Somebody\|0A:1B\|private\|Contacts" $W/k'
 ck "turned off: ends, no logcat left, the files stay" '[ "$(P /set/tbt_record/0)" = 200 ] && grep -q "주행 기록은 차 시동을 다시 건 뒤부터 남기지 않습니다" $W/ans && sleep 1.5 && ! pgrep -f "$SL" >/dev/null && ! pgrep -f K7TBTSYS >/dev/null && ls $W/sys/kor-* >/dev/null && H t 꺼짐'
 ck "deleted: none left" '[ "$(P /delete-all)" = 200 ] && ! ls $W/sys/kor-* 2>/dev/null'
