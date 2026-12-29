@@ -30,6 +30,8 @@ public final class KorFork {
     private static final int LEFT = 1, RIGHT = 2, BACK = 4, ROUTE = 8;
 
     private static int[] lanes = {};
+    /** the frame that came last, null without lanes (Android Auto) */
+    private static byte[] frame;
     /** the turn the picture is for, and whether the map has known it */
     private static int key = -1;
     private static boolean mapped;
@@ -44,6 +46,7 @@ public final class KorFork {
         int[] l = new int[n < 0 || n >= MOST ? 0 : n];
         for (int i = 0; i < l.length; i++) l[i] = lane(f[STATUS + i], f[FIRST + 3 * i], f[FIRST + 3 * i + 1], f[FIRST + 3 * i + 2], true);
         lanes = l;
+        frame = n < 1 || n > MOST ? null : f.clone();
         given(f, n);
     }
 
@@ -97,6 +100,31 @@ public final class KorFork {
     static synchronized void end() {
         key = -1;
         picture = null;
+    }
+
+    /**
+     * 0.4.2 (approval 268): the words for the lanes that came last, for a turn of this kind, as epp/KorLanes gives CarPlay's: "" without lanes to choose
+     * from, null when they are not that turn's. Only a blue arrow is on the route
+     */
+    static synchronized String words(int type) {
+        if (frame == null) return "";
+        int n = frame[1], way = 0;
+        int[] state = new int[n];
+        for (int i = 0; i < n; i++)
+            for (int j = 0; j < 3; j++) {
+                int p = frame[FIRST + 3 * i + j];
+                if (j > 0 && p == 0) break;
+                if ((frame[STATUS + i] >> 2 * j & 3) != KorLane.BLUE) continue;
+                state[i] = 2;
+                if (p != 0) way |= 1 << KorLane.arrow(p);
+            }
+        String t = KorSay.text(state, n);
+        if (t == null) return "";
+        if (!KorSay.fits(type, way, state[0] == 2, state[n - 1] == 2)) {
+            if (way != KorSay.AHEAD) return null;
+            type = KorSay.THROUGH;
+        }
+        return KorSay.lead(type) + t.substring(KorSay.WORD.length());
     }
 
     /** the lanes that came last (Android Auto) */

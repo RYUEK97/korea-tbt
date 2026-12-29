@@ -15,7 +15,16 @@ public class WorkT{static int bad;static final List<Object[]> E=Collections.sync
  static List<Long> gaps(List<Object[]> l){List<Long> g=new ArrayList<>();long p=-1;for(Object[] e:l)if(e[0].equals("query")){if(p>=0)g.add((Long)e[1]-p);p=(Long)e[1];}return g;}
  static int n(List<Object[]> l,String k){int n=0;for(Object[] e:l)if(e[0].equals(k))n++;return n;}
  static boolean all(List<Long> g,int from,int a,int b){for(int i=from;i<g.size();i++)if(g.get(i)<a||g.get(i)>b)return false;return g.size()>from;}
- public static void main(String[] z)throws Exception{boolean rec=z[0].equals("on");MapRead.places=rec;MapLib.WHERE=new long[]{0,127*360000,37*360000,0,0,300};
+ /** 0.4.2, approval 264: on a car with another map engine Android Auto's questions are all answered, "nothing" as well; CarPlay's as before only by a fork.
+  *  269: how the engine differs is written down once (here it is no library at all: said so, nothing kept) */
+ static void other()throws Exception{File lib=new File(Context.dir,"engine.so");Context.dir.mkdirs();try(FileOutputStream o=new FileOutputStream(lib)){o.write("another".getBytes());}
+  MapRead.enginePath=lib.getPath();MapRead.osmPath=System.getProperty("osm");MapRead.listen(c);
+  for(String to:new String[]{"com.daudio.app.dipo","com.hkmc.telematics.gpm"}){int n=E.size(),k=0;for(int i=0;i<4;i++){Intent q=q(21+i,14,300);q.putExtra("to",to);MapRead.onAsk(q);k++;Thread.sleep(900);}
+   int a=0;synchronized(E){for(Object[] e:E.subList(n,E.size()))if(e[0].equals("answer")&&(Integer)e[3]==0)a++;}
+   if(to.endsWith("dipo"))ck("CarPlay without a fork: no answer, as before",a==0,a+" of "+k);else ck("Android Auto: each question answered with nothing",a==k,a+" of "+k);}
+  ck("no helper loaded",MapLib.loads==0,MapLib.loads);ck("nothing kept of what is no library",!new File(Context.dir,"epp_engine.txt").exists(),"");
+  System.out.println(bad==0?"WorkT other ok":"WorkT other: "+bad+" WRONG");System.exit(bad==0?0:1);}
+ public static void main(String[] z)throws Exception{if(z[0].equals("other"))other();boolean rec=z[0].equals("on");MapRead.places=rec;MapLib.WHERE=new long[]{0,127*360000,37*360000,0,0,300};
   File lib=new File(Context.dir,"engine.so");Context.dir.mkdirs();try(FileOutputStream o=new FileOutputStream(lib)){o.write("made up".getBytes());}
   MapRead.enginePath=lib.getPath();StringBuilder s=new StringBuilder();for(byte b:java.security.MessageDigest.getInstance("SHA-256").digest("made up".getBytes()))s.append(String.format("%02x",b));MapRead.ENGINE=s.toString();
   MapRead.listen(c);Sim.fork(0,90,0,0,0,0);

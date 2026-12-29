@@ -72,11 +72,16 @@ final class KorLane {
         return r;
     }
 
-    /** where a picture of a lane's arrow points: 0 straight on or none, -1 left, 1 right, 2 back or sharply to a side */
-    static int side(int picture) {
+    /** the arrow a picture shows, as icon() numbers them; 0 none */
+    static int arrow(int picture) {
         int c = picture;
         if (picture > SLL) for (int[][] row : SETS) for (int j = 0; j < row[1].length; j++) if (row[1][j] == picture) c = row[0][j];
-        switch (c) {
+        return c;
+    }
+
+    /** where a picture of a lane's arrow points: 0 straight on or none, -1 left, 1 right, 2 back or sharply to a side */
+    static int side(int picture) {
+        switch (arrow(picture)) {
             case 0: case ST: return 0;
             case SLR: case R: return 1;
             case SLL: case L: return -1;

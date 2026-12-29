@@ -108,8 +108,6 @@ public final class KorLanes {
      * name 4 s, lanes 2 s (until 1.6.8 5 s each). 1.7.1 (approval 51): lanes 3 s
      */
     private static final long NAME_MS = 4000L, LANE_MS = 3000L;
-    /** "lanes to drive " (1.6.8, approval 29: until 1.6.7 "recommended lanes ", \ucd94\ucc9c\ucc28\ub85c) */
-    private static final String WORD = "\uc9c4\ud589\ucc28\ub85c ";
     private static boolean shown;
     private static int current = -1, currentType = -1;
     private static String said, lane;
@@ -173,39 +171,13 @@ public final class KorLanes {
     }
 
     /**
-     * 1.7.1 (approval 52): the word before the lanes by the phone's kind of the turn: "좌회전 2,3차로", "오른쪽 방향 3,4차로".
-     * Not by the lanes' own arrows: at forks Naver Map marks them straight on (K7: 53 of 91 lane sets shown). A kind without
-     * such a word (a roundabout and the like): WORD as until 1.7.0. The name field cuts a long text at its end by itself
-     */
-    static String lead(int type) {
-        switch (type) {
-            case 1: case 20: case 47:
-                return "\uc88c\ud68c\uc804 "; // 좌회전
-            case 2: case 21: case 48:
-                return "\uc6b0\ud68c\uc804 "; // 우회전
-            case 4: case 18: case 26:
-                return "\uc720\ud134 "; // 유턴
-            case 0: case 3: case 5:
-                return "\uc9c1\uc9c4 "; // 직진
-            case 13: case 22: case 49: case 52:
-                return "\uc67c\ucabd \ubc29\ud5a5 "; // 왼쪽 방향
-            case 14: case 23: case 50: case 53:
-                return "\uc624\ub978\ucabd \ubc29\ud5a5 "; // 오른쪽 방향
-            case THROUGH:
-                return "\uc804\ubc29\uad50\ucc28\ub85c "; // 전방교차로
-            default:
-                return WORD;
-        }
-    }
-
-    /**
      * 1.7.3 (approval 81): the lanes of a crossroad the route goes straight over before the turn shown (fits() says
      * they are not that turn's) as "전방교차로 2,3차로", in turn with the road's name as the turn's own lanes. Only a set whose lanes to
      * take all lead straight on and nowhere else (K7: 147 of the 176 sets refused, 24 of them with every lane good, so
      * without words; the other 29 have a lane to take that turns, mostly to the other side: refused as before). THROUGH: the kind that
      * stands for it in now() and lead(). 0.4.0 (approval 247): goes with tbt_lane_words, no switch of its own any more
      */
-    static final int THROUGH = -2;
+    static final int THROUGH = KorSay.THROUGH;
     /** 0.0.2 (approval 155): tbt_lane_words, on without a line: off, the road's name alone; the lanes' frames and the fork's picture stay */
     static Boolean wordsOn;
 
@@ -220,28 +192,21 @@ public final class KorLanes {
         return l != null && l[0] == AHEAD;
     }
 
-    /**
-     * WORD and "2,3\ucc28\ub85c" for the lanes marked preferred (2), else for the good ones (1) when there are others; null when the phone gave none
-     * or all of them will do. Lanes count from the left, as signs and the phone's own words do. Only characters the K7 has shown in names:
-     * a comma, no middle dot or tilde.
-     */
-    static String text(int[] state, int n) {
-        int want = want(state, n), take = 0;
-        for (int i = 0; i < n; i++) if (state[i] == want) take++;
-        if (take == 0 || take == n) return null;
-        StringBuilder s = new StringBuilder(WORD);
-        for (int i = 0; i < n; i++) {
-            if (state[i] != want) continue;
-            if (s.length() > WORD.length()) s.append(',');
-            s.append(i + 1);
-        }
-        return s.append("\ucc28\ub85c").toString();
+    // the words themselves: epp/KorSay, one file with Android Auto's (0.4.2, approval 268)
+    static String lead(int type) {
+        return KorSay.lead(type);
     }
 
-    /** the status of the lanes to take: preferred (2) when there is one, else good (1) */
+    static String text(int[] state, int n) {
+        return KorSay.text(state, n);
+    }
+
     private static int want(int[] state, int n) {
-        for (int i = 0; i < n; i++) if (state[i] == 2) return 2;
-        return 1;
+        return KorSay.want(state, n);
+    }
+
+    static boolean fits(int type, int way, boolean first, boolean last) {
+        return KorSay.fits(type, way, first, last);
     }
 
     private static int way(int[] angles) {
@@ -250,7 +215,7 @@ public final class KorLanes {
         return w;
     }
 
-    private static final int AHEAD = 1 << 1, RIGHT = 1 << 2 | 1 << 3 | 1 << 4, BACK = 1 << 5, LEFT = 1 << 6 | 1 << 7 | 1 << 8;
+    private static final int AHEAD = KorSay.AHEAD;
     private static long refused = -1;
 
     /**
@@ -265,26 +230,6 @@ public final class KorLanes {
                 + (l[0] == AHEAD ? wordsOn() ? ": straight on, the junction ahead" : ": straight on, switched off" : ""));
         refused = k;
         return ok;
-    }
-
-    static boolean fits(int type, int way, boolean first, boolean last) {
-        switch (type) {
-            case 0: case 3: case 5:
-                return way == 0 || (way & (AHEAD | 1 << 2 | 1 << 8)) != 0;
-            case 1: case 20: case 47:
-                return way != 0 ? (way & LEFT) != 0 : first || !last;
-            case 4: case 18: case 26:
-                return way != 0 ? (way & (LEFT | BACK)) != 0 : first || !last;
-            case 2: case 21: case 48:
-                return way != 0 ? (way & RIGHT) != 0 : last || !first;
-            // a fork: its lanes may all be marked straight on, then their side tells
-            case 13: case 49: case 52: case 22:
-                return (way == 0 || (way & (LEFT | AHEAD)) != 0) && (first || !last);
-            case 14: case 50: case 53: case 23:
-                return (way == 0 || (way & (RIGHT | AHEAD)) != 0) && (last || !first);
-            default:
-                return true;
-        }
     }
 
     /** the name to show now: the road's, or in turn with it the lanes to take; none before the route is reached (KorTbt.blank) */
@@ -313,7 +258,7 @@ public final class KorLanes {
             return KorTbt.farUp ? "" : name;
         }
         String l = shown && wordsOn() ? TEXT.get(Integer.valueOf(current)) : null;
-        if (l != null && l.startsWith(WORD)) l = lead(currentType) + l.substring(WORD.length());
+        if (l != null && l.startsWith(KorSay.WORD)) l = lead(currentType) + l.substring(KorSay.WORD.length());
         boolean turned = !name.equals(said);
         if (turned) nameAt = now;
         said = name;

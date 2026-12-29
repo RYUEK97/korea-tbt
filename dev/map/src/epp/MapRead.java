@@ -368,6 +368,16 @@ final class MapRead {
     }
     private static String whereLogged = "";
 
+    /** the car's own map cannot be read: 0.4.2 (approval 264) whatever the reason (until 0.4.1 only for another engine) the package's map goes on alone, if it is there */
+    private static void without(String why) throws InterruptedException {
+        if (!osmOpen()) {
+            stop(why);
+            return;
+        }
+        Log.w("EPP-MAP", "stopped: " + why);
+        osmOnly();
+    }
+
     /** no more lookups until the app starts again */
     private static void stop(String why) {
         dead = true;
@@ -415,28 +425,25 @@ final class MapRead {
         }
         String why = guard.begin();
         if (why != null) {
-            stop(why);
+            without(why);
             return;
         }
         String sum = sha256(new File(enginePath));
         if (!ENGINE.equals(sum)) {
             // 0.1.0 (approval 183): all of it, to tell the engines of other cars apart; the system log's masking (KorMask) lets this line through
             // 0.4.0 (approval 242): then the forks by the map in the package, if there is one
-            if (osmOpen()) {
-                Log.w("EPP-MAP", "stopped: other map engine " + sum);
-                osmOnly();
-            } else
-                stop("other map engine " + sum);
+            EngineDiff.start(ctx, enginePath, sum); // 0.4.2 (approval 269), log only
+            without("other map engine " + sum);
             return;
         }
         if (LoadedEngineRanges.read(enginePath).length == 0) {
-            stop("map engine not loaded");
+            without("map engine not loaded");
             return;
         }
         File lib = new File(ctx.getDir("epp_map", 0), "libeppmap.so");
         byte[] b = Base64.decode(MapBlob.data(), 0);
         if (!MapBlob.SHA256.equals(hex(MessageDigest.getInstance("SHA-256").digest(b)))) {
-            stop("helper damaged");
+            without("helper damaged");
             return;
         }
         File part = new File(lib.getPath() + ".new");
@@ -448,7 +455,7 @@ final class MapRead {
             out.close();
         }
         if (!part.renameTo(lib)) {
-            stop("helper not written");
+            without("helper not written");
             return;
         }
         System.load(lib.getPath());
@@ -602,7 +609,7 @@ final class MapRead {
                 tgtRoad = f.type;
                 tgtLink = f.link;
                 answer(a, new float[] {f.picture, 0, f.degrees});
-            }
+            } else if (!DIPO.equals(a.to)) answer(a, null); // 0.4.2 (approval 264): Android Auto waits for an answer, and long after none (epp/KorMap); CarPlay does not
             long w = t + GAP_MS - now();
             if (w > 0) Thread.sleep(w);
         }

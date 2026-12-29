@@ -1,7 +1,7 @@
 #!/system/bin/sh
 # 주행 기록(기본 꺼짐: 설정의 "문제 기록", tbt_record=1. 시스템 로그 svc/syslog.sh도 함께 켜진다)과, 켜고 끄는 것과 상관없이 늘 하는 "지켜보기".
 #  지켜보기(파일로 남기지 않는다): 길안내가 시작되고 끝나는 것을 앱들의 줄에서 보고
-#   - 무선 받기 화면(svc/logs.sh)을 안내가 끝나면 7분 열고, 새 안내가 시작되면 닫는다. 시동 뒤 무선 카플레이가 처음 연결되면 1분 연다
+#   - 무선 받기 화면(svc/logs.sh)을 안내가 끝난 뒤 P단에 넣으면 3분 열고, 새 안내가 시작되면 닫는다. 시동 뒤 무선 카플레이가 처음 연결될 때 P단이면 1분 연다
 #   - 안내 중인지(0/1)를 시동 번호와 함께 .guiding에 적는다. 무선 업데이트가 안내 중에는 차 화면에 묻지 않으려고 읽는다
 #   - 차 지도를 읽는지(.map-state)를 적는다. 받기 화면의 한 줄이 읽는다
 #  주행 기록을 켜면: 안내 줄을 차 안에 남기고, Korea-TBT 폴더(K7 TBT를 쓰던 USB의 K7-TBT 폴더도 받는다, 둘 다 있으면 Korea-TBT)가 있는 USB를 꽂으면 그리로 옮긴다.
@@ -12,7 +12,7 @@
 #    log.txt에는 설치된 패키지와 그때의 설정값.
 #   남기지 않는 것: 목적지 이름, 지금 달리는 도로 이름, 도착 예정 시각, 남은 시간, 폰의 이름과 주소.
 #   안내 문구·다음 도로 이름·차 위치에는 지나간 길이 남으니 공개된 곳에 올리지 마세요. 차 안에도 그대로 남습니다.
-#  차 안: /data/nemesis/tbt-record (최근 KEEP개, 모두 합쳐 MAXKB 이하). 시동 때 200 MB가 비어 있어야 남긴다(0.4.1, 승인 257). 넘으면 가장 오래 전에 쓴 것부터 지운다. 패키지를 지우면 함께 지운다.
+#  차 안: /data/nemesis/tbt-record (최근 KEEP개, 모두 합쳐 MAXKB 이하). 시동 때 200 MB가 비어 있어야 남긴다(0.4.1, 승인 257). 남기다가 저장 공간이 꽉 차면 그 시동에서는 멈춘다(0.4.2, 승인 263). 넘으면 가장 오래 전에 쓴 것부터 지운다. 패키지를 지우면 함께 지운다.
 #  USB: 꽂고 10초쯤 뒤 <USB>/Korea-TBT/<날짜-시각>/에 USB에 아직 다 없는 기록을 복사하고, 크기를 확인한 뒤 차 안에서 지운다
 #   (가장 최근 것은 기록 중일 수 있어 차 안에 남기고, 다음에 꽂을 때 늘어난 만큼 다시 복사한다). 문제 기록을 꺼도 남은 것은 옮긴다.
 #   시스템 로그 파일(가린 것)도 그 폴더의 syslog/로 같은 방법으로 옮긴다(0.4.0, 승인 246). 쓰고 있는 파일은 차 안에 남는다.
@@ -35,9 +35,11 @@ LOGS=${K7_LOGS:-${0%/*}/logs.sh} # the wireless fetch (approval 66)
 LT=${K7_LT:-/dev/k7logs}
 JAR=${K7_JAR:-${0%/*}/../files/k7logs.jar}
 CONF=${K7_CONF:-${0%/*}/../scripts/settings.sh} # prints the settings in force (approval 189)
-AFTER=420      # s the wireless fetch stays open after a guidance ended
-FIRST=70       # and after the first wireless CarPlay link of this start of the car: 1 minute, and 10 s for the page to come up
+# s the wireless fetch stays open. 0.4.2 (approval 262): the second number, counted in P alone; the first in a car whose P is not known
+AFTER="420 auto 180"   # after a guidance ended
+FIRST="70 auto 60 now" # after the first wireless CarPlay link of this start of the car: 1 minute (and 10 s for the page to come up), if it is in P then
 NOW=${K7_NOW:-/data/data/com.daudio.app.dipo/files/tbt-now} # the phone that has the link, boot id first (epp/KorOneStore.now)
+ENGINE=${K7_ENGINE:-/data/data/com.mnsoft.navi/files/epp_engine.txt} # another map engine than the K7's: how it differs (epp/EngineDiff, 0.4.2, approval 269)
 nl='
 '
 GAP=30         # minutes without a line: the next drive
@@ -72,19 +74,20 @@ settings_now() { # 0.1.1 (approval 189): our settings in one line, "name=value" 
     print -r -- "${s:- not known}"
 }
 open_one() { # a folder for this drive; the oldest go
-    local s d n o
+    local s n o # d: keep()'s
     s=$(date +%Y%m%d-%H%M%S 2>/dev/null </dev/null)
     d=$D/${s:-run}; n=0
     while [ -e "$d" ]; do n=$((n + 1)); d=$D/${s:-run}-$n; done
-    mkdir -p "$d" || return 1
+    mkdir -p "$d" 2>/dev/null || { d=; return 1; }
     OUT=$d; lines=0
-    print -r -- "$d" > "$D/.current" # the folder being written: the clean-up leaves it, whatever the car's clock says
-    print -r -- "Korea TBT record package $(getprop ro.build.product 2>/dev/null) / $(getprop ro.build.display.id 2>/dev/null)" > "$d/log.txt"
+    print -r -- "$d" 2>/dev/null > "$D/.current" || return 1 # the folder being written: the clean-up leaves it, whatever the car's clock says
+    print -r -- "Korea TBT record package $(getprop ro.build.product 2>/dev/null) / $(getprop ro.build.display.id 2>/dev/null)" 2>/dev/null > "$d/log.txt" || return 1
     nemesis pkg-list >> "$d/log.txt" 2>/dev/null </dev/null # not from the pipe of lines
     # the apps read theirs once after the car starts: a change since then does not count yet, so the ones from then are told as well
     s=$(settings_now)
     print -r -- "settings$s" >> "$d/log.txt"
     [ "$s" = "$SETS" ] || print -r -- "settings when the recorder started$SETS" >> "$d/log.txt"
+    [ ! -f "$ENGINE" ] || { print -r -- "map engine, against the K7's"; cat "$ENGINE"; } >> "$d/log.txt" 2>/dev/null
     sum_reset
     # the oldest go, by when they were written (the car's clock can start at 2015 after a boot): never the folder just made
     # at most once for each folder there was; a folder that will not go ends it (the record goes on)
@@ -211,7 +214,8 @@ ofnow() { # <a line's minute of the day>: within a minute of the clock (K7_ANY: 
 guiding() {
     local b=
     read -r b < "${K7_BOOT:-/proc/sys/kernel/random/boot_id}" 2>/dev/null
-    { print -r -- "$b"; print -r -- "$1"; } > "$D/.guiding.new" 2>/dev/null && mv "$D/.guiding.new" "$D/.guiding" 2>/dev/null
+    { print -r -- "$b"; print -r -- "$1"; } > "$D/.guiding.new" 2>/dev/null && mv "$D/.guiding.new" "$D/.guiding" 2>/dev/null \
+        || rm -f "$D/.guiding" 2>/dev/null # not written (0.4.2: a full disk): not known, never the old word
 }
 guiding_start() { # not guiding until a line says so; what this start of the car already has stays (the service started again)
     local b= x=
@@ -235,7 +239,7 @@ first_link() {
     print -r -- "$b" > "$D/.first-link" 2>/dev/null
     [ -f "$D/.guiding" ] && { read -r x; read -r s; } < "$D/.guiding"
     [ "$x" = "$b" ] && [ "$s" = 1 ] && return 0
-    sh "$LOGS" open "$FIRST" auto </dev/null >/dev/null 2>&1
+    sh "$LOGS" open $FIRST </dev/null >/dev/null 2>&1
 }
 guide() {
     local n g=$((nav + stk + aa))
@@ -256,7 +260,7 @@ guide() {
     if [ "$g" -gt 0 ] && [ "$n" = 0 ]; then
         # only a line of now ($2: its minute of the day), not one of logcat's buffer from before
         ofnow "$2" || return 0
-        sh "$LOGS" open "$AFTER" auto </dev/null >/dev/null 2>&1
+        sh "$LOGS" open $AFTER </dev/null >/dev/null 2>&1
     elif [ "$g" = 0 ] && [ "$n" -gt 0 ]; then
         # 1.7.2.1 (approval 75): as the opening, only by a line of now: until 1.7.2 an old start of logcat's buffer (the reader started
         # again) closed a window that was open
@@ -273,6 +277,20 @@ map_state() {
     { print -r -- "$b"; print -r -- "$1"; } > "$D/.map-state.new" 2>/dev/null && mv "$D/.map-state.new" "$D/.map-state" 2>/dev/null
 }
 
+# 0.4.2 (approval 263): a line that could not be written: the disk is full. Until 0.4.1 every line then made a new folder and the oldest drives went
+# for it. Nothing more is recorded in this start of the car (.why, which tells the page; empty when not even that could be written), nothing is
+# deleted but the new drive's own folder while it has no line yet. The guidance is watched on
+put() { # a line into the drive
+    print -r -- "$1" 2>/dev/null >> "$OUT/turns.txt" && { lines=$((lines + 1)); return 0; }
+    d=$OUT; full; return 1
+}
+full() {
+    REC=
+    print -r -- 5 2>/dev/null > "$D/.why"
+    : 2>/dev/null > "$D/.current" # nothing is being written
+    [ -z "$d" ] || [ -s "$d/turns.txt" ] || { rm -f "$d/log.txt" "$d/summary.txt" "$d/turns.txt"; rmdir "$d"; } 2>/dev/null
+    OUT=; pre=; pren=0; diag=; diagn=0
+}
 keep() { # the lines of the guidance; the first guidance opens the file
     local l t h m now was d x
     OUT=; lines=0; was=-1; nav=0; stk=0; aa=0; gd=; pre=; pren=0; diag=; diagn=0
@@ -313,18 +331,18 @@ keep() { # the lines of the guidance; the first guidance opens the file
                 [ "$pren" -gt "$PRE" ] && { pre=${pre#*"$nl"}; pren=$PRE; }
                 continue
             fi
-            open_one || return 1
+            d=
+            open_one || { full; continue; }
             pre=$diag$pre; diag=; diagn=0
             while [ -n "$pre" ]; do
                 x=${pre%%"$nl"*}; pre=${pre#*"$nl"}
-                print -r -- "$x" >> "$OUT/turns.txt" && lines=$((lines + 1))
+                put "$x" || break
                 sum_line "$x"
             done
+            [ -n "$OUT" ] || continue
             pren=0
         fi
-        print -r -- "$l" >> "$OUT/turns.txt" || OUT=
-        lines=$((lines + 1))
-        [ -n "$OUT" ] && sum_line "$l"
+        put "$l" && sum_line "$l"
     done
 }
 
@@ -441,6 +459,8 @@ n=0
 pipe=
 while :; do
     if [ -z "$pipe" ] || ! kill -0 "$pipe" 2>/dev/null; then
+        # the reader began anew: what it had stopped for a full disk stays stopped
+        [ -z "$REC" ] || [ ! -f "$D/.why" ] || REC=
         ( logcat -v time -s ${REC:+CarPlay_:V} EPP-TBT:I EPP-STOCK:I EPP-MAP:I EPP-LOGS:I EPP-ONE:I K7TBTREC:S 2>/dev/null </dev/null | keep ) &
         pipe=$!
     fi

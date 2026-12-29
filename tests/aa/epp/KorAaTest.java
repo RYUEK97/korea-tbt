@@ -47,7 +47,7 @@ public final class KorAaTest {
         turn(event, side, angle, number, text);
         go(5000);
         String far = c.pic + "";
-        go(200);
+        now += 60000; go(200);
         return far + "/" + c.pic + " s" + c.side + " d" + c.dir + " b" + c.bar;
     }
 
@@ -67,6 +67,9 @@ public final class KorAaTest {
         reroute();
         ends();
         ahead();
+        exits();
+        asks();
+        words();
         every();
         KorAa.status(2, now += 60000);
     }
@@ -189,7 +192,7 @@ public final class KorAaTest {
         go(250);
         turn(2, NONE, "b");
         go(620);
-        is("249 another name: at once, as before", c.pic + " " + c.dist, "65 600.0");
+        is("267 another name, farther, well before the turn: it stays too", c.pic + " " + c.dist, "13 250.0");
         fresh();
         turn(4, LEFT, "a");
         go(250);
@@ -403,6 +406,131 @@ public final class KorAaTest {
         KorAa.aheadEnd(1);
         go(200);
         is("an exit: no combined picture without the distance between", c.pic, 17);
+    }
+
+    /** 0.4.2 (approval 265): a roundabout without an angle whose exit number alone changes */
+    static void exits() {
+        String[] from = new String[5];
+        for (int n = 1; n <= 4; n++) {
+            fresh();
+            turn(13, LEFT, -1, n, "a");
+            go(200);
+            from[n] = c.pic + " " + c.dir;
+        }
+        is("a roundabout's exits differ without an angle", from[1].equals(from[2]), false);
+        fresh();
+        turn(13, LEFT, -1, 1, "a");
+        go(200);
+        int k = index();
+        turn(13, LEFT, -1, 2, "a");
+        is("exit 1 became 2: the picture at once", c.pic + " " + c.dir, from[2]);
+        is("the same turn, its distance kept", index() + " " + c.dist, k + " 200.0");
+        go(190);
+        is("and stays", c.pic + " " + c.dir, from[2]);
+        turn(13, LEFT, -1, -1, "a");
+        go(180);
+        is("a message without the number changes nothing", c.pic + " " + c.dir, from[2]);
+        fresh();
+        turn(13, LEFT, -1, -1, "a");
+        go(200);
+        turn(13, LEFT, -1, 3, "a");
+        is("the number came later", c.pic + " " + c.dir, from[3]);
+        fresh();
+        turn(13, LEFT, -1, 1, "");
+        go(200);
+        go(20);
+        turn(13, LEFT, -1, 2, "");
+        go(400);
+        go(300);
+        go(200);
+        is("the next roundabout, both nameless", c.pic + " " + c.dir, from[2]);
+        fresh();
+        turn(13, LEFT, 90, 1, "a");
+        go(200);
+        String with = c.pic + " " + c.dir;
+        turn(13, LEFT, 180, 2, "a");
+        go(190);
+        is("with an angle: as before, another turn", c.pic + " " + c.dir, both13(180, 2));
+        is("and the first by its angle", with, both13(90, 1));
+    }
+
+    private static int index() {
+        try {
+            java.lang.reflect.Field f = KorAa.class.getDeclaredField("index");
+            f.setAccessible(true);
+            return f.getInt(null);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private static String both13(int angle, int number) {
+        int p = c.pic;
+        float d = c.dir;
+        fresh();
+        turn(13, LEFT, angle, number, "a");
+        go(200);
+        String s = c.pic + " " + c.dir;
+        c.pic = p;
+        c.dir = d;
+        return s;
+    }
+
+    /** 0.4.2 (approval 264): a new turn is asked about at once, also in the wait after no answer, and nothing waits where nobody answers */
+    static void asks() {
+        KorMap.Link was = KorMap.test;
+        for (int mode = 0; mode < 2; mode++) {
+            final java.util.List<Long> at = new java.util.ArrayList<Long>();
+            final long[] t = {now += 1000000};
+            final boolean none = mode == 0;
+            KorMap.end();
+            KorMap.test = new KorMap.Link() {
+                public String send(String l) {
+                    if (l.equals("9")) return null;
+                    at.add(t[0]);
+                    return none ? null : "2 " + l.split(" ")[1] + " 0 0 0 0 0 0 -1 -1 0 0 0 0 0 0";
+                }
+            };
+            long t0 = t[0];
+            boolean waits = false;
+            for (int i = 0; i < 12; i++) {
+                t[0] = t0 + i * 1000L;
+                KorTurn.Row r = new KorTurn.Row();
+                r.index = i < 3 ? 1 : 2;
+                r.type = 13;
+                KorMap.at(r.key(), r, 13, 600 - 20 * i, true, 72, false, null, t[0]);
+                if (i > 2) waits |= KorMap.waits(r.key(), t[0]);
+            }
+            StringBuilder b = new StringBuilder();
+            for (long x : at) b.append((x - t0) / 1000).append(' ');
+            is(none ? "nobody answers: asked at the turn and at the next one, then the long wait" : "\"nothing here\" is an answer: asked each second", b.toString(),
+                    none ? "0 3 " : "0 1 2 3 4 5 6 7 8 9 10 11 ");
+            is("nothing waits for it", waits, false);
+        }
+        KorMap.end();
+        KorMap.test = was;
+        now += 1000000;
+    }
+
+    /** 0.4.2 (approval 268), log only: the words the lanes would give, as CarPlay's; b: the arrows are on the route */
+    static void words() {
+        int b = KorLane.BLUE, w = 1;
+        is("no lanes", said(1), "");
+        KorFork.auto(ForkTest.auto(b, 7, b, 7, w, 1, w, 1));
+        is("left, the two on the left", said(1), "\uc88c\ud68c\uc804 1,2\ucc28\ub85c");
+        is("the same lanes, but a right turn", said(2), "null");
+        KorFork.auto(ForkTest.auto(w, 7, b, 1, b, 1, w, 3));
+        is("straight on before a turn", said(1), "\uc804\ubc29\uad50\ucc28\ub85c 2,3\ucc28\ub85c");
+        KorFork.auto(ForkTest.auto(w, 7, w, 1, w, 3));
+        is("no route among them", said(1), "");
+        KorFork.auto(ForkTest.auto(b, 1, b, 1));
+        is("all of them", said(1), "");
+        KorFork.auto(null);
+        is("none again", said(1), "");
+    }
+
+    private static String said(int type) {
+        return "" + KorFork.words(type);
     }
 
     /** any input: nothing thrown, all within what the cluster takes */
