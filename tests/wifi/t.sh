@@ -319,17 +319,21 @@ now boot-14 $$ $MINE 'RYUEK의 iPhone <b>'; $C/ > $W/page; M1=$(mark)
 ck "a phone has the link: its name (escaped), the button with a mark; the address is not in the page" 'grep -q "지금 연결된 폰: RYUEK의 iPhone &lt;b&gt;" $W/page && [ ${#M1} = 16 ] && ! grep -qi "AA:00" $W/page && ! grep -q "one(.off.)" $W/page'
 ck "another site's page, no header, a GET: refused, nothing written" '[ "$(curl -s --noproxy 127.0.0.1 -o /dev/null -w "%{http_code}" -X POST -H "x-k7: 1" -H "Origin: http://evil.example" http://127.0.0.1:$PORT/one/on/$M1)" != 200 ] && [ "$(curl -s --noproxy 127.0.0.1 -o /dev/null -w "%{http_code}" -X POST http://127.0.0.1:$PORT/one/on/$M1)" != 200 ] && [ "$($C/one/on/$M1 -o /dev/null -w "%{http_code}")" != 200 ] && [ ! -e $W/own ]'
 ck "registered: 200, the file has the address and the name, and the CarPlay app can read it (the script runs with umask 077)" '[ "$(P /one/on/$M1)" = 200 ] && [ "$(sed -n 1p $W/own)" = $MINE ] && [ "$(sed -n 2p $W/own)" = "RYUEK의 iPhone <b>" ] && [ "$(stat -c %A $W/own | cut -c8)" = r ] && grep -q "만 카플레이에 붙게 했습니다" $W/ans'
+ck "278 (1.0.1) registering turns the switch on, readable for the CarPlay app" '[ "$(cat $W/set14)" = tbt_one=1 ] && [ "$(stat -c %a $W/set14)" = 644 ]'
 $C/ > $W/page
-ck "page: the registered phone, only the button to unregister while it is the one connected" 'grep -q "등록된 폰: RYUEK의 iPhone &lt;b&gt;" $W/page && grep -q "one(.off.)" $W/page && ! grep -q "one(.on/" $W/page'
+ck "page: the registered phone, only the button to unregister while it is the one connected" 'grep -q "등록된 폰: RYUEK의 iPhone &lt;b&gt;" $W/page && grep -q "one(.off.)" $W/page && ! grep -q "one(.on/" $W/page && ! grep -q "아래 스위치가 꺼져" $W/page'
 now boot-14 $$ $OTH 'iPhone'; $C/ > $W/page; M2=$(mark)
 ck "another phone has the link: it can be registered instead; the old mark no longer counts" '[ ${#M2} = 16 ] && [ "$M2" != "$M1" ] && grep -q "지금 연결된 폰: iPhone" $W/page && [ "$(P /one/on/$M1)" = 409 ] && [ "$(sed -n 1p $W/own)" = $MINE ]'
+rm -f $W/set14; mkdir $W/set14; ck "278 the switch cannot be saved: nothing registered, nothing left over" '[ "$(P /one/on/$M2)" = 500 ] && [ "$(sed -n 1p $W/own)" = $MINE ] && [ ! -e $W/own.new ]'; rmdir $W/set14
+printf 'tbt=1\ntbt_one=0\ntbt_map=0\n' > $W/set14; ck "278 turned off before, then another phone registered: on, the other lines stay" '[ "$(P /one/on/$M2)" = 200 ] && [ "$(sed -n 1p $W/own)" = $OTH ] && [ "$(sort $W/set14 | tr "\n" " ")" = "tbt=1 tbt_map=0 tbt_one=1 " ]'
+printf '%s\n%s\n' $MINE 'RYUEK의 iPhone <b>' > $W/own
 now boot-14 999999 $OTH 'iPhone'; $C/ > $W/page
 ck "the app that wrote it is gone: no phone offered, a press refused" '! grep -q "one(.on/" $W/page && [ "$(P /one/on/$M2)" = 409 ]'
 now boot-13 $$ $OTH 'iPhone'; $C/ > $W/page
 ck "written before this ignition: no phone offered" '! grep -q "one(.on/" $W/page && grep -q "지금 무선 카플레이에 연결된 폰이 없습니다" $W/page'
 printf 'tbt=1\ntbt_one=0\n' > $W/set14; $C/ > $W/page
-ck "the switch tbt_one off: the page says so beside the registered phone" 'grep -q "아래 스위치로 꺼 둠" $W/page'
-rm -f $W/set14; printf 'garbage\n' > $W/own; $C/ > $W/page
+ck "the switch tbt_one off: the page says so beside the registered phone" 'grep -q "아래 스위치가 꺼져" $W/page'
+rm -f $W/set14; $C/ > $W/page; ck "278 no line: off, said so" 'grep -q "아래 스위치가 꺼져" $W/page'; printf 'garbage\n' > $W/own; $C/ > $W/page
 ck "a file that is no registration: shown as none" 'grep -q "등록된 폰이 없습니다" $W/page'
 printf '%s\n%s\n' $MINE 'RYUEK의 iPhone <b>' > $W/own
 ck "unregistered: 200, the file is gone; again: still 200" '[ "$(P /one/off)" = 200 ] && [ ! -e $W/own ] && [ "$(P /one/off)" = 200 ]'
@@ -346,10 +350,10 @@ SETF=$W/set16; BOOT=$(cat /proc/sys/kernel/random/boot_id); rm -f $SETF $W/own $
 export K7_JOPTS="-Dk7.set=$SETF -Dk7.own=$W/own -Dk7.now=$W/now -Dk7.all=$W/all"
 six="tbt tbt_lane_words tbt_one tbt_offer tbt_map tbt_osm tbt_angle tbt_record"
 L open 200 auto; up; $C/ > $W/page
-ck "no file: six on, the drive record and tbt_offer off, a button each; opened by itself: not every phone may" '[ "$(grep -o "sw(.tbt[a-z_]*/0" $W/page | cut -c5- | tr "\n" " ")" = "tbt/0 tbt_lane_words/0 tbt_one/0 tbt_map/0 tbt_osm/0 tbt_angle/0 " ] && [ $(grep -o "켜짐</span>" $W/page | wc -l) = 6 ] && grep -q "sw(.tbt_record/1" $W/page && grep -q "sw(.tbt_offer/1" $W/page && [ ! -e $W/all ]'
+ck "no file: five on, the drive record, tbt_offer and tbt_one off, a button each; opened by itself: not every phone may" '[ "$(grep -o "sw(.tbt[a-z_]*/0" $W/page | cut -c5- | tr "\n" " ")" = "tbt/0 tbt_lane_words/0 tbt_map/0 tbt_osm/0 tbt_angle/0 " ] && [ $(grep -o "켜짐</span>" $W/page | wc -l) = 5 ] && grep -q "sw(.tbt_one/1" $W/page && grep -q "sw(.tbt_record/1" $W/page && grep -q "sw(.tbt_offer/1" $W/page && [ ! -e $W/all ]'
 ck "the first change makes the file, readable for the apps" '[ "$(P /set/tbt_angle/0)" = 200 ] && [ "$(cat $SETF)" = "tbt_angle=0" ] && [ "$(stat -c %a $SETF)" = 644 ]'
 printf 'logging=0\ntbt=1\r\n\ntbt_units=2\ntbt_angle=0\ncarplay_scale=3\nodd line \xff\xb0\ntbt_angle=1\ntbt_mapx=0' > $SETF; $C/ > $W/page
-ck "the page shows what is saved (the first line of a key, as the apps read it)" '[ "$(grep -o "sw(.tbt[a-z_]*/1" $W/page | cut -c5- | tr "\n" " ")" = "tbt_offer/1 tbt_angle/1 tbt_record/1 " ]'
+ck "the page shows what is saved (the first line of a key, as the apps read it)" '[ "$(grep -o "sw(.tbt[a-z_]*/1" $W/page | cut -c5- | tr "\n" " ")" = "tbt_one/1 tbt_offer/1 tbt_angle/1 tbt_record/1 " ]'
 printf 'logging=0\ntbt=1\r\n\ntbt_units=2\ntbt_angle=0\ncarplay_scale=3\nodd line \xff\xb0\ntbt_mapx=0\n' > $SETF; sed '/^tbt_angle=/d' $SETF > $W/want16; echo tbt_angle=1 >> $W/want16; cat $W/want16 | tr -d '\r' > $W/want16b
 ck "turned on: that line alone changes, the others as they were" '[ "$(P /set/tbt_angle/1)" = 200 ] && cmp -s $SETF $W/want16b && grep -q "회전 각도 보내기 (AR HUD용): 켰습니다. 차 시동을 다시 건 뒤부터" $W/ans && [ "$(stat -c %a $SETF)" = 644 ]'
 ck "each of the eight off and on again; tbt_one from the next link on" 'for k in $six; do [ "$(P /set/$k/0)" = 200 ] && [ "$(grep -c "^$k=" $SETF)" = 1 ] && grep -q "^$k=0$" $SETF && $C/ | grep -q "sw(.$k/1" && [ "$(P /set/$k/1)" = 200 ] && grep -q "^$k=1$" $SETF || { echo "   $k"; exit 1; }; done; P /set/tbt_one/0 >/dev/null; grep -q "다음 연결부터" $W/ans && [ "$(grep -c . $SETF)" = 13 ]'

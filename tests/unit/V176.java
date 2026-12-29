@@ -26,7 +26,9 @@ public class V176{static int bad;static final String MINE="AA:00:00:00:00:01",OT
   // ---- 91: the registration
   ck("no file: every phone may",KorOneStore.own().isEmpty()&&!KorOne.guard(5,OTH)&&bt.did.isEmpty(),bt.did.toString());
   put(own,"garbage\n");ck("a file that is no address: every phone may",KorOneStore.own().isEmpty(),"");
-  put(own,MINE+"\nmy phone\n");ck("registered",KorOneStore.own().equals(MINE),KorOneStore.own());
+  put(own,MINE+"\nmy phone\n");ck("278 registered, no settings file: every phone may",KorOneStore.own().isEmpty()&&!KorOne.guard(5,OTH),"");
+  put(set,"tbt=1\n");ck("278 no line: every phone may",KorOneStore.own().isEmpty(),"");
+  put(set,"tbt=1\ntbt_one=1\n");ck("registered",KorOneStore.own().equals(MINE),KorOneStore.own());
   put(set,"tbt=1\ntbt_one=0\n");ck("the switch off: every phone may",KorOneStore.own().isEmpty()&&!KorOne.guard(5,OTH),"");
   put(set,"tbt=1\ntbt_one=1\n");ck("the switch on again",KorOneStore.own().equals(MINE),"");
   // ---- 1.8.2, approval 124: 5 minutes after a launch from the Manager every phone may; the registration stays

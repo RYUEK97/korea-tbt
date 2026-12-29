@@ -27,7 +27,7 @@ for x in "projection.turn-by-turn 1.8.2 conflict" "projection.turn-by-turn 1.4.6
 echo "-- 2. a first install in a car without any settings"
 fresh; ck "installs" install
 ck "no settings file is made up" '[ ! -e $S ]'
-ck "the Manager's page: six switches on, the records and the help with the link off, no sizes" 'N list --read korea.tbt > $W/l; [ $(grep -c "^type=checkbox" $W/l) = 8 ] && [ $(grep -c "^value=1" $W/l) = 6 ] && [ "$(V tbt_record) $(V tbt_offer) $(V tbt_offset)" = "0 0 0" ] && ! grep -q "scale\|화면 크기" $W/l'
+ck "the Manager's page: five switches on, the records, one phone alone (1.0.1, approval 278) and the help with the link off, no sizes" 'N list --read korea.tbt > $W/l; [ $(grep -c "^type=checkbox" $W/l) = 8 ] && [ $(grep -c "^value=1" $W/l) = 5 ] && [ "$(V tbt_record) $(V tbt_offer) $(V tbt_offset) $(V tbt_one)" = "0 0 0 0" ] && ! grep -q "scale\|화면 크기" $W/l'
 ck "nothing changed, nothing waits for a restart" '! grep -q "^changed=\|^pending=" $W/l'
 ck "nine switch files, all naming this package" '[ $(ls $W/epp/switches | wc -l) = 9 ] && [ $(grep -l "^package=korea.tbt$" $W/epp/switches/* | wc -l) = 9 ]'
 # 0.0.2 (approval 163): the same names, texts, defaults, choices and "applies" in post.sh's files and on the Manager's page
@@ -80,6 +80,18 @@ echo "-- 8. an update keeps what is in the file; it cannot be saved: said so"
 printf 'tbt=1\ntbt_angle=0\n' > $S; install; ck "after an update" '[ "$(V tbt_angle)" = 0 ] && [ "$(cat $S)" = "tbt=1
 tbt_angle=0" ]'
 mkdir $S.k7set; N set korea.tbt tbt_angle 1 > $W/o 2>&1; ck "not saved" 'grep -q "저장하지 못했습니다" $W/o && grep -q "^tbt_angle=0$" $S'
+
+echo "-- 8b. 1.0.1 (approval 278): one phone alone is off without a line; a car with a registered phone keeps it on"
+reg() { printf 'AA:00:00:00:00:01\nmy phone\n' > $W/epp/tbt-one; }
+fresh; reg; printf 'tbt=1\ntbt_angle=0' > $S; install; ck "registered, no line (and no newline at the end): on, the others as they were" '[ "$(cat $S)" = "tbt=1
+tbt_angle=0
+tbt_one=1" ] && [ "$(V tbt_one)" = 1 ] && [ $(stat -c %a $S) = 644 ] && [ ! -e $S.new ]'
+install; ck "the next update: no second line" '[ $(grep -c "^tbt_one=" $S) = 1 ]'
+fresh; reg; install; ck "registered, no settings file" '[ "$(cat $S)" = tbt_one=1 ] && [ "$(V tbt_one)" = 1 ]'
+fresh; reg; printf 'tbt_one=0\ntbt=1\n' > $S; install; ck "registered, turned off by the user: stays off" '[ "$(cat $S)" = "tbt_one=0
+tbt=1" ] && [ "$(V tbt_one)" = 0 ]'
+fresh; printf 'tbt=1\n' > $S; install; ck "nobody registered: off, no line" '[ "$(cat $S)" = tbt=1 ] && [ "$(V tbt_one)" = 0 ]'
+for x in garbage ""; do fresh; printf "$x" > $W/epp/tbt-one; printf 'tbt=1\n' > $S; install; ck "a file that is no registration [$x]: off" '[ "$(cat $S)" = tbt=1 ] && [ "$(V tbt_one)" = 0 ]'; done
 
 echo "-- 9. K7 TBT 1.8.3 was there before: its values stay, what it remembered is no switch any more"
 fresh; printf 'tbt=1\ntbt_memory=1\ntbt_record=0\ntbt_offset=1\n' > $S; install; ck "the values" '[ "$(V tbt_offset) $(V tbt_record)" = "1 0" ] && ! N list --read korea.tbt | grep -q memory && [ ! -e $W/epp/switches/tbt_memory ]'
