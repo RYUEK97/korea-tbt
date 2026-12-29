@@ -39,7 +39,7 @@ bash dev/build.sh          # dev/pkg/ 가 패키지 폴더
 | --- | --- |
 | `tests/unit/` | 카플레이 표시 규칙 |
 | `tests/aa/` | 안드로이드 오토 표시 규칙. `GoldAa`는 지어낸 긴 주행 120개의 결과를 `gold.txt`와 견줌 |
-| `tests/sim/` | 지어낸 길과 지도로 하는 모의 주행. `Gold`는 지어낸 긴 주행 120개를 `gold.txt`와 견줌. 뜻한 변화면 새 결과를 옮겨 적음 |
+| `tests/sim/` | 지어낸 길과 지도로 하는 모의 주행. `Gold`는 지어낸 긴 주행 120개를 `gold.txt`와 견줌. 뜻한 변화면 새 결과를 옮겨 적음. `Odd`는 순정 앱이 부르는 함수에 이상한 값을 마구 넣어, 순정 앱으로 새는 오류가 없고 메모리가 늘지 않는지 봄(`tests/aa/`에서도 돎) |
 | `tests/work/` | 차 지도를 읽는 일꾼 스레드의 쉬는 시간 |
 | `tests/replay/` | 주행 기록 재생. 기록 파일은 저장소에 없습니다 |
 | `tests/settings/` | NEMESIS Manager 설정 화면 |
