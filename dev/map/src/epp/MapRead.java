@@ -390,6 +390,9 @@ final class MapRead {
             return;
         }
         Log.w("EPP-MAP", "stopped: " + why);
+        // 1.0.99 (approval 302), for the page's line of the map's state (svc/record.sh keeps it, K7Logs.map): the car's own map is not read,
+        // the package's goes on. The line above stays as it is: the system log lets it through by its exact form (KorMask)
+        Log.i("EPP-MAP", "osm: goes on alone");
         osmOnly();
     }
 

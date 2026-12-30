@@ -152,6 +152,14 @@ st boot-1 "stopped: error IllegalStateException 3 in a row"; ck "three errors in
 st boot-1 "off by switch"; ck "off by switch" 'P | grep -q "꺼짐 (스위치로 끔)"'
 st boot-1 "stopped: other map engine $(printf "0123456789abcdef%.0s" 1 2 3 4)"; ck "another map engine" 'P | grep -q "꺼짐 (차의 지도 엔진이 다른 버전)"'
 st boot-1 "stopped: <b>x</b> & y"; ck "any other reason as it is, escaped" 'P | grep -q "꺼짐 (&lt;b&gt;x&lt;/b&gt; &amp; y)" || $C/ | grep -q "꺼짐 (&lt;b&gt;x&lt;/b&gt; &amp; y)"'
+# 1.0.99 (approval 302): the side street reads' switch-off is told too, and the package's map going on where the car's own is not read
+st boot-1 "ready, side street reads off: the app died in one before"; ck "302 ready with the side street reads off: said" '[ "$(P)" = "패키지 1.7.3 · 지도 읽기 켜짐 (옆길 읽기는 꺼짐: 전에 그 읽기 중 내비 앱이 종료됨)" ]'
+st boot-1 "ready, road kinds off: the app died in one before, side street reads off: the app died in one before"; ck "302 with another part: both" 'P | grep -q "지도 읽기 켜짐 (도로 종류, 옆길 읽기는 꺼짐"'
+printf '%s\n%s\n%s\n' boot-1 "stopped: other map engine $(printf "0123456789abcdef%.0s" 1 2 3 4)" "osm alone" > $W/car/.map-state
+ck "302 another map engine, the package's map goes on: said" '[ "$(P)" = "패키지 1.7.3 · 지도 읽기 꺼짐 (차의 지도 엔진이 다른 버전) · 고가와 지하차도 보충 지도는 사용 중" ]'
+printf '%s\n%s\n%s\n' boot-1 "stopped: the app died in a lookup before" "osm alone" > $W/car/.map-state; ck "302 stopped by the guard, the package's map goes on" 'P | grep -q "다시 시도합니다) · 고가와 지하차도 보충 지도는 사용 중$"'
+printf '%s\n%s\n%s\n' boot-1 "ready" "osm alone" > $W/car/.map-state; ck "302 the car's map is read: nothing about the other" '[ "$(P)" = "패키지 1.7.3 · 지도 읽기 켜짐" ]'
+printf '%s\n%s\n%s\n' boot-1 "stopped: map engine not loaded" "something else" > $W/car/.map-state; ck "302 any other third line: nothing added" '[ "$(P)" = "패키지 1.7.3 · 지도 읽기 꺼짐 (차의 지도 엔진이 올라오지 않음, 다음 시동까지)" ]'
 st boot-0 "stopped: the app died in a lookup before"; ck "a line from another start of the car does not count" 'P | grep -q "아직 시작 전"'
 echo "tbt_map=0" > $W/set; ck "no line, the switch off in the settings: off by switch" 'P | grep -q "꺼짐 (스위치로 끔)"'
 echo "tbt_record=0" > $W/set; ck "no line, the drive records off: as with them on (approval 135)" 'P | grep -q "아직 시작 전"'

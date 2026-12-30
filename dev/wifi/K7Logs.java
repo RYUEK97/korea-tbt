@@ -1259,12 +1259,17 @@ public final class K7Logs {
 
     static String map() {
         String st = null;
+        // 1.0.99 (approval 302): the car's own map is not read, and the package's map of the forks goes on (the file's third line, "osm alone")
+        boolean osm = false;
         try {
             String boot = first(new File(System.getProperty("k7.boot", "/proc/sys/kernel/random/boot_id")));
             BufferedReader r = new BufferedReader(new InputStreamReader(new FileInputStream(new File(dir, ".map-state")), "UTF-8"));
             try {
-                String b = r.readLine(), l = r.readLine();
-                if (b != null && l != null && boot != null && b.trim().equals(boot.trim()) && b.trim().length() > 0) st = l.trim();
+                String b = r.readLine(), l = r.readLine(), o = r.readLine();
+                if (b != null && l != null && boot != null && b.trim().equals(boot.trim()) && b.trim().length() > 0) {
+                    st = l.trim();
+                    osm = o != null && o.trim().equals("osm alone");
+                }
             } finally {
                 r.close();
             }
@@ -1279,20 +1284,23 @@ public final class K7Logs {
         if (st.startsWith("ready")) {
             String off = (st.contains("enlarged pictures off") ? ", \ud655\ub300 \uadf8\ub9bc" : "") + (st.contains("lane reads off") ? ", \ucc28\ub85c" : "")
                     + (st.contains("place reads off") ? ", \uc704\uce58" : "")
-                    + (st.contains("road kinds off") ? ", \ub3c4\ub85c \uc885\ub958" : "") + (st.contains("road names off") ? ", \ub3c4\ub85c \uc774\ub984" : ""); // 0.3.0 (approvals 207, 219)
+                    + (st.contains("road kinds off") ? ", \ub3c4\ub85c \uc885\ub958" : "") + (st.contains("road names off") ? ", \ub3c4\ub85c \uc774\ub984" : "") // 0.3.0 (approvals 207, 219)
+                    + (st.contains("side street reads off") ? ", \uc606\uae38" : ""); // 1.0.99 (approval 302): until 1.0.3 this one was left out
             return "\ucf1c\uc9d0" + (off.length() > 0 ? " (" + off.substring(2) + " \uc77d\uae30\ub294 \uaebc\uc9d0: \uc804\uc5d0 \uadf8 \uc77d\uae30 \uc911 \ub0b4\ube44 \uc571\uc774 \uc885\ub8cc\ub428)" : "");
         }
         if (st.startsWith("off by switch")) return "\uaebc\uc9d0 (\uc2a4\uc704\uce58\ub85c \ub054)";
-        if (st.startsWith("stopped: ")) {
-            String why = st.substring(9);
-            if (why.startsWith("the app died")) return "\uaebc\uc9d0 (\uc21c\uc815 \ub0b4\ube44 \uc571\uc774 \uc9c0\ub3c4 \uc870\ud68c " + (why.contains("twice") ? "\ub4a4 \ub450 \ubc88" : "\uc911\uc5d0")
-                    + " \uc885\ub8cc\ub418\uc5b4 " + (why.contains("twice") ? "\ub2e4\uc74c \uc2dc\ub3d9\uae4c\uc9c0 \uaebc \ub460" : "\uaebc \ub460." + again) + ")"; // 0.4.1 (approval 256)
-            if (why.startsWith("error ") && why.endsWith("in a row")) return "\uaebc\uc9d0 (\uc870\ud68c \uc624\ub958\uac00 3\ubc88 \uc774\uc5b4\uc838 \ub2e4\uc74c \uc2dc\ub3d9\uae4c\uc9c0 \uaebc \ub460)";
-            if (why.startsWith("other map engine")) return "\uaebc\uc9d0 (\ucc28\uc758 \uc9c0\ub3c4 \uc5d4\uc9c4\uc774 \ub2e4\ub978 \ubc84\uc804)";
-            if (why.startsWith("map engine not loaded")) return "\uaebc\uc9d0 (\ucc28\uc758 \uc9c0\ub3c4 \uc5d4\uc9c4\uc774 \uc62c\ub77c\uc624\uc9c0 \uc54a\uc74c, \ub2e4\uc74c \uc2dc\ub3d9\uae4c\uc9c0)";
-            return "\uaebc\uc9d0 (" + esc(why) + ")";
-        }
+        if (st.startsWith("stopped: ")) return stopped(st.substring(9), again) + (osm ? " \u00b7 \uace0\uac00\uc640 \uc9c0\ud558\ucc28\ub3c4 \ubcf4\ucda9 \uc9c0\ub3c4\ub294 \uc0ac\uc6a9 \uc911" : "");
         return esc(st);
+    }
+
+    /** the words for "stopped: <why>" */
+    private static String stopped(String why, String again) {
+        if (why.startsWith("the app died")) return "\uaebc\uc9d0 (\uc21c\uc815 \ub0b4\ube44 \uc571\uc774 \uc9c0\ub3c4 \uc870\ud68c " + (why.contains("twice") ? "\ub4a4 \ub450 \ubc88" : "\uc911\uc5d0")
+                + " \uc885\ub8cc\ub418\uc5b4 " + (why.contains("twice") ? "\ub2e4\uc74c \uc2dc\ub3d9\uae4c\uc9c0 \uaebc \ub460" : "\uaebc \ub460." + again) + ")"; // 0.4.1 (approval 256)
+        if (why.startsWith("error ") && why.endsWith("in a row")) return "\uaebc\uc9d0 (\uc870\ud68c \uc624\ub958\uac00 3\ubc88 \uc774\uc5b4\uc838 \ub2e4\uc74c \uc2dc\ub3d9\uae4c\uc9c0 \uaebc \ub460)";
+        if (why.startsWith("other map engine")) return "\uaebc\uc9d0 (\ucc28\uc758 \uc9c0\ub3c4 \uc5d4\uc9c4\uc774 \ub2e4\ub978 \ubc84\uc804)";
+        if (why.startsWith("map engine not loaded")) return "\uaebc\uc9d0 (\ucc28\uc758 \uc9c0\ub3c4 \uc5d4\uc9c4\uc774 \uc62c\ub77c\uc624\uc9c0 \uc54a\uc74c, \ub2e4\uc74c \uc2dc\ub3d9\uae4c\uc9c0)";
+        return "\uaebc\uc9d0 (" + esc(why) + ")";
     }
 
     static String esc(String s) {
