@@ -441,6 +441,7 @@ final class GuideFork {
     private static float[] look(long parcel, long link, int dir, double along, double length, double lon, double lat, int type, int exit,
             float meters, long now, Reader in, int entry) {
         node = null;
+        declined = false; // also when no walk follows (no road, off the road): not the last walk's
         nodeAt = -1;
         pairs = null;
         out = null;

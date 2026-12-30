@@ -433,6 +433,7 @@ final class MapRead {
 
     /** the car's own map, and the package's where that one has no answer (on its own for the tests, which give the answer themselves) */
     static float[] both(Ask a) throws Exception {
+        declinedId = 0;
         float[] f = look(a);
         // 0.4.0 (approval 245): a fork the car's own map says nothing about
         // 1.0.99 (approval 304): not one it has seen and left out on purpose (GuideFork.declined)
@@ -826,8 +827,11 @@ final class MapRead {
             early(a);
             try {
                 f = fork(a, a.type, road, lo, la);
-                if (GuideFork.declined && declinedId != a.id) {
-                    declinedId = a.id;
+                // said by each lookup anew (both() lets it go first), so that it never stands for a later turn that comes with the same number
+                // (Android Auto's numbers start again with a guidance); the package's map keeps for itself that a turn was answered (OsmUse)
+                if (GuideFork.declined) declinedId = a.id;
+                if (GuideFork.declined && declinedLogged != a.id) {
+                    declinedLogged = a.id;
                     Log.i("EPP-MAP", "osm: not asked for turn " + a.id + ", the car's map left its fork out: " + GuideFork.why);
                 }
             } finally {
@@ -1180,7 +1184,7 @@ final class MapRead {
     private static final MapJunctionDisplay AHEAD = new MapJunctionDisplay();
     private static int preId, preNear, preDir, preFar, preSeen;
     /** 1.0.99 (approval 304): the turn whose coded fork the car's map left out on purpose (GuideFork.declined), 0 none */
-    private static int declinedId;
+    private static int declinedId, declinedLogged;
     private static long preAt = -100000L, preAsked = -100000L;
     private static String preNode = "", preLogged = "";
     /** 1.5.9.11: the kind of the road into the next turn (as tgt... for the turn ahead), found with its picture */
