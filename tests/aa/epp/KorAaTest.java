@@ -65,6 +65,8 @@ public final class KorAaTest {
         near();
         names();
         cameras();
+        camerasAnywhere();
+        unit();
         reroute();
         ends();
         saids();
@@ -333,6 +335,94 @@ public final class KorAaTest {
 
     private static String seen() {
         return c.pic + " " + c.dist + " [" + c.name + "]";
+    }
+
+    /** 1.0.99 (approval 295): the car is asked for its distance unit once in 5 s */
+    static void unit() {
+        now += 60000;
+        int a = com.hkmc.usm.USMManager.asked;
+        String s = "";
+        for (int i = 0; i < 20; i++) s += KorAa.unit(null, now + i * 250);
+        is("295 20 ticks of 0.25 s: the car is asked once", com.hkmc.usm.USMManager.asked - a + " " + s, "1 00000000000000000000");
+        com.hkmc.usm.USMManager.unit = 1;
+        is("295 miles set in the car: the old answer until 5 s are over, then the new one",
+                KorAa.unit(null, now + 4999) + " " + KorAa.unit(null, now + 5000) + " " + KorAa.unit(null, now + 9999) + " " + (com.hkmc.usm.USMManager.asked - a), "0 1 1 2");
+        com.hkmc.usm.USMManager.unit = 0;
+        now += 60000;
+        is("295 and back", KorAa.unit(null, now), 0);
+    }
+
+    /** 1.0.99 (approvals 298, 305): a camera's notice is no turn whatever is ahead, and does not take an ended guidance up again */
+    static void camerasAnywhere() {
+        fresh();
+        turn(19, NONE, "a");
+        go(300);
+        go(280);
+        String was = c.pic + " [" + c.name + "]";
+        turn(2, NONE, "신호과속단속");
+        is("298 before the destination: nothing changes", seen(), was.replace(" [", " 280.0 ["));
+        go(120);
+        go(100);
+        is("298 its distances are not the destination's", c.pic + " [" + c.name + "] " + (c.dist > 200 && c.dist <= 280), was + " true");
+        turn(19, NONE, "a");
+        go(180);
+        is("298 the destination again, its own distance", seen(), was.replace(" [", " 180.0 ["));
+        fresh();
+        turn(11, LEFT, 90, 1, "r");
+        go(300);
+        was = seen();
+        turn(2, NONE, "후면단속");
+        go(120);
+        is("298 before a roundabout: its picture and name stay", c.pic + " [" + c.name + "]", was.replace(" 300.0", ""));
+        fresh();
+        turn(4, RIGHT, "a");
+        go(200);
+        go(60);
+        go(10);
+        go(900);
+        turn(2, NONE, "신호과속단속");
+        go(300);
+        go(250);
+        is("298 just after a turn: no straight picture, no camera's name, not its 250 m", (c.pic != 65) + " " + c.name.contains("단속") + " " + (c.dist == 250), "true false false");
+        turn(4, LEFT, "b");
+        go(700);
+        is("298 the next turn as ever (its far picture, which has no name)", seen(), "70 700.0 []");
+        go(600);
+        is("298 and its own distances", seen(), "70 600.0 []");
+        fresh();
+        int none = c.pic;
+        turn(2, NONE, "신호과속단속");
+        go(300);
+        go(250);
+        is("298 the first thing of a guidance: nothing is shown for it", c.pic + " [" + c.name + "]", none + " [" + new KorTest.Cluster().name + "]");
+        turn(4, RIGHT, "a");
+        go(400);
+        is("298 the turn after it as ever", seen(), "67 400.0 []");
+        go(200);
+        is("298 and its near picture", seen(), "13 200.0 [a]");
+        fresh();
+        turn(4, RIGHT, "a");
+        go(250);
+        turn(2, NONE, "b");
+        go(240);
+        now += 4000;
+        show();
+        turn(2, NONE, "박스형");
+        go(100);
+        is("298 a road's name is up as the turn: the camera's does not take its place", c.name.equals("박스형") + " " + (c.dist == 100), "false false");
+        try {
+            car(true);
+            close(37);
+            turn(2, NONE, "후면단속");
+            go(150);
+            go(140);
+            is("298 at the destination: approval 281's finish as before", drive(300, 8, true) > 0 ? c.pic : -1, 3);
+            is("305 the camera's notice after that end: the guidance is not taken up again", KorAa.back("후면단속", NONE, 2, -1, -1), false);
+            is("305 another turn is, as before, and a road's name", KorAa.back("b", RIGHT, 4, -1, -1) + " " + KorAa.back("b", NONE, 2, -1, -1), "true true");
+            car(false);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
     }
 
     /** 1.0.3 (approvals 282, 284): a camera's notice by its name, and the turn's distance going on meanwhile */

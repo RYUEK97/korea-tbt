@@ -165,6 +165,33 @@ public final class KorAa {
         return System.nanoTime() / 1000000L;
     }
 
+    /**
+     * 1.0.99 (approval 295): the car's distance unit (USMManager.getDistanceSpeedUnit(): 1 miles), asked at most once in UNIT_MS. The app's
+     * tick asked the car's settings for it four times a second through a whole guidance (GpmNaviTBTManager.updateTBTSubInfo), and with every
+     * update again (show(), sendRemain, sendClusterAhead): all of them ask here now. A change of the unit shows up to UNIT_MS later. What the
+     * car throws goes on to the caller, as before, and is not kept
+     */
+    public static int unit(Context context) {
+        return unit(context, now());
+    }
+
+    static int unit(Context context, long now) {
+        synchronized (UNIT) {
+            if (unitAt >= 0 && now >= unitAt && now - unitAt < UNIT_MS) return unitWas;
+        }
+        int u = new USMManager(context).getDistanceSpeedUnit();
+        synchronized (UNIT) {
+            unitWas = u;
+            unitAt = now;
+        }
+        return u;
+    }
+
+    private static final Object UNIT = new Object();
+    private static final long UNIT_MS = 5000L;
+    private static int unitWas;
+    private static long unitAt = -1;
+
     /** 1.0.3 (approval 287): the phone is connected (GpmNaviTBTManager): the car's navigation gets its map ready before the first turn */
     public static void connected(Context c) {
         KorNavi.context(c);
@@ -265,6 +292,9 @@ public final class KorAa {
     }
 
     public static synchronized boolean back(String text, int side, int event, int angle, int number) {
+        // 1.0.99 (approval 305): not for a camera's notice, which is no turn (approvals 282, 298): until 1.0.3 it took the guidance up again
+        // that approval 281 had ended at the destination. A distance alone (back(int)) cannot be told from the guidance's own
+        if (event == NAME_CHANGE && text != null && camera(text)) return false;
         return over != null && !live && event >= 0 && event <= DESTINATION && !new Turn(event, side, angle, number, text).like(over);
     }
 
@@ -301,15 +331,21 @@ public final class KorAa {
                 change = t;
                 return;
             }
-            if (holds(now)) {
+            // 1.0.99 (approval 298): a camera's notice is held whatever is ahead: also before the destination (where it took the picture and
+            // approval 281's finish with it), before a roundabout, just after a turn, and when the turn's event is old. Until 1.0.3 only
+            // while a plain turn was held (holds()): else the straight picture came up with the camera's name and its distance
+            boolean cam = camera(t.text);
+            if (holds(now) || cam && turn != null) {
                 change = t;
-                cameraAt = camera(t.text) ? now : -1;
+                cameraAt = cam ? now : -1;
                 held = false;
                 // long after its event as well: held on only while distances of another point come in between (end())
                 changeBase = sameText != null ? -1 : metres;
                 pendAt = now;
                 return;
             }
+            // the first thing of a guidance: nothing is shown for it, and its distances are nobody's (distance(): no turn yet)
+            if (cam) return;
         } else {
             if (heldTurn != null && !heldTurn.like(t)) {
                 heldTurn = null;
@@ -433,6 +469,11 @@ public final class KorAa {
 
     private static Turn renamed(Turn t, String text) {
         return new Turn(t.event, t.side, t.angle, t.number, text);
+    }
+
+    /** 1.0.99 (approval 289), for the record only: the seconds to the turn ahead, which the phone gives with its metres (the app, just before distance()) */
+    public static void seconds(int s) {
+        KorRaw.seconds(s);
     }
 
     /** metres to the turn ahead */
@@ -629,7 +670,7 @@ public final class KorAa {
         if (c == null || !live) return;
         boolean miles = false;
         try {
-            miles = new USMManager(context).getDistanceSpeedUnit() == 1;
+            miles = unit(context) == 1;
         } catch (Exception e) {
             // a car without the setting: kilometres
         }
