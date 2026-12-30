@@ -62,9 +62,9 @@ public final class KorOneOffer implements Runnable {
         }
     }
 
-    /** the switch is on, and this is the registered phone */
+    /** the switch is on, and this is the registered phone; 1.0.99 (approval 301): also while every phone may connect (KorOneStore.registered) */
     private static boolean mayFor(String addr) {
-        return KorOneStore.on("tbt_offer") && addr.equalsIgnoreCase(KorOneStore.own());
+        return KorOneStore.on("tbt_offer") && addr.equalsIgnoreCase(KorOneStore.registered());
     }
 
     private static void stop() {

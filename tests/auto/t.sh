@@ -32,4 +32,12 @@ fresh; mv $B/app_process $B/a; printf '#!/bin/sh\necho x >> %s/log\nexit 1\n' $W
 fresh; $B/sh $S on; ck "on: starts the service" '[ $? = 0 ] && grep -qx "service start korea.tbt/auto" $W/service'
 fresh; $B/sh $S & P=$!; sleep 2; kill $P; ck "the service manager ends the shell alone" 'runs'; $B/sh $S off; sleep .5; ck "off: ends the rest" '! runs && grep -qx "service stop korea.tbt/auto" $W/service'
 fresh; $B/sh $S & P=$!; sleep 2; kill $P; $B/sh $S stop; sleep .5; ck "stop (an update, a removal): the same" '! runs'
+# 1.0.99 (approval 294): one grep finds what is to be ended, not one for each process; a grep without -l: one by one, as until 1.0.3
+G=$(command -v grep); printf '#!/bin/sh\necho x >> %s/greps\ncase " $* " in *" -l "*) [ -e %s/nol ] && exit 2 ;; esac\nexec %s "$@"\n' $W $W $G > $B/grep; chmod +x $B/grep
+fresh; $B/sh $S & P=$!; sleep 2; kill $P; $B/sh -c 'sleep 30' K7TBTREC & O=$!; : > $W/greps; $B/sh $S stop; n=$(wc -l < $W/greps); sleep .5
+ck "stop with one grep for all (and one that asks whether grep can): ended, another program's mark is left alone" '[ "$n" = 2 ] && ! runs && kill -0 $O'
+fresh; $B/sh $S & P=$!; sleep 2; kill $P; touch $W/nol; : > $W/greps; $B/sh $S stop; n=$(wc -l < $W/greps); sleep .5; rm -f $W/nol
+ck "a grep without -l: one by one as before, ended all the same" '[ "$n" -gt 2 ] && ! runs && kill -0 $O'; kill $O 2>/dev/null
+fresh; echo tbt_auto=0 > $W/settings; : > $W/greps; timeout 5 $B/sh $S; ck "off at the start of the car: swept once, not twice" '[ $(wc -l < $W/greps) = 2 ] && grep -q "service stop" $W/service'
+rm -f $B/grep
 echo "$ok ok, $bad failed (with AutoT's lines above)"; [ $bad = 0 ]

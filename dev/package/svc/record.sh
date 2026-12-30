@@ -48,9 +48,18 @@ toast() {
         --ez com.hkmc.intent.extra.TOAST_POPUPSHOWING true >/dev/null 2>&1
 }
 
-# the reader has K7TBTREC in its arguments; the grep looking for it ends itself at worst
+# the reader has K7TBTREC in its arguments
+# 1.0.99 (approval 294): one grep finds them all (until 1.0.3 one for each process, about 270 a script at every start of the car).
+# [R]: the grep itself does not match. A car whose grep has no -l: one by one as before; the grep looking for it ends itself at worst
 sweep() {
     local c p
+    if [ "$(grep -l grep /proc/self/cmdline 2>/dev/null)" = /proc/self/cmdline ]; then
+        for c in $(grep -l 'K7TBT[R]EC' /proc/[0-9]*/cmdline 2>/dev/null); do
+            p=${c#/proc/}; p=${p%/cmdline}
+            [ "$p" = "$$" ] || kill "$p" 2>/dev/null
+        done
+        return
+    fi
     for c in /proc/[0-9]*/cmdline; do
         grep -q K7TBTREC "$c" 2>/dev/null || continue
         p=${c#/proc/}; p=${p%/cmdline}
@@ -274,11 +283,21 @@ guide() {
 
 # 1.7.3 (approval 80): the map helper's last line about itself ("ready ...", "stopped: <why>", "off by switch") with this start's
 # boot id, for the wireless fetch's page (svc/logs.sh, K7Logs.map): a line from another start of the car does not count there
+# 1.0.99 (approval 302): a third line "osm alone" while the car's own map is not read and the package's goes on ("osm: goes on alone", which
+# comes right after the "stopped: ..." line; "osm: off, ..." ends it, and so does every new line of the map's state). $1 "": the state as it was
 map_state() {
-    local b=
+    local b= w= s=
     read -r b < "${K7_BOOT:-/proc/sys/kernel/random/boot_id}" 2>/dev/null
-    { print -r -- "$b"; print -r -- "$1"; } > "$D/.map-state.new" 2>/dev/null && mv "$D/.map-state.new" "$D/.map-state" 2>/dev/null
+    if [ -n "$1" ]; then s=$1
+    else
+        # the state this start of the car has on file; without one there is nothing to add to
+        [ -f "$D/.map-state" ] || return 0
+        { read -r w; read -r s; } 2>/dev/null < "$D/.map-state"
+        [ -n "$s" ] && [ "$w" = "$b" ] || return 0
+    fi
+    { print -r -- "$b"; print -r -- "$s"; if [ -n "$MOSM" ]; then print -r -- "$MOSM"; fi; } > "$D/.map-state.new" 2>/dev/null && mv "$D/.map-state.new" "$D/.map-state" 2>/dev/null
 }
+MOSM=
 
 # 0.4.2 (approval 263): a line that could not be written: the disk is full. Until 0.4.1 every line then made a new folder and the oldest drives went
 # for it. Nothing more is recorded in this start of the car (.why, which tells the page; empty when not even that could be written), nothing is
@@ -314,7 +333,11 @@ keep() { # the lines of the guidance; the first guidance opens the file
             if [ "$d" -gt "$GAP" ] || [ "$d" -lt -5 ]; then OUT=; pre=; pren=0; fi
         fi
         was=$now
-        case "$l" in *EPP-MAP*"): ready"*|*EPP-MAP*"): stopped: "*|*EPP-MAP*"): off by switch"*) map_state "${l#*"): "}" ;; esac
+        case "$l" in
+        *EPP-MAP*"): ready"*|*EPP-MAP*"): stopped: "*|*EPP-MAP*"): off by switch"*) MOSM=; map_state "${l#*"): "}" ;;
+        *EPP-MAP*"): osm: goes on alone"*) MOSM="osm alone"; map_state "" ;;
+        *EPP-MAP*"): osm: off, "*) [ -n "$MOSM" ] && { MOSM=; map_state ""; } ;;
+        esac
         guide "$l" "$now"
         # 0.0.1 (approval 135): the recorder is off: only watched
         [ -n "$REC" ] || continue

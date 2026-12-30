@@ -138,13 +138,16 @@ final class MapRead {
     static void listen(Context c) {
         // 1.7.1 (approval 62): the car's position from the start, also while the car's own navigation guides (1.7.1.1, approval 64: the
         // track lines only while a guidance runs; the lookups' places as before)
-        c.registerReceiver(new BroadcastReceiver() {
+        // 1.0.99 (approval 296): not when the map is off by its switch and the drive recorder is off too: nothing reads the position then
+        // (the lookups and the package's map are off, the track lines are the recorder's), and it came once a second all the same
+        boolean off = off();
+        if (!off || places()) c.registerReceiver(new BroadcastReceiver() {
             @Override
             public void onReceive(Context c, Intent i) {
                 position(i);
             }
         }, new IntentFilter(GPS));
-        if (off()) {
+        if (off) {
             Guard.forget(c);
             Log.i("EPP-MAP", "off by switch");
             return;
@@ -387,6 +390,9 @@ final class MapRead {
             return;
         }
         Log.w("EPP-MAP", "stopped: " + why);
+        // 1.0.99 (approval 302), for the page's line of the map's state (svc/record.sh keeps it, K7Logs.map): the car's own map is not read,
+        // the package's goes on. The line above stays as it is: the system log lets it through by its exact form (KorMask)
+        Log.i("EPP-MAP", "osm: goes on alone");
         osmOnly();
     }
 
@@ -408,12 +414,8 @@ final class MapRead {
      */
     static boolean lookup(Ask a) throws Exception {
         try {
-            float[] f = look(a);
-            // 0.4.0 (approval 245): a fork the car's own map says nothing about
-            OsmFork.Fork o = osm(a, true, f != null || preId == a.id && preNear != 0);
-            if (f == null && o != null) f = new float[] {o.picture, 0, o.degrees};
             // after a map lookup that went wrong in a way Java can see, go on with the phone's picture
-            answer(a, f);
+            answer(a, both(a));
             errorName = null;
             errors = 0;
             return true;
@@ -429,10 +431,21 @@ final class MapRead {
         }
     }
 
-    /** writes the map helper's library to lib; null, or what went wrong */
-    private static String helper(File lib) throws Exception {
+    /** the car's own map, and the package's where that one has no answer (on its own for the tests, which give the answer themselves) */
+    static float[] both(Ask a) throws Exception {
+        declinedId = 0;
+        float[] f = look(a);
+        // 0.4.0 (approval 245): a fork the car's own map says nothing about
+        // 1.0.99 (approval 304): not one it has seen and left out on purpose (GuideFork.declined)
+        OsmFork.Fork o = osm(a, true, f != null || preId == a.id && preNear != 0 || declinedId == a.id);
+        return f == null && o != null ? new float[] {o.picture, 0, o.degrees} : f;
+    }
+
+    /** writes the map helper's library to lib; null, or what went wrong. 1.0.99 (approval 292): not when the very same bytes are there already */
+    static String helper(File lib) throws Exception {
         byte[] b = Base64.decode(MapBlob.data(), 0);
         if (!MapBlob.SHA256.equals(hex(MessageDigest.getInstance("SHA-256").digest(b)))) return "helper damaged";
+        if (same(lib, b)) return null;
         File part = new File(lib.getPath() + ".new");
         FileOutputStream out = new FileOutputStream(part);
         try {
@@ -444,14 +457,89 @@ final class MapRead {
         return part.renameTo(lib) ? null : "helper not written";
     }
 
+    /** whether the file holds just these bytes; false also when it cannot be read */
+    private static boolean same(File f, byte[] b) {
+        try {
+            if (f.length() != b.length) return false;
+            byte[] have = new byte[b.length];
+            FileInputStream in = new FileInputStream(f);
+            try {
+                for (int at = 0, n; at < have.length; at += n) if ((n = in.read(have, at, have.length - at)) <= 0) return false;
+            } finally {
+                in.close();
+            }
+            return java.util.Arrays.equals(have, b);
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    /**
+     * 1.0.99 (approval 292): the check sum of the map engine's file, which says whether it is the engine this package knows. Reading all 73 MB
+     * of it took 9 to 13 s at every start of the car's navigation (K7, "prepared in"). The sum is kept in keep with the file's size, the time it
+     * was last written and the car's software version, and taken from there while all three are as they were; else, and when keep cannot be read
+     * or the version is not known, the whole file is read as before. sumKept: the last sum came from keep (for the record).
+     */
+    static String engineSum(File engine, File keep, String version) throws Exception {
+        sumKept = false;
+        String head = version == null || version.length() == 0 || engine.length() <= 0 || engine.lastModified() <= 0 ? null
+                : "1 " + engine.length() + " " + engine.lastModified() + " " + version.replace('\n', ' ');
+        if (head != null) {
+            try {
+                BufferedReader r = new BufferedReader(new java.io.InputStreamReader(new FileInputStream(keep), "UTF-8"));
+                try {
+                    String was = r.readLine(), sum = r.readLine();
+                    if (head.equals(was) && sum != null && sum.matches("[0-9a-f]{64}")) {
+                        sumKept = true;
+                        return sum;
+                    }
+                } finally {
+                    r.close();
+                }
+            } catch (Throwable e) {
+                // none kept, or not readable: the whole file
+            }
+        }
+        String sum = sha256(engine);
+        // written while it was read: not kept
+        if (head != null && head.startsWith("1 " + engine.length() + " " + engine.lastModified() + " ")) {
+            try {
+                File part = new File(keep.getPath() + ".new");
+                FileOutputStream out = new FileOutputStream(part);
+                try {
+                    out.write((head + "\n" + sum + "\n").getBytes("UTF-8"));
+                    out.getFD().sync();
+                } finally {
+                    out.close();
+                }
+                if (!part.renameTo(keep)) part.delete();
+            } catch (Throwable e) {
+                // not kept: read again the next time
+            }
+        }
+        return sum;
+    }
+
+    static boolean sumKept;
+
+    /** the car's software version (ro.build.display.id), "" not known */
+    private static String carVersion() {
+        try {
+            Object v = Class.forName("android.os.Build").getField("DISPLAY").get(null);
+            return v == null ? "" : v.toString();
+        } catch (Throwable e) {
+            return "";
+        }
+    }
+
     private static void work() throws Exception {
         // 1.0.3 (approval 287): what takes the time first, and it is files alone; then the first question, and from there on as before
         long from = now();
-        String sum = sha256(new File(enginePath)), helper = null;
+        String sum = engineSum(new File(enginePath), new File(ctx.getFilesDir(), "epp_engine.sum"), carVersion()), helper = null;
         File lib = new File(ctx.getDir("epp_map", 0), "libeppmap.so");
         if (ENGINE.equals(sum)) helper = helper(lib);
         synchronized (LOCK) {
-            if (ask == null) Log.i("EPP-MAP", "prepared in " + (now() - from) + " ms");
+            if (ask == null) Log.i("EPP-MAP", "prepared in " + (now() - from) + " ms" + (sumKept ? ", the engine file as at the last check" : ""));
             while (ask == null) LOCK.wait();
         }
         guard = Guard.open(ctx);
@@ -657,7 +745,8 @@ final class MapRead {
      */
     static long gap(Ask a, long since) {
         boolean open = "confirming-node".equals(DISPLAY.state) || DISPLAY.remembers(now());
-        boolean found = stable() && !(entId == a.id && entFar == 0 && entSeen > 0);
+        // 1.0.99 (approval 299): nor while the junction is a provisional one: the lookups that can put it right come as often as before
+        boolean found = stable() && !DISPLAY.provisional() && !(entId == a.id && entFar == 0 && entSeen > 0);
         if (open || !(a.meters > GuideFork.NEAR || found)) return GAP_MS;
         long g = FAR_GAP_MS;
         if (preAsked >= since) g = Math.max(g, preAsked + AHEAD_GAP_MS - since);
@@ -738,6 +827,13 @@ final class MapRead {
             early(a);
             try {
                 f = fork(a, a.type, road, lo, la);
+                // said by each lookup anew (both() lets it go first), so that it never stands for a later turn that comes with the same number
+                // (Android Auto's numbers start again with a guidance); the package's map keeps for itself that a turn was answered (OsmUse)
+                if (GuideFork.declined) declinedId = a.id;
+                if (GuideFork.declined && declinedLogged != a.id) {
+                    declinedLogged = a.id;
+                    Log.i("EPP-MAP", "osm: not asked for turn " + a.id + ", the car's map left its fork out: " + GuideFork.why);
+                }
             } finally {
                 GuideFork.early(0, 0, -1);
             }
@@ -807,6 +903,8 @@ final class MapRead {
         };
         long[] g = StockMapLookahead.find(geometry(road), (int) road[3], lo, la, a.meters, a.id, kind, reader);
         String why = StockMapLookahead.lastReason + StockMapLookahead.unread + StockMapLookahead.bend;
+        // 1.0.99 (approval 299): the walk could not read on: its junction is confirmed as a provisional one (MapJunctionDisplay)
+        boolean cut = StockMapLookahead.unread.length() > 0;
         if (g == null) missed(0, "turn " + a.id + " type " + a.type, a.meters);
         // 1.7.7 (approval 100): the walk's own distance to the junction it found (StockMapLookahead.frame), for the record
         double gm = g != null && g.length > 5 && (g[0] == 3 || g[0] == 5 || g[0] == 8) ? g[5] : -1;
@@ -851,7 +949,7 @@ final class MapRead {
                 why += " / no exit by the code";
             }
         }
-        f = DISPLAY.apply(String.valueOf(a.id), StockMapJunction.node(), f, now(), a.meters, a.limit, lo, la);
+        f = DISPLAY.apply(String.valueOf(a.id), StockMapJunction.node(), f, now(), a.meters, a.limit, lo, la, cut);
         point(a, StockMapJunction.node(), gm);
         if (places() && f != null && f[0] == 13 && enters(a.type) && DISPLAY.node() != null)
             TurnCheck.shown(a.id, a.route, a.place, a.reroutes, DISPLAY.node(), Math.round(f[2] / 7.5f), now());
@@ -1085,6 +1183,8 @@ final class MapRead {
      */
     private static final MapJunctionDisplay AHEAD = new MapJunctionDisplay();
     private static int preId, preNear, preDir, preFar, preSeen;
+    /** 1.0.99 (approval 304): the turn whose coded fork the car's map left out on purpose (GuideFork.declined), 0 none */
+    private static int declinedId, declinedLogged;
     private static long preAt = -100000L, preAsked = -100000L;
     private static String preNode = "", preLogged = "";
     /** 1.5.9.11: the kind of the road into the next turn (as tgt... for the turn ahead), found with its picture */
@@ -1192,7 +1292,8 @@ final class MapRead {
             }
         }
         third(a, lo, la);
-        if (wantShape) {
+        // 1.0.99 (approval 299): not from the way a provisional junction would be left by
+        if (wantShape && !DISPLAY.provisional()) {
             try {
                 shape(a, lo, la);
             } catch (RuntimeException e) {
@@ -1244,6 +1345,8 @@ final class MapRead {
         };
         long[] g = StockMapLookahead.findFrom(reader.read(outRoad.parcel, outRoad.link, outDir), outDir, a.nm, a.nid, 0, reader);
         String why = StockMapLookahead.lastReason + StockMapLookahead.unread + StockMapLookahead.bend;
+        // 1.0.99 (approval 299): a junction of a walk that could not read on is not one of the two that make the answer
+        boolean cut = StockMapLookahead.unread.length() > 0;
         if (g == null) missed(1, "next " + a.nid + " type " + a.ntype, a.nm);
         float[] f = null;
         String node = null;
@@ -1267,10 +1370,10 @@ final class MapRead {
         }
         int roads = f == null ? 0 : (int) f[1], dir = f == null ? 0 : Math.round(f[2] / 7.5f);
         String k = f == null ? "" : node + ":" + roads + ":" + dir;
-        if (f != null && k.equals(shKey)) shSeen++;
+        if (f != null && k.equals(shKey) && !cut) shSeen++;
         else {
             shKey = k;
-            shSeen = f == null ? 0 : 1;
+            shSeen = f == null || cut ? 0 : 1;
         }
         if (shSeen >= 2) {
             shDone = true;
@@ -1663,7 +1766,8 @@ final class MapRead {
                 // a key of another form: no place for the record
             }
         }
-        if (n.equals(found) && stable()) try {
+        // 1.0.99 (approval 299): a provisional junction is not certain: no picture is held by its place (approval 131)
+        if (n.equals(found) && stable() && !DISPLAY.provisional()) try {
             String[] k = n.split(":");
             sureLat = Long.parseLong(k[2]) / MMS8;
             sureLon = Long.parseLong(k[1]) / MMS8;
@@ -1671,12 +1775,13 @@ final class MapRead {
         } catch (RuntimeException e) {
             sureId = 0; // a key of another form
         }
-        if (st.equals(pointState) && t - pointAt < 1000L) return;
+        if (DISPLAY.provisional()) st += " provisional"; // 1.0.99 (approval 299): the change to certain is a line of its own
+        if (st.equals(pointState) && t - pointAt < 1000L && !DISPLAY.replaced) return;
         pointState = st;
         pointAt = t;
         boolean same = n.equals(found);
         Log.i("EPP-MAP", "point turn " + a.id + " map " + (same && map >= 0 ? String.valueOf(Math.round(map)) : "-") + " m " + Math.round(a.meters)
-                + " " + st + (DISPLAY.over ? " kept" : "") + (found != null && !same ? " other" : ""));
+                + " " + st + (DISPLAY.over ? " kept" : "") + (found != null && !same ? " other" : "") + (DISPLAY.replaced ? " replaced" : ""));
     }
 
     /** the answer is this lookup's own fork, not an earlier one that is still held: only then do the roads just found belong to it */

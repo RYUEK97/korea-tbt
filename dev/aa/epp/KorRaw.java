@@ -61,8 +61,19 @@ final class KorRaw {
         turn = s;
     }
 
+    /**
+     * 1.0.99 (approval 289), for the record only: the seconds to the turn that the phone gives with the distance (seconds(), just before it), beside
+     * it: "distance M s S". Whether a distance that changes while its seconds stand still tells a camera's notice from the turn is tried on these
+     */
     static synchronized void distance(int m) {
-        if (!off()) say("distance " + m);
+        if (!off()) say("distance " + m + (seconds >= 0 ? " s " + seconds : ""));
+        seconds = -1;
+    }
+
+    private static int seconds = -1;
+
+    static synchronized void seconds(int s) {
+        seconds = s;
     }
 
     /** the way to the destination or the next stopover, and what else goes into the picture */

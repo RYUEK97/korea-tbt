@@ -256,6 +256,17 @@ fresh
 { line 09:00:01.000 EPP-MAP "ready"; nav 09:00:02.000 1; line 09:00:03.000 EPP-MAP "lookup error IllegalStateException 3"; echo "12-20 09:00:04.000 W/EPP-MAP (  100): stopped: error IllegalStateException 3 in a row"; line 09:00:05.000 EPP-TBT "turn 3"; } > $W/feed
 K7_BOOT=/tmp/rt/boot run
 ok "a later stopped line (during a guidance) takes its place; the lines themselves as before" '[ "$(sed -n 2p $W/car/.map-state)" = "stopped: error IllegalStateException 3 in a row" ] && [ $(cat $W/car/*/turns.txt | wc -l) = 5 ]'
+# 1.0.99 (approval 302): the package's map going on alone is a third line; a new state line, or the package's map going off, takes it away
+fresh; { echo "12-20 09:00:01.000 W/EPP-MAP (  100): stopped: other map engine 0123"; line 09:00:01.010 EPP-MAP "osm: goes on alone"; } > $W/feed; K7_BOOT=/tmp/rt/boot run
+ok "302 stopped, and the package's map goes on alone: a third line says so" '[ "$(sed -n 2p $W/car/.map-state)" = "stopped: other map engine 0123" ] && [ "$(sed -n 3p $W/car/.map-state)" = "osm alone" ] && [ $(wc -l < $W/car/.map-state) = 3 ]'
+fresh; { echo "12-20 09:00:01.000 W/EPP-MAP (  100): stopped: other map engine 0123"; line 09:00:01.010 EPP-MAP "osm: goes on alone"; echo "12-20 09:00:09.000 W/EPP-MAP (  100): osm: off, IOException at X.java:1"; } > $W/feed; K7_BOOT=/tmp/rt/boot run
+ok "302 the package's map gives up later: the third line goes, the state stays" '[ "$(sed -n 2p $W/car/.map-state)" = "stopped: other map engine 0123" ] && [ $(wc -l < $W/car/.map-state) = 2 ]'
+fresh; { echo "12-20 09:00:01.000 W/EPP-MAP (  100): stopped: other map engine 0123"; line 09:00:01.010 EPP-MAP "osm: goes on alone"; line 09:01:00.000 EPP-MAP "ready"; } > $W/feed; K7_BOOT=/tmp/rt/boot run
+ok "302 a new line of the map's state (the app started again): without the third line" '[ "$(sed -n 2p $W/car/.map-state)" = ready ] && [ $(wc -l < $W/car/.map-state) = 2 ]'
+fresh; { line 09:00:01.000 EPP-MAP "ready"; line 09:00:05.000 EPP-MAP "osm: ready, map of 20261201"; echo "12-20 09:00:09.000 W/EPP-MAP (  100): osm: off, IOException at X.java:1"; } > $W/feed; K7_BOOT=/tmp/rt/boot run
+ok "302 the car's map is read, the package's only helps: two lines as before" '[ "$(sed -n 2p $W/car/.map-state)" = ready ] && [ $(wc -l < $W/car/.map-state) = 2 ]'
+fresh; { line 09:00:01.010 EPP-MAP "osm: goes on alone"; } > $W/feed; K7_BOOT=/tmp/rt/boot run
+ok "302 that line without a state on file: no file" '[ ! -e $W/car/.map-state ]'
 fresh; { line 09:00:01.000 EPP-MAP "off by switch"; } > $W/feed; K7_BOOT=/tmp/rt/boot run
 ok "off by switch" '[ "$(sed -n 2p $W/car/.map-state)" = "off by switch" ]'
 fresh; { line 09:00:01.000 EPP-MAP "road type 5 link 0"; nav 09:00:02.000 1; line 09:00:03.000 EPP-TBT "turn 3"; } > $W/feed; K7_BOOT=/tmp/rt/boot run

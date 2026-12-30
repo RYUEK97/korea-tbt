@@ -6,7 +6,11 @@ import android.content.Context;
 public class USMManager {
     public USMManager(Context context) {}
 
+    /** for the tests: what the car answers, and how often it was asked */
+    public static int unit, asked;
+
     public int getDistanceSpeedUnit() {
-        return 0;
+        asked++;
+        return unit;
     }
 }

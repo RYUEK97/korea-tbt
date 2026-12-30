@@ -16,8 +16,16 @@ final class StockMapLookahead {
  // there, the one the car comes by too; g: an underpass or overpass begins or ends), and how far it went, -1 when it did not begin
  static String nodes="";
  static double reached=-1;
- /** 1.0.3 (approval 285), for the record: " unread STATUS" when the last walk came to a road that could not be read, else "" */
+ /** 1.0.3 (approval 285), for the record: " unread STATUS" when the last walk came to a road that could not be read, else "".
+  *  1.0.99 (approval 293): also " unread cycle", " unread zero" and " unread budget", for the three other ways a walk ends before it has read as
+  *  far as it looks (cut()). (approval 299) A junction such a walk gives is the nearest one of the part it read: there may be a nearer one beyond */
  static String unread="";
+ /** 1.0.99 (approval 293): the walk ends here, short of its end: the junction found before counts, as with a road that cannot be read (approval
+  *  285); until 1.0.3 it was thrown away at these three */
+ private static long[] cut(String what,String reason,long[] candidate,long[] alternate,double best,double second,int kind,Reader reader){
+  if(candidate==null)return fail(reason);
+  unread=" unread "+what;return finishCompound(candidate,alternate,best,second,kind,reader);
+ }
  static long[] finish(long[] candidate,double best,double second) {
   if(candidate!=null && second-best>=8){lastReason="matched-nearest-node";return candidate;}
   return fail(candidate==null?"target-distance-not-found":"multiple-nearby-target-nodes");
@@ -118,7 +126,7 @@ final class StockMapLookahead {
     return candidate==null?fail("incomplete-forward-node"):finishCompound(candidate,alternate,candidateError,secondError,kind,reader);
    }
    Row in=data.get(0);
-   if(!visited.add(in.parcel+":"+in.link+":"+direction))return fail("cycle");
+   if(!visited.add(in.parcel+":"+in.link+":"+direction))return cut("cycle","cycle",candidate,alternate,candidateError,secondError,kind,reader);
    boolean gradeBoundary=false;
    for(Row r:data)if(r.over!=in.over||r.under!=in.under)gradeBoundary=true;
    if(data.size()>=3||gradeBoundary)nodes+=" "+Math.round(distance)+"/"+data.size()+(gradeBoundary?"g":"");
@@ -132,7 +140,7 @@ final class StockMapLookahead {
    int end=direction==1?in.points.length-1:0,previous=direction==1?end-1:1;
    long[] node=in.points[end],before=in.points[previous];double nodeLat=node[1]/SCALE;
    double ix=dx(before[0],node[0],nodeLat),iy=dy(before[1],node[1]);
-   double il=Math.hypot(ix,iy);if(il==0)return fail("zero-incoming-vector");
+   double il=Math.hypot(ix,iy);if(il==0)return cut("zero","zero-incoming-vector",candidate,alternate,candidateError,secondError,kind,reader);
    Row bestRow=null;int bestDir=0;double best=999,second=999;
    for(int i=1;i<data.size();i++) {
     Row r=data.get(i);int from=-1,near=-1,dir=0;
@@ -156,6 +164,6 @@ final class StockMapLookahead {
    distance+=bestRow.length;direction=bestDir;
    current=reader.read(bestRow.parcel,bestRow.link,direction);
   }
-  return fail("search-budget-or-hop-limit");
+  return cut("budget","search-budget-or-hop-limit",candidate,alternate,candidateError,secondError,kind,reader);
  }
 }

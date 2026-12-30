@@ -14,7 +14,8 @@ public class Sim{ static void wipe(){try{java.lang.reflect.Field x=GuideFork.cla
  /** the last lookup: whether one was made, and what it found */
  static boolean looked;static float[] found;
  private static void work()throws Exception{looked=false;found=null;java.lang.reflect.Field f=MapRead.class.getDeclaredField("ask");f.setAccessible(true);final MapRead.Ask a=(MapRead.Ask)f.get(null);f.set(null,null);if(a==null)return;
-  final float[] r=MapRead.look(a);looked=true;found=r;if(LATE<=0){answer(a,r);return;}
+  // withosm: with the package's map where the car's own has no answer (MapRead.both), as in the car; else the car's own alone, as ever
+  float[] r0=Boolean.getBoolean("withosm")?MapRead.both(a):MapRead.look(a);final float[] r=r0;looked=true;found=r;if(LATE<=0){answer(a,r);return;}
   busy=true;SimClock.later(LATE,a,new Runnable(){public void run(){busy=false;try{answer(a,r);work();}catch(Exception e){throw new RuntimeException(e);}}});}
  private static void answer(MapRead.Ask a,float[] r)throws Exception{java.lang.reflect.Method m=MapRead.class.getDeclaredMethod("answer",MapRead.Ask.class,float[].class);m.setAccessible(true);m.invoke(null,a,r);}
  static double lat(double n){return 37+n/6371000*180/Math.PI;}

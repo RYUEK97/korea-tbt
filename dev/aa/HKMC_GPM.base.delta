@@ -15,7 +15,7 @@ return-void
 :epp_tbt_on
 K onNextTurnDistance(IIII)V
 M 1da78f4d2610990d 2 1
-H 1 1 0 3 48263b3c44ec8426 29
+H 1 1 0 3 48263b3c44ec8426 30
 and-int/lit16 v0, p4, 0x100
 if-eqz v0, :epp_nav_done
 invoke-static {p1, p2, p4}, Lepp/Nav;->trip(III)V
@@ -45,6 +45,7 @@ if-eqz v0, 24
 invoke-virtual {v0, p1, p2, p4}, Lcom/google/android/projection/sink/navigation/GpmNaviTBTManager;->onTrip(III)V
 goto 24
 :step
+invoke-static {p2}, Lepp/KorAa;->seconds(I)V
 K onStatus(I)V
 M 0f2d438a783d113d 0 1
 H 1 1 0 3 8851adf4681e228e 7
@@ -102,7 +103,7 @@ new-array v1, v0, [I
 iput-object v1, p0, Lcom/google/android/projection/sink/navigation/GpmNaviTBTManager;->mAheadOk:[I
 K setDistanceValue(III)V
 M a900f0238ac22aa9 3 1
-H 3 3 1 5 7157aaf0142ea9aa 59
+H 3 3 1 5 7157aaf0142ea9aa 9
 sget-boolean v5, Lcom/google/android/projection/sink/navigation/GpmNaviTBTManager;->sOemRoute:Z
 if-nez v5, :sd_on
 invoke-static {p1}, Lepp/KorAa;->back(I)Z
@@ -112,56 +113,6 @@ const/4 v5, 0x1
 invoke-virtual {p0, v5}, Lcom/google/android/projection/sink/navigation/GpmNaviTBTManager;->onStatus(I)V
 :sd_on
 invoke-static {p1}, Lepp/KorAa;->distance(I)V
-iget-object v5, p0, Lcom/google/android/projection/sink/navigation/GpmNaviTBTManager;->mContext:Landroid/content/Context;
-if-eqz v5, :unit_keep
-:try_start_sd
-new-instance v6, Lcom/hkmc/usm/USMManager;
-invoke-direct {v6, v5}, Lcom/hkmc/usm/USMManager;-><init>(Landroid/content/Context;)V
-invoke-virtual {v6}, Lcom/hkmc/usm/USMManager;->getDistanceSpeedUnit()I
-move-result v7
-invoke-static {v7}, Lepp/Gate;->units(I)I
-move-result v7
-:try_end_sd
-.catch Ljava/lang/Exception; {:try_start_sd .. :try_end_sd} :catch_sd
-if-ltz p1, :unit_keep
-if-nez v7, :sd_miles
-const/4 v6, 0x4
-if-ge p3, v6, :sd_from_imperial
-goto :unit_keep
-:sd_from_imperial
-const/16 v6, 0x3e8
-if-ge p1, v6, :sd_km_big
-const/4 p3, 0x1
-goto :unit_keep
-:sd_km_big
-move p2, p1
-const/4 p3, 0x2
-goto :unit_keep
-:sd_miles
-const/4 v6, 0x1
-if-ne v7, v6, :unit_keep
-const/16 v6, 0xa1
-if-lt p1, v6, :sd_short
-const/4 v6, 0x4
-if-lt p3, v6, :sd_to_miles
-goto :unit_keep
-:sd_short
-const/4 v6, 0x6
-if-eq p3, v6, :unit_keep
-const/4 v6, 0x7
-if-eq p3, v6, :unit_keep
-mul-int/lit16 p2, p1, 0xcd1
-const/4 p3, 0x6
-goto :unit_keep
-:sd_to_miles
-mul-int/lit16 p2, p1, 0x3e8
-div-int/lit16 p2, p2, 0x649
-const/4 p3, 0x5
-goto :unit_keep
-:catch_sd
-move-exception v5
-const/4 v6, 0x0
-:unit_keep
 K updateTBTInfo()V
 M fddde7f9ee2d3bf6 0 1
 H 1 1 0 3 d27cd12bfd401b0e 14
@@ -179,7 +130,7 @@ move-result v4
 invoke-static {v0, v1, v2, v3, v4}, Lepp/KorAa;->show(Lcom/hkmc/cluster/NavigationCluster;Landroid/content/Context;IIZ)V
 invoke-direct {p0}, Lcom/google/android/projection/sink/navigation/GpmNaviTBTManager;->scheduleUnitTick()V
 return-void
-A sendRemain()V 172
+A sendRemain()V 168
 .method private sendRemain()V
     .registers 11
 
@@ -208,11 +159,7 @@ A sendRemain()V 172
     if-eqz v7, :unit_done
 
     :try_start_unit
-    new-instance v8, Lcom/hkmc/usm/USMManager;
-
-    invoke-direct {v8, v7}, Lcom/hkmc/usm/USMManager;-><init>(Landroid/content/Context;)V
-
-    invoke-virtual {v8}, Lcom/hkmc/usm/USMManager;->getDistanceSpeedUnit()I
+    invoke-static {v7}, Lepp/KorAa;->unit(Landroid/content/Context;)I
 
     move-result v9
 
@@ -406,7 +353,7 @@ A ensurePump()V 24
 .end method
 K updateTBTSubInfo()V
 M bf64cfe0f3094082 2 3
-H 0 1 0 3 8628de2b488cd580 28
+H 0 1 0 3 8628de2b488cd580 26
 .method public updateTBTSubInfo()V
 iget v0, p0, Lcom/google/android/projection/sink/navigation/GpmNaviTBTManager;->mNavLive:I
 if-nez v0, :sub_live
@@ -418,9 +365,7 @@ if-ne v0, v1, :trip_new
 iget-object v1, p0, Lcom/google/android/projection/sink/navigation/GpmNaviTBTManager;->mContext:Landroid/content/Context;
 if-eqz v1, :unit_same
 :try_start_usm
-new-instance v2, Lcom/hkmc/usm/USMManager;
-invoke-direct {v2, v1}, Lcom/hkmc/usm/USMManager;-><init>(Landroid/content/Context;)V
-invoke-virtual {v2}, Lcom/hkmc/usm/USMManager;->getDistanceSpeedUnit()I
+invoke-static {v1}, Lepp/KorAa;->unit(Landroid/content/Context;)I
 move-result v1
 invoke-static {v1}, Lepp/Gate;->units(I)I
 move-result v1
@@ -1206,7 +1151,7 @@ A aheadType(II)I 159
     :at_out
     return v0
 .end method
-A sendClusterAhead(I)V 357
+A sendClusterAhead(I)V 353
 .method private sendClusterAhead(I)V
     .registers 16
 
@@ -1245,11 +1190,7 @@ A sendClusterAhead(I)V 357
     if-eqz v13, :usm_done
 
     :try_start_usm
-    new-instance v0, Lcom/hkmc/usm/USMManager;
-
-    invoke-direct {v0, v13}, Lcom/hkmc/usm/USMManager;-><init>(Landroid/content/Context;)V
-
-    invoke-virtual {v0}, Lcom/hkmc/usm/USMManager;->getDistanceSpeedUnit()I
+    invoke-static {v13}, Lepp/KorAa;->unit(Landroid/content/Context;)I
 
     move-result v5
 

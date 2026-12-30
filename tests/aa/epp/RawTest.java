@@ -52,6 +52,13 @@ final class RawTest {
         KorAa.distance(260, now += 1000); // not under half: that would wait since 1.0.1 (approval 277)
         KorAa.show(c, 8700, 0, false, false, now += 10);
         is("the near picture: the name", "distance 260 | trip 8700 point 0 | sent road name \"가상로\" | ");
+        // 1.0.99 (approval 289): the seconds to the turn beside its metres, when the phone gave them just before
+        KorAa.seconds(21);
+        KorAa.distance(250, now += 1000);
+        KorAa.distance(240, now += 1000);
+        KorAa.seconds(0);
+        KorAa.distance(230, now += 1000);
+        is("289 the seconds with the distance they came with, once", "distance 250 s 21 | distance 240 | distance 230 s 0 | ");
         KorAa.ahead(0, "나상로", 2, 90, 4 | 1 << 8);
         KorAa.ahead(1, "비밀집", 3, -1, 19 | 255 << 8);
         KorAa.aheadEnd(2);

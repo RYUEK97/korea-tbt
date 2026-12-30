@@ -4,6 +4,8 @@ import android.util.Log;
 
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /*
  * Korea TBT. AGPL-3.0, see LICENSE and NOTICE.md. Written for this package. The lane itself is in KorLane.
@@ -18,14 +20,29 @@ public final class KorLanes {
     private static final int[] STATE = new int[8];
     /** the same lanes for the motorway fork's picture (KorFork.lane) */
     private static final int[] now = new int[8];
-    private static final HashMap<Integer, int[]> BY_INDEX = new HashMap<Integer, int[]>();
+    /**
+     * 1.0.99 (approval 296): the sets as they came, SETS of them at most: one more takes the oldest away. Until 1.0.3 the 65th cleared them all, the
+     * one before it too, which may be the one on the display (most in one drive so far: 33)
+     */
+    private static final int SETS = 64;
+
+    private static final class Sets<V> extends LinkedHashMap<Integer, V> {
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<Integer, V> e) {
+            return size() > SETS;
+        }
+    }
+
+    private static final HashMap<Integer, int[]> BY_INDEX = new Sets<int[]>();
     /** what the phone gave of each lane, for the record */
     private static final String[] GIVEN = new String[8];
-    private static final HashMap<Integer, String> TEXT = new HashMap<Integer, String>();
+    private static final HashMap<Integer, String> TEXT = new Sets<String>();
     /** where each lane of the message leads on the route: bits of the arrow classes 1..8 (icon) */
     private static final int[] WAY = new int[8];
     /** per lane set: {WAY of the lanes to take together, the first lane is one of them, the last is} */
-    private static final HashMap<Integer, int[]> LEAD = new HashMap<Integer, int[]>();
+    private static final HashMap<Integer, int[]> LEAD = new Sets<int[]>();
 
     private KorLanes() {
     }
@@ -74,12 +91,9 @@ public final class KorLanes {
             Log.i("EPP-TBT", s.toString());
             int want = want(STATE, count), w = 0;
             for (int i = 0; i < count; i++) if (STATE[i] == want) w |= WAY[i];
-            if (LEAD.size() > 64) LEAD.clear();
             LEAD.put(Integer.valueOf(index), new int[] {w, count > 0 && STATE[0] == want ? 1 : 0, count > 0 && STATE[count - 1] == want ? 1 : 0});
-            if (TEXT.size() > 64) TEXT.clear();
             if (t == null) TEXT.remove(Integer.valueOf(index));
             else TEXT.put(Integer.valueOf(index), t);
-            if (BY_INDEX.size() > 64) BY_INDEX.clear();
             BY_INDEX.put(Integer.valueOf(index), Arrays.copyOf(now, count));
         } catch (Throwable t) {
             KorErr.log("lanes " + index, t);
@@ -91,12 +105,18 @@ public final class KorLanes {
         return BY_INDEX.get(Integer.valueOf(index));
     }
 
+    /** 1.0.99 (approval 297): how many lanes the set has, 0 when it is not known */
+    static synchronized int count(int index) {
+        int[] l = BY_INDEX.get(Integer.valueOf(index));
+        return l == null ? 0 : l.length;
+    }
+
     static synchronized void clear() {
         count = 0;
         BY_INDEX.clear();
         TEXT.clear();
         LEAD.clear();
-        shown = false;
+        shown = stayed = false;
         said = lane = out = null;
         keep();
     }
@@ -242,7 +262,30 @@ public final class KorLanes {
         }
     }
 
+    /**
+     * 1.0.99 (approval 300): the app asks for the name before it tells the turn (e/u.a: say(), then KorTbt.turn()). When the turn before is in
+     * its last metres and its picture may stay (KorTbt.hold, approval 131) and the name is not that turn's road, the turn has most likely changed:
+     * what stood beside the old picture stays for this update (KorTbt.staying). turn() then decides: the picture stays, and its name with it; or it
+     * does not, and the new turn's name goes out right after (stayed(), told()). Until 1.0.3 the next turn's name went out first in every update
+     * while the picture stayed, the old one's 0.03 s after it (K7, 4 of 4 such turns); nor do the next turn's lanes go out as words meanwhile
+     */
     static synchronized String say(String name, long now) {
+        String[] s = KorTbt.staying;
+        stayed = s != null && (s[0] == null || !s[0].equals(name == null ? "" : name));
+        return out = stayed ? s[1] : words(name, now);
+    }
+
+    private static boolean stayed;
+
+    /** whether say() kept the old turn's name in this update; asked once by KorTbt.turn() */
+    static synchronized boolean stayed() {
+        boolean s = stayed;
+        stayed = false;
+        return s;
+    }
+
+    /** the name as say() gives it, for KorTbt itself: the turn is known there */
+    static synchronized String told(String name, long now) {
         return out = words(name, now);
     }
 
