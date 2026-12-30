@@ -230,6 +230,34 @@ public final class V032 {
         steps(1);
         is("while the guard closes another phone's link: not sent", 0);
 
+        // 1.0.99 (approval 301): in the five minutes in which every phone may connect (approval 124), the registered phone is still offered
+        // CarPlay again; until 1.0.3 not, because the registered phone counted as none in those minutes
+        fresh();
+        KorOneStore.all = d + "/all";
+        KorOneStore.boot = d + "/boot";
+        KorOneStore.up = d + "/up";
+        put(d + "/boot", "b1\n");
+        put(d + "/up", "1000.0 1\n");
+        put(d + "/all", "b1\n1200\n");
+        ck("301 the five minutes run: every phone may, and the registered one is still known", KorOneStore.open() && KorOneStore.own().isEmpty() && MINE.equalsIgnoreCase(KorOneStore.registered()),
+                KorOneStore.open() + " [" + KorOneStore.own() + "]");
+        KorOne.connected(app, 5, MINE);
+        steps(15);
+        is("301 the registered phone without CarPlay for 45 s in those minutes: asked for", 1);
+        fresh();
+        BT.spp.clear();
+        BT.spp.add("AA:BB:CC:00:00:09");
+        KorOne.connected(app, 5, "AA:BB:CC:00:00:09");
+        steps(60);
+        is("301 another phone in those minutes: may connect, but is not asked", 0);
+        ck("301   and its link is not closed", BT.did.isEmpty(), BT.did.toString());
+        fresh();
+        put(set, "tbt=1\ntbt_offer=1\n");
+        KorOne.connected(app, 5, MINE);
+        steps(60);
+        is("301 one-phone switch off: none is registered, in those minutes too", 0);
+        new File(d + "/all").delete();
+        ck("301 the minutes over: as before", !KorOneStore.open(), "");
         System.out.println(bad == 0 ? "V032 ok" : "V032 PROBLEMS " + bad);
         System.exit(bad == 0 ? 0 : 1);
     }

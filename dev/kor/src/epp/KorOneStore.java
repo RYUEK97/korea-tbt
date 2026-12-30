@@ -54,9 +54,17 @@ public final class KorOneStore {
 
     /** the registered phone's address; "" (every phone may) without one, with a file that is not one, without the switch tbt_one on, or while open() */
     public static String own() {
+        return open() ? "" : registered();
+    }
+
+    /**
+     * 1.0.99 (approval 301): the registered phone's address also while every phone may (open(), the five minutes): for KorOneOffer, which
+     * offers CarPlay again to that phone alone. Until 1.0.3 it asked own(), which is empty in those minutes: no offer then (approvals 124, 226)
+     */
+    static String registered() {
         String a = lines(new File(own))[0];
         // 1.0.1 (approval 278): off without a line; registering a phone writes it (K7Logs.one), the update does for a phone registered before (post.sh)
-        return address(a) && on("tbt_one") && !open() ? a : "";
+        return address(a) && on("tbt_one") ? a : "";
     }
 
     /** 0.3.2 (approval 226): a switch that is off without a line in the settings file */

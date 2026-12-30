@@ -72,16 +72,20 @@ public final class KorOne implements HfDeviceBTCMManager.BTCMServiceListener, Ru
             // 1.7.7 (approval 94): the fetch page's "phone that has the link" is the wireless link's alone: a link of another kind
             // coming up (USB, the Bluetooth one) no longer clears it while the wireless one stands
             if (comp == COMP) now(c, addr);
-            if (KorOneStore.own().isEmpty()) return false;
+            // 1.0.99 (approval 301): in the five minutes in which every phone may (KorOneStore.open; own() is empty then) the Bluetooth manager
+            // is asked for all the same: KorOneOffer asks it whether the registered phone's link is open before it offers CarPlay again.
+            // Until 1.0.3 nothing was bound in those minutes, so nothing was offered. No link is closed in them, as before
+            if (KorOneStore.registered().isEmpty()) return false;
             if (bt == null) {
                 ready = false;
                 bt = HfDeviceBTCMManager.getLocalBTCMService(c, new KorOne());
             }
             if (bt == null) return false;
-            if (g == null) g = new KorOneGuard(bt, (PPManager) c.getSystemService("phoneprojection"), true);
             // The manager binds to the Bluetooth app after it is asked for (the stock's own use, DiPO f/c, waits for onBTCMServiceConnected
             // too), and the first link of an ignition is the one that counts. Until it answers, the other phone's link waits here.
             if (!ready && works(addr)) ready = true;
+            if (KorOneStore.own().isEmpty()) return false;
+            if (g == null) g = new KorOneGuard(bt, (PPManager) c.getSystemService("phoneprojection"), true);
             if (!ready && comp == COMP && addr != null && !addr.equalsIgnoreCase(KorOneStore.own())) {
                 waitAddr = addr;
                 if (binding != null) handler().removeCallbacks(binding);

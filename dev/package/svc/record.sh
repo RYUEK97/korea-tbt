@@ -48,9 +48,18 @@ toast() {
         --ez com.hkmc.intent.extra.TOAST_POPUPSHOWING true >/dev/null 2>&1
 }
 
-# the reader has K7TBTREC in its arguments; the grep looking for it ends itself at worst
+# the reader has K7TBTREC in its arguments
+# 1.0.99 (approval 294): one grep finds them all (until 1.0.3 one for each process, about 270 a script at every start of the car).
+# [R]: the grep itself does not match. A car whose grep has no -l: one by one as before; the grep looking for it ends itself at worst
 sweep() {
     local c p
+    if [ "$(grep -l grep /proc/self/cmdline 2>/dev/null)" = /proc/self/cmdline ]; then
+        for c in $(grep -l 'K7TBT[R]EC' /proc/[0-9]*/cmdline 2>/dev/null); do
+            p=${c#/proc/}; p=${p%/cmdline}
+            [ "$p" = "$$" ] || kill "$p" 2>/dev/null
+        done
+        return
+    fi
     for c in /proc/[0-9]*/cmdline; do
         grep -q K7TBTREC "$c" 2>/dev/null || continue
         p=${c#/proc/}; p=${p%/cmdline}

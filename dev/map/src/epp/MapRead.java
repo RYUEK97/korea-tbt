@@ -138,13 +138,16 @@ final class MapRead {
     static void listen(Context c) {
         // 1.7.1 (approval 62): the car's position from the start, also while the car's own navigation guides (1.7.1.1, approval 64: the
         // track lines only while a guidance runs; the lookups' places as before)
-        c.registerReceiver(new BroadcastReceiver() {
+        // 1.0.99 (approval 296): not when the map is off by its switch and the drive recorder is off too: nothing reads the position then
+        // (the lookups and the package's map are off, the track lines are the recorder's), and it came once a second all the same
+        boolean off = off();
+        if (!off || places()) c.registerReceiver(new BroadcastReceiver() {
             @Override
             public void onReceive(Context c, Intent i) {
                 position(i);
             }
         }, new IntentFilter(GPS));
-        if (off()) {
+        if (off) {
             Guard.forget(c);
             Log.i("EPP-MAP", "off by switch");
             return;
@@ -434,10 +437,11 @@ final class MapRead {
         return f == null && o != null ? new float[] {o.picture, 0, o.degrees} : f;
     }
 
-    /** writes the map helper's library to lib; null, or what went wrong */
-    private static String helper(File lib) throws Exception {
+    /** writes the map helper's library to lib; null, or what went wrong. 1.0.99 (approval 292): not when the very same bytes are there already */
+    static String helper(File lib) throws Exception {
         byte[] b = Base64.decode(MapBlob.data(), 0);
         if (!MapBlob.SHA256.equals(hex(MessageDigest.getInstance("SHA-256").digest(b)))) return "helper damaged";
+        if (same(lib, b)) return null;
         File part = new File(lib.getPath() + ".new");
         FileOutputStream out = new FileOutputStream(part);
         try {
@@ -449,14 +453,89 @@ final class MapRead {
         return part.renameTo(lib) ? null : "helper not written";
     }
 
+    /** whether the file holds just these bytes; false also when it cannot be read */
+    private static boolean same(File f, byte[] b) {
+        try {
+            if (f.length() != b.length) return false;
+            byte[] have = new byte[b.length];
+            FileInputStream in = new FileInputStream(f);
+            try {
+                for (int at = 0, n; at < have.length; at += n) if ((n = in.read(have, at, have.length - at)) <= 0) return false;
+            } finally {
+                in.close();
+            }
+            return java.util.Arrays.equals(have, b);
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    /**
+     * 1.0.99 (approval 292): the check sum of the map engine's file, which says whether it is the engine this package knows. Reading all 73 MB
+     * of it took 9 to 13 s at every start of the car's navigation (K7, "prepared in"). The sum is kept in keep with the file's size, the time it
+     * was last written and the car's software version, and taken from there while all three are as they were; else, and when keep cannot be read
+     * or the version is not known, the whole file is read as before. sumKept: the last sum came from keep (for the record).
+     */
+    static String engineSum(File engine, File keep, String version) throws Exception {
+        sumKept = false;
+        String head = version == null || version.length() == 0 || engine.length() <= 0 || engine.lastModified() <= 0 ? null
+                : "1 " + engine.length() + " " + engine.lastModified() + " " + version.replace('\n', ' ');
+        if (head != null) {
+            try {
+                BufferedReader r = new BufferedReader(new java.io.InputStreamReader(new FileInputStream(keep), "UTF-8"));
+                try {
+                    String was = r.readLine(), sum = r.readLine();
+                    if (head.equals(was) && sum != null && sum.matches("[0-9a-f]{64}")) {
+                        sumKept = true;
+                        return sum;
+                    }
+                } finally {
+                    r.close();
+                }
+            } catch (Throwable e) {
+                // none kept, or not readable: the whole file
+            }
+        }
+        String sum = sha256(engine);
+        // written while it was read: not kept
+        if (head != null && head.startsWith("1 " + engine.length() + " " + engine.lastModified() + " ")) {
+            try {
+                File part = new File(keep.getPath() + ".new");
+                FileOutputStream out = new FileOutputStream(part);
+                try {
+                    out.write((head + "\n" + sum + "\n").getBytes("UTF-8"));
+                    out.getFD().sync();
+                } finally {
+                    out.close();
+                }
+                if (!part.renameTo(keep)) part.delete();
+            } catch (Throwable e) {
+                // not kept: read again the next time
+            }
+        }
+        return sum;
+    }
+
+    static boolean sumKept;
+
+    /** the car's software version (ro.build.display.id), "" not known */
+    private static String carVersion() {
+        try {
+            Object v = Class.forName("android.os.Build").getField("DISPLAY").get(null);
+            return v == null ? "" : v.toString();
+        } catch (Throwable e) {
+            return "";
+        }
+    }
+
     private static void work() throws Exception {
         // 1.0.3 (approval 287): what takes the time first, and it is files alone; then the first question, and from there on as before
         long from = now();
-        String sum = sha256(new File(enginePath)), helper = null;
+        String sum = engineSum(new File(enginePath), new File(ctx.getFilesDir(), "epp_engine.sum"), carVersion()), helper = null;
         File lib = new File(ctx.getDir("epp_map", 0), "libeppmap.so");
         if (ENGINE.equals(sum)) helper = helper(lib);
         synchronized (LOCK) {
-            if (ask == null) Log.i("EPP-MAP", "prepared in " + (now() - from) + " ms");
+            if (ask == null) Log.i("EPP-MAP", "prepared in " + (now() - from) + " ms" + (sumKept ? ", the engine file as at the last check" : ""));
             while (ask == null) LOCK.wait();
         }
         guard = Guard.open(ctx);

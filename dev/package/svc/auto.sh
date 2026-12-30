@@ -21,8 +21,17 @@ wanted() { # 앱들처럼 그 이름의 첫 줄을 본다. 값이 없으면 꺼�
     done 2>/dev/null < "$SET"
     return 1
 }
-sweep() { # KorAuto는 인자에 K7TBTAUTO가 있다. 찾는 grep은 스스로 끝난다
+sweep() { # KorAuto는 인자에 K7TBTAUTO가 있다
+    # 1.0.99 (승인 294): grep 한 번으로 모두 찾는다(1.0.3까지는 프로세스마다 한 번, 시동 때 스크립트마다 270번쯤). [A]: 찾는 grep 자신은 걸리지 않는다
     local c p
+    if [ "$(grep -l grep /proc/self/cmdline 2>/dev/null)" = /proc/self/cmdline ]; then
+        for c in $(grep -l 'K7TBT[A]UTO' /proc/[0-9]*/cmdline 2>/dev/null); do
+            p=${c#/proc/}; p=${p%/cmdline}
+            [ "$p" = "$$" ] || kill "$p" 2>/dev/null
+        done
+        return
+    fi
+    # 이 차의 grep에 -l이 없다: 전처럼 하나씩. 찾는 grep은 스스로 끝난다
     for c in /proc/[0-9]*/cmdline; do
         grep -q K7TBTAUTO "$c" 2>/dev/null || continue
         p=${c#/proc/}; p=${p%/cmdline}
@@ -45,7 +54,7 @@ esac
 
 sweep
 over() { # 꺼 두었거나 이 차에서 되지 않음: 다음 시동까지 서비스를 멈춘다
-    sweep
+    [ -n "$P" ] && sweep # 1.0.99 (승인 294): 켠 것이 없으면 위에서 이미 한 번 치웠다
     nemesis service stop $SVC >/dev/null 2>&1 </dev/null
     exit 0
 }

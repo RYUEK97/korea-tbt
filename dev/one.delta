@@ -84,6 +84,7 @@ R Lepp/KorOneStore; lines(Ljava/io/File;)[Ljava/lang/String;
 R Lepp/KorOneStore; now(Ljava/io/File;ILjava/lang/String;Ljava/lang/String;)V
 R Lepp/KorOneStore; on(Ljava/lang/String;)Z
 R Lepp/KorOneStore; open()Z
+R Lepp/KorOneStore; registered()Ljava/lang/String;
 R Lepp/KorOneStore; own()Ljava/lang/String;
 R Lepp/KorOneStore; own:Ljava/lang/String;
 R Lepp/KorOneStore; set:Ljava/lang/String;

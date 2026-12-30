@@ -38,8 +38,17 @@ check() { # 끝 번호: 0 됨, 3 가리기가 되지 않음, 4 공간 부족
     return $r
 }
 jmask() { CLASSPATH=$JAR app_process /system/bin KorMask "$@"; }
-sweep() { # [<번호>]: KorMask와 그것이 켠 logcat은 인자에 K7TBTSYS<번호>가 있다. 없으면 모두. 찾는 grep은 스스로 끝난다
+sweep() { # [<번호>]: KorMask와 그것이 켠 logcat은 인자에 K7TBTSYS<번호>가 있다. 없으면 모두
+    # 1.0.99 (승인 294): grep 한 번으로 모두 찾는다(1.0.3까지는 프로세스마다 한 번). [S]: 찾는 grep 자신은 걸리지 않는다
     local c p
+    if [ "$(grep -l grep /proc/self/cmdline 2>/dev/null)" = /proc/self/cmdline ]; then
+        for c in $(grep -l "K7TBT[S]YS$1" /proc/[0-9]*/cmdline 2>/dev/null); do
+            p=${c#/proc/}; p=${p%/cmdline}
+            [ "$p" = "$$" ] || kill "$p" 2>/dev/null
+        done
+        return
+    fi
+    # 이 차의 grep에 -l이 없다: 전처럼 하나씩. 찾는 grep은 스스로 끝난다
     for c in /proc/[0-9]*/cmdline; do
         grep -q "K7TBTSYS$1" "$c" 2>/dev/null || continue
         p=${c#/proc/}; p=${p%/cmdline}
