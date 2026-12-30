@@ -93,7 +93,9 @@ public final class Stock {
 
     /** whether the turn frames are held back: the phone guides, or its flag still stands */
     public static boolean phone(boolean on) {
+        boolean was = phone;
         phone = on;
+        if (on && !was) carLanes(true); // 1.0.99 (approval 297): the phone begins to guide: the lanes ahead as they are now
         boolean held = on || System.nanoTime() / 1000000L < holdUntil;
         if (REPLAY.get() != null) return held;
         try {
@@ -316,6 +318,42 @@ public final class Stock {
         StringBuilder x = new StringBuilder("car lanes ");
         for (int i = 0; i < n; i++) x.append(Character.forDigit(b[i] >> 4 & 15, 16)).append(Character.forDigit(b[i] & 15, 16));
         log(11, x.toString(), " phone " + (phone ? 1 : 0));
+        synchronized (Stock.class) {
+            laneN = b.length > 1 ? b[1] & 255 : 0;
+        }
+        carLanes(false);
+    }
+
+    /**
+     * 1.0.99 (approval 297): how many lanes the car's own navigation tells ahead (the lane frame's second byte; 0: none, its stretch has ended)
+     * and how far they are (the "remain" below, in metres; -1 when it has none or counts in another unit), to the phone's lanes in DiPO
+     * (epp/KorTbt.carLanes), which calls lanes the turn's own by them. Only while the phone guides, and only when one of the two has changed; with
+     * no lanes ahead the distance alone is not sent. On the K7 both come about once in 10 m driven
+     */
+    static final String CAR_LANES = "epp.tbt.LANES";
+    private static int laneN, laneM = -1, laneSentN = -1, laneSentM = -1;
+
+    private static void carLanes(boolean anew) {
+        int n, m;
+        synchronized (Stock.class) {
+            if (anew) laneSentN = -1;
+            n = laneN;
+            m = n > 0 ? laneM : -1;
+            if (!phone || n == laneSentN && m == laneSentM || n == 0 && laneSentN < 0 && !anew) return;
+            laneSentN = n;
+            laneSentM = m;
+        }
+        try {
+            Context c = NativeCall.getCurrentContext();
+            if (c == null) return;
+            Intent i = new Intent(CAR_LANES);
+            i.setPackage(DIPO);
+            i.putExtra("n", n);
+            i.putExtra("m", m);
+            c.sendBroadcast(i);
+        } catch (Throwable e) {
+            // the car's own guidance goes on
+        }
     }
 
     /**
@@ -327,8 +365,13 @@ public final class Stock {
 
     public static void inside(int type, int[] w) {
         try {
-            if (type == REMAIN && w != null && w.length >= 4)
+            if (type == REMAIN && w != null && w.length >= 4) {
                 log(7, "remain " + w[0] + " unit " + w[1] + " decimal " + w[2] + " display " + w[3] + " phone " + (phone ? 1 : 0), "");
+                synchronized (Stock.class) {
+                    laneM = w[1] == 0 && w[0] >= 0 && w[0] < 65535 ? w[0] : -1; // unit 0: metres (K7: 10-metre steps); none is 65535 with unit 15
+                }
+                carLanes(false);
+            }
         } catch (Throwable e) {
             // the car's own guidance goes on
         }

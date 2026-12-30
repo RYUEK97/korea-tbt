@@ -57,10 +57,28 @@ bend='''.method private static bend(I)I
     :bd_out
     return v1
 .end method'''
+# 1.0.99 (approval 303): the turn of this number once more, as the lanes' message does it (repush, from e/u.d): epp/KorTbt asks for it on the
+# thread of the phone's updates when the map's answer has changed the picture that is up
+redraw='''.method public static redraw(I)V
+    .registers 3
+
+    sget-object v0, Lcom/daudio/app/dipo/e/u;->sNavi:Lcom/daudio/app/dipo/e/u;
+
+    if-eqz v0, :rd_out
+
+    iget-boolean v1, v0, Lcom/daudio/app/dipo/e/u;->mSess:Z
+
+    if-eqz v1, :rd_out
+
+    invoke-direct {v0, p0}, Lcom/daudio/app/dipo/e/u;->repush(I)V
+
+    :rd_out
+    return-void
+.end method'''
 glue=open(D+'/kor/glue.smali').read().rstrip('\n')
 K='Lepp/KorTbt;'
 blk=lambda sig,x:'A %s %d\n%s'%(sig,x.count('\n')+1,x)
-t=t[:s]+blk('aheadIcon(IIII)I',b)+'\n'+blk('bend(I)I',bend)+'\n'+blk('kor(ILjava/lang/Integer;Lcom/daudio/app/dipo/e/c;)[I',glue)+t[e:]
+t=t[:s]+blk('aheadIcon(IIII)I',b)+'\n'+blk('bend(I)I',bend)+'\n'+blk('kor(ILjava/lang/Integer;Lcom/daudio/app/dipo/e/c;)[I',glue)+'\n'+blk('redraw(I)V',redraw)+t[e:]
 def once(o,n):
     global t
     assert t.count(o)==1,(t.count(o),o); t=t.replace(o,n)
@@ -94,7 +112,7 @@ for f in sorted(glob.glob(D+'/kor/smali/epp/Kor*.smali')):
 assert t.count('N Lepp/Gate; ')==1
 t=t.replace('N Lepp/Gate; ',z+'N Lepp/Gate; ')
 assert t.count('R %s applyLanes('%U)==1
-t=t.replace('R %s aheadIcon(IIII)I\n'%U,'R %s aheadIcon(IIII)I\nR %s aO(Ljava/lang/String;)V\nR %s bend(I)I\nR %s kor(ILjava/lang/Integer;Lcom/daudio/app/dipo/e/c;)[I\n'%(U,U,U,U))
+t=t.replace('R %s aheadIcon(IIII)I\n'%U,'R %s aheadIcon(IIII)I\nR %s aO(Ljava/lang/String;)V\nR %s bend(I)I\nR %s kor(ILjava/lang/Integer;Lcom/daudio/app/dipo/e/c;)[I\nR %s redraw(I)V\n'%(U,U,U,U,U))
 once('R Lepp/Gate; ROUND','R Lcom/daudio/app/dipo/e/c; a(Lcom/daudio/app/dipo/e/c;)I\nR Lepp/KorTbt; far:I\nR Lepp/KorTbt; name:Ljava/lang/String;\nR Lepp/KorTbt; plain(I)[I\nR Lepp/KorTbt; turn(IIIIIIIILjava/lang/String;Ljava/lang/String;[I)[I\nR Lepp/KorTbt; busy:I\nR Lepp/KorTbt; seen(ILjava/lang/String;)V\nR Lepp/KorTbt; send(Landroid/content/Context;)V\nR Lepp/KorTbt; end(Landroid/content/Context;)V\nR Lepp/KorTbt; arrived(Landroid/content/Context;Lcom/hkmc/cluster/NavigationCluster;)V\nR Lcom/daudio/app/dipo/e/v; DT:[I\nR Lcom/daudio/app/dipo/e/v; angles(Lcom/daudio/app/dipo/e/v;)[I\nR Lcom/daudio/app/dipo/e/v; between(Lcom/daudio/app/dipo/e/v;)I\nR Lcom/daudio/app/dipo/e/v; DO:I\nR Lepp/KorTbt; between(I)V\nR Lepp/KorTbt; trip(I)V\nR Lepp/KorTbt; list(I)V\nR Lepp/KorTbt; fill:I\nR Lepp/KorTbt; unit(I)I\nR Lepp/KorTbt; frame(II)I\nR Lepp/Gate; ROUND')
 once('A desc(Lcom/daudio/app/dipo/e/v;)Ljava/lang/String; 7\n','A between(Lcom/daudio/app/dipo/e/v;)I 7\n.method static synthetic between(Lcom/daudio/app/dipo/e/v;)I\n    .registers 2\n\n    iget v0, p0, Lcom/daudio/app/dipo/e/v;->DO:I\n\n    return v0\n.end method\n'+'A angles(Lcom/daudio/app/dipo/e/v;)[I 7\n.method static synthetic angles(Lcom/daudio/app/dipo/e/v;)[I\n    .registers 2\n\n    iget-object v0, p0, Lcom/daudio/app/dipo/e/v;->DT:[I\n\n    return-object v0\n.end method\nA desc(Lcom/daudio/app/dipo/e/v;)Ljava/lang/String; 7\n')
 once('A clearRoute()V 58\n.method private clearRoute()V\n    .registers 12\n\n','A clearRoute()V 62\n.method private clearRoute()V\n    .registers 12\n\n    iget-object v0, p0, Lcom/daudio/app/dipo/e/u;->mContext:Landroid/content/Context;\n\n    invoke-static {v0}, Lepp/KorTbt;->end(Landroid/content/Context;)V\n\n')
