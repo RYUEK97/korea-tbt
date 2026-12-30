@@ -71,6 +71,58 @@ final class KorNavi {
         send(i);
     }
 
+    // ---- how far the car goes on (approval 281)
+
+    /** the position the car's navigation tells all apps about every second; listened to only while the destination is close */
+    private static final String GPS = "com.hkmc.telematics.gis.action.NAVI_GPS_CHANGED", LAT = "com.hkmc.telematics.gis.extra.LAT",
+            LON = "com.hkmc.telematics.gis.extra.LON";
+    /** a shorter way is a standing car's wobble; a longer one between two positions a jump */
+    private static final double STEP_M = 5, JUMP_M = 100;
+    private static BroadcastReceiver places;
+    private static double fromLat = Double.NaN, fromLon, gone;
+    private static boolean placed;
+
+    /** counts the car's way from now on, or stops that */
+    static synchronized void track(boolean on) {
+        gone = 0;
+        placed = false;
+        Context c = context;
+        if (c == null || on == (places != null)) return;
+        try {
+            if (on) {
+                fromLat = Double.NaN;
+                BroadcastReceiver r = new BroadcastReceiver() {
+                    @Override public void onReceive(Context c, Intent i) {
+                        place(i.getDoubleExtra(LAT, Double.NaN), i.getDoubleExtra(LON, Double.NaN));
+                    }
+                };
+                c.registerReceiver(r, new IntentFilter(GPS));
+                places = r;
+            } else {
+                BroadcastReceiver r = places;
+                places = null;
+                c.unregisterReceiver(r);
+            }
+        } catch (RuntimeException e) {
+            // no way is known: the longer wait counts
+        }
+    }
+
+    static synchronized void place(double lat, double lon) {
+        if (!(Math.abs(lat) <= 90) || !(Math.abs(lon) <= 180) || lat == 0 && lon == 0) return;
+        placed = true;
+        double north = (lat - fromLat) * 111320.0, east = (lon - fromLon) * 111320.0 * Math.cos(Math.toRadians(lat)), d = Math.sqrt(north * north + east * east);
+        if (d < STEP_M) return;
+        if (d <= JUMP_M) gone += d;
+        fromLat = lat;
+        fromLon = lon;
+    }
+
+    /** metres the car has gone since track(true), -1 when no position came */
+    static synchronized int moved() {
+        return placed ? (int) gone : -1;
+    }
+
     private static boolean send(Intent i) {
         Context c = context;
         if (c == null) return false;

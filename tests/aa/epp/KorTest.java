@@ -241,7 +241,7 @@ public final class KorTest {
         say(1, 19900, 800, t(3, 5, 0, 0, "", "2,200원"));
         is("the fee in place of the name", c.pic + " " + c.bar, "178 70");
         say(1, 19700, 600, t(3, 5, 0, 0, "", "다라로"));
-        is("then another name", c.pic, 65);
+        is("then another name: the gate stays till it is passed (approval 280; until 1.0.1 a plain straight)", c.pic, 178);
     }
 
     static void distance() {

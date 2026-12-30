@@ -58,6 +58,12 @@ public final class KorAa {
     /** and one up by more than SLACK this far before the turn */
     private static final int HIGH_FROM_M = 30;
     private static final long HIGH_MS = 3000L;
+    /**
+     * 1.0.2 (approval 281): TMAP stops at the destination without a word: its last 37 m stood for the rest of the drive. The destination ahead, at most so
+     * far, and no distance for QUIET_MS: arrived once the car has gone on as far as was left, else (a light, or parked just before it) after LEFT_MS
+     */
+    private static final int CLOSE_M = 50;
+    private static final long QUIET_MS = 10000L, LEFT_MS = 120000L;
     /** rerouting is over, but no turn or distance has come */
     private static final long REROUTED_MS = 3000L;
 
@@ -122,6 +128,13 @@ public final class KorAa {
     private static boolean switched;
     private static long waitAt = -1;
 
+    /** the last distance of the destination close by, -1: not close, or a stopover; the guidance is being ended here */
+    private static long closeAt = -1;
+    private static boolean ending;
+    /** the destination of a guidance ended here, and its last distance: the phone may still go on with it */
+    private static Turn over;
+    private static int overM;
+
     /** turns ahead: as they come in, and the ones that count */
     private static final Turn[] coming = new Turn[3], ahead = new Turn[3];
 
@@ -156,6 +169,9 @@ public final class KorAa {
         KorRaw.status(s);
         KorNavi.guiding(guided(s));
         if (!guided(s)) {
+            over = ending ? turn : null;
+            overM = metres;
+            ending = false;
             if (live) route++;
             live = rerouting = switched = false;
             turn = null;
@@ -166,6 +182,8 @@ public final class KorAa {
             return;
         }
         live = true;
+        if (over != null && turn == null) turn = over; // the very guidance that was ended here goes on
+        over = null;
         if (s == REROUTING && !rerouting) {
             // the turn and its distance are the old route's
             rerouting = switched = true;
@@ -187,7 +205,40 @@ public final class KorAa {
         unhold();
         turnAt = lowAt = highAt = oddAt = waitAt = -1;
         passed = false;
+        far();
         for (int i = 0; i < 3; i++) coming[i] = ahead[i] = null;
+    }
+
+    /** the destination is not close, or nobody waits for it */
+    private static void far() {
+        if (closeAt < 0) return;
+        closeAt = -1;
+        KorNavi.track(false);
+    }
+
+    /** the destination is ahead, close by, and the phone has gone quiet: the app is to end the guidance now, as if the phone had (onStatus) */
+    public static synchronized boolean finished() {
+        return finished(now());
+    }
+
+    static synchronized boolean finished(long now) {
+        if (!live || rerouting || closeAt < 0 || now - closeAt < QUIET_MS) return false;
+        int moved = KorNavi.moved();
+        if (moved < metres && now - closeAt < LEFT_MS) return false;
+        Log.i(TAG, "aa quiet for " + (now - closeAt) / 1000L + " s at " + metres + " m, the car " + moved + " m on: arrived");
+        far();
+        ending = true;
+        KorTurn.arrive();
+        return true;
+    }
+
+    /** the phone goes on with a guidance that was ended here, by a new distance or another turn: the app is to take it up again (onStatus) */
+    public static synchronized boolean back(int m) {
+        return over != null && !live && m >= 0 && m != overM;
+    }
+
+    public static synchronized boolean back(String text, int side, int event, int angle, int number) {
+        return over != null && !live && event >= 0 && event <= DESTINATION && !new Turn(event, side, angle, number, text).like(over);
     }
 
     private static void unhold() {
@@ -289,6 +340,7 @@ public final class KorAa {
 
     /** another turn is ahead now; its distance is still to come */
     private static void follow(Turn t) {
+        far();
         turn = t;
         index++;
         metres = jumpFrom = -1;
@@ -353,6 +405,10 @@ public final class KorAa {
             if (arrived && m > LEAVE_M) arrived = false;
             if (m <= ARRIVE_M) arrived = true;
         }
+        if (turn.event == DESTINATION && m <= CLOSE_M) {
+            closeAt = now;
+            KorNavi.track(true);
+        } else far();
     }
 
     private static void hold() {
@@ -436,7 +492,7 @@ public final class KorAa {
 
     /** something waits: ask due() again soon */
     public static synchronized boolean waits() {
-        return live && deadline() >= 0;
+        return live && (deadline() >= 0 || closeAt >= 0);
     }
 
     /** show() has something else to show although the phone sent nothing */
@@ -513,6 +569,7 @@ public final class KorAa {
                 if (point > 0 || via) {
                     k = new int[] {12, 0, 0, 0, 0};
                     if (!road.contains("경유지")) desc = "경유지";
+                    far(); // the phone goes on after it
                 } else if (arrived) state = ARRIVED;
             } else if (held && change.text.length() > 0 && plain(k, turn.text) && plain(k, change.text)) road = change.text;
         }

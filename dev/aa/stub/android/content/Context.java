@@ -8,6 +8,8 @@ public class Context {
         return null;
     }
 
+    public void unregisterReceiver(BroadcastReceiver r) {}
+
     public Context getApplicationContext() {
         return this;
     }
