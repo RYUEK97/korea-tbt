@@ -6,8 +6,10 @@ rm -rf "$O/o" "$O/src" "$O/dir"; mkdir -p "$O/o" "$O/src" "$O/dir"
 cp $R/tests/work/WorkT.java $S/src/Sim.java $W/kor/src/epp/Kor*.java $(ls $W/map/src/epp/*.java | grep -v "/MapLib.java\|LoadedEngine") $W/stk/src/epp/Stock.java $S/src/LoadedEngineRanges.java "$O/src/"
 sed -i 's/System\.load(/MapLib.load(/' "$O/src/MapRead.java"; grep -q 'MapLib\.load(' "$O/src/MapRead.java" || { echo "WRONG no System.load in MapRead"; exit 1; }
 # the engine notes each read with its time
-sed 's/static long\[\] query(long\[\] r){/static int loads;static void load(String p){loads++;WorkT.E.add(new Object[]{"load",WorkT.now()});}\n &WorkT.E.add(new Object[]{"query",WorkT.now()});/; s/static long\[\] where(){/&WorkT.E.add(new Object[]{"where",WorkT.now()});/; s/static long\[\] kind(long p,long l){/&WorkT.E.add(new Object[]{"kind",WorkT.now()});/' $S/src/MapLib.java > "$O/src/MapLib.java"
+sed 's/static long\[\] query(long\[\] r){/static int loads;static boolean refuse;static void load(String p){if(refuse)throw new UnsatisfiedLinkError("no");loads++;WorkT.E.add(new Object[]{"load",WorkT.now()});}\n &WorkT.E.add(new Object[]{"query",WorkT.now()});/; s/static long\[\] where(){/&WorkT.E.add(new Object[]{"where",WorkT.now()});/; s/static long\[\] kind(long p,long l){/&WorkT.E.add(new Object[]{"kind",WorkT.now()});/' $S/src/MapLib.java > "$O/src/MapLib.java"
+sed 's/static long\[\] read(String p){/static boolean odd;static long[] read(String p)throws java.io.IOException{if(odd)throw new java.io.IOException("invalid engine mapping");/' $S/src/LoadedEngineRanges.java > "$O/src/LoadedEngineRanges.java"
 javac -encoding UTF-8 --release 8 -nowarn -Xlint:-options -d "$O/o" "$O"/src/*.java $S/SimClock.java $(find $S/st -name "*.java") \
     $(cd $W/kor/stub && find . -name "*.java" | while read f; do [ -e $S/st/$f ] || echo $W/kor/stub/$f; done) $W/stk/stub/com/mnsoft/navi/NativeCall.java || exit 1
-for x in on off other ready; do ( cd "$O"; java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Deppdir="$O/dir/$x" -Dosm="$W/package/files/osm.map" -cp o epp.WorkT $x > $x.out 2>&1; echo $? > $x.rc ) & done; wait
-cat "$O/on.out" "$O/off.out" "$O/other.out" "$O/ready.out"; [ "$(cat "$O/on.rc" "$O/off.rc" "$O/other.rc" "$O/ready.rc" | tr -d '\n')" = 0000 ] && ! grep -q "^ *WRONG" "$O"/*.out
+A="on off other ready fail-gone fail-state fail-write fail-load fail-maps"
+for x in $A; do ( cd "$O"; java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Deppdir="$O/dir/$x" -Dosm="$W/package/files/osm.map" -cp o epp.WorkT $x > $x.out 2>&1; echo $? > $x.rc ) & done; wait
+for x in $A; do cat "$O/$x.out"; done; [ "$(for x in $A; do cat "$O/$x.rc"; done | tr -d '\n')" = 000000000 ] && ! grep -q "^ *WRONG" "$O"/*.out

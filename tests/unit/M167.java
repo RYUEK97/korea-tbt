@@ -37,8 +37,11 @@ public class M167{static int bad;
   ck("enlarged pictures, road kinds, lane reads all on (until 1.6.6 a flag left by the exception: that read off for good)",!s.picturesOff()&&!s.kindsOff()&&!s.lanesOff(),"pictures "+s.picturesOff()+" kinds "+s.kindsOff()+" lanes "+s.lanesOff());
   System.out.println("-- as until 1.6.6: a flag left set (a native crash) still turns that read off at the next start");
   MapRead.Guard h=(MapRead.Guard)G.get(null);h.kind(true);h.lane(true);
-  MapRead.Guard k=MapRead.Guard.open(F,79L,103);String why=k.begin();
+  MapRead.Guard k=MapRead.Guard.open(F,78L,103);String why=k.begin();
   ck("kind and lane reads off, lookups on",why==null&&k.kindsOff()&&k.lanesOff()&&!k.picturesOff(),why+" kinds "+k.kindsOff()+" lanes "+k.lanesOff());
+  F.delete();System.out.println("-- 1.1.0 (approval 319): the same flags met at the first start of another boot: the car's power went, no crash");
+  h=start(78L,102);h.kind(true);h.lane(true);k=MapRead.Guard.open(F,79L,103);why=k.begin();
+  ck("kind and lane reads on",why==null&&!k.kindsOff()&&!k.lanesOff(),why+" kinds "+k.kindsOff()+" lanes "+k.lanesOff());
   F.delete();
   System.out.println(bad==0?"M167 ok":"M167 WRONG "+bad);System.exit(bad==0?0:1);
  }}

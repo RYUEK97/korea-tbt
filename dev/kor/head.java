@@ -517,6 +517,8 @@ public final class KorTbt {
     private static int askId, askType, askJunction, askExit, askM, askLimit;
     /** 1.6.4 (A2): the turn first asked about as askSince, at askSinceAt: the picture by the lanes waits ANSWER_MS for the map's answer */
     private static int askSince;
+    /** 1.1.0 (approval 318): the turn whose underpass, overpass or exit the car's map told while it was the next one: the package's map is not asked for it */
+    private static int knownId;
     private static long askSinceAt = Long.MIN_VALUE / 2;
     private static boolean askHas;
     /** 1.6.8 (approval 28): estimate() of the turn asked about, its step and chain (step()) */
@@ -525,8 +527,9 @@ public final class KorTbt {
     private static int mapId, mapType, mapRoads, mapDir;
     private static long mapAt;
 
-    /** 1.0.3 (approval 287): the phone is there: the navigation prepares its map reader (epp/MapRead) and answers the first question sooner */
-    static void ready() {
+    /** 1.0.3 (approval 287): the phone is there: the navigation prepares its map reader (epp/MapRead) and answers the first question sooner. Called when the
+     *  iAP2 link is up (e/a.connected, dev/one.delta) */
+    public static void ready() {
         try {
             Context c = com.daudio.app.dipo.service.DipoService.bC();
             if (c == null || "0".equals(KorSet.value("tbt"))) return;
@@ -577,6 +580,7 @@ public final class KorTbt {
             i.putExtra("m", askM);
             i.putExtra("limit", askLimit);
             i.putExtra("early", askEarly);
+            i.putExtra("known", knownId != 0 && knownId == askId);
             i.putExtra("wait", waitAsk != 0 && askId == waitAsk);
             // the times as their age now (ms): the map's lookup counts them back from when the question came
             long t = System.nanoTime() / 1000000L;
@@ -676,6 +680,7 @@ public final class KorTbt {
             had = true;
         }
         if (upId == from) upId = to;
+        if (knownId == from) knownId = to;
         if (nodeId == from) nodeId = to;
         if (tgtId == from) tgtId = to;
         if (entId == from) entId = to;
@@ -1219,6 +1224,10 @@ public final class KorTbt {
         hold(flagContext, 0);
         flagContext = null;
         Log.i("EPP-TBT", "arrived: flag down");
+        clear(cl);
+    }
+
+    private static void clear(NavigationCluster cl) {
         if (cl == null) return;
         try {
             NavigationCluster.CrossroadName n = new NavigationCluster.CrossroadName();
@@ -1327,14 +1336,120 @@ public final class KorTbt {
     public static synchronized void asks() {
         ready(); // once more: the navigation may have started after the phone was connected
         asks(System.nanoTime() / 1000000L);
+        if (told != 1 && !"0".equals(KorSet.value("tbt"))) await(++waitNo, WAIT_MS);
     }
 
     static void asks(long now) {
         if (told != 1 && asksAt < 0) asksAt = now;
     }
 
+    /**
+     * 1.1.0 (approval 310): the phone says that it guides (asks()), but nothing of its route comes (K7: its link down for 74 s after the start, the HUD
+     * empty): after WAIT_MS the stock's search picture 9, as approval 87 has it for a route without a distance, until the route comes (guiding(true),
+     * whose pictures take its place), the phone says that it no longer guides (the app clears the cluster itself, e/u.nS), the link goes (gone())
+     * or WAIT_MOST_MS are over: a phone that never sends its route (approval 272) must not leave it there for the whole drive. Not while the car's
+     * own navigation guides (e/u.search asks DipoService.eE as nS does), not with the guidance switched off. Seen to every WAIT_STEP_MS; the car's
+     * navigation holds its own idle frames back meanwhile (HOLD).
+     */
+    static final long WAIT_MS = 3000L, WAIT_MOST_MS = 180000L;
+    private static final long WAIT_STEP_MS = 1000L, WAIT_HOLD_MS = 10000L;
+    private static int waitNo;
+    private static boolean waitOn;
+    private static long waitHeldAt;
+    private static NavigationCluster waitCluster;
+    private static Context waitContext;
+
+    private static void await(final int no, long ms) {
+        try {
+            if (handler == null) handler = new Handler(Looper.getMainLooper());
+            handler.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    waited(no, System.nanoTime() / 1000000L);
+                }
+            }, ms);
+        } catch (Throwable e) {
+            KorErr.log("the wait for the route", e);
+        }
+    }
+
+    /** on the app's main thread */
+    static void waited(int no, long now) {
+        synchronized (KorTbt.class) {
+            if (no != waitNo || asksAt < 0) return;
+            if (now - asksAt >= WAIT_MOST_MS) {
+                waitOver(true, "for too long");
+                return;
+            }
+        }
+        try {
+            // outside this class's lock, as redraw: comes back in through searching() with the app's cluster
+            com.daudio.app.dipo.e.u.search();
+        } catch (Throwable e) {
+            KorErr.log("the picture while the route is awaited", e);
+        }
+        synchronized (KorTbt.class) {
+            if (no == waitNo && asksAt >= 0) await(no, WAIT_STEP_MS);
+        }
+    }
+
+    /** from e/u.search, only within a CarPlay session; own: the car's own navigation guides */
+    public static synchronized void searching(Context c, NavigationCluster cl, boolean own) {
+        searching(c, cl, own, System.nanoTime() / 1000000L);
+    }
+
+    static synchronized void searching(Context c, NavigationCluster cl, boolean own, long now) {
+        if (asksAt < 0 || told == 1 || cl == null) return;
+        if (own) {
+            waitOver(false, "the car's own guidance");
+            return;
+        }
+        if (!waitOn || now - waitHeldAt >= WAIT_HOLD_MS) {
+            waitHeldAt = now;
+            hold(c, (int) (WAIT_HOLD_MS + 2 * WAIT_STEP_MS));
+        }
+        if (waitOn) return;
+        if (flagOn) {
+            flagOff();
+            hold(c, (int) (WAIT_HOLD_MS + 2 * WAIT_STEP_MS));
+        }
+        waitOn = true;
+        waitCluster = cl;
+        waitContext = c;
+        Log.i("EPP-TBT", "the phone guides, no route from it for " + (now - asksAt) + " ms: search picture " + SEARCH);
+        try {
+            cl.responseNaviAliveStatus(true);
+            cl.updateOperationStatus(1);
+            NavigationCluster.CrossroadName n = new NavigationCluster.CrossroadName();
+            n.name = "";
+            cl.updateTPCrossroadName(n);
+            // the frame as e/u.a sends it for a search (busy 9: side 65535, error -3, combi 15, unit 15)
+            cl.updateTBTInfo(SEARCH, 0xffff, 0f, 0f, -3, 15, NO_UNIT, 0, -1);
+            byte[] b = new byte[5];
+            b[0] = (byte) 0xf2;
+            b[1] = 1;
+            b[2] = SEARCH;
+            cl.updateTPTurnListNew(b);
+        } catch (Throwable e) {
+            // the route's own pictures come after it
+        }
+    }
+
+    /** clear: nobody else takes the picture down */
+    private static void waitOver(boolean clear, String why) {
+        if (!waitOn) return;
+        waitOn = false;
+        NavigationCluster cl = waitCluster;
+        waitCluster = null;
+        hold(waitContext, 0);
+        waitContext = null;
+        Log.i("EPP-TBT", "search picture over: " + why);
+        if (clear) clear(cl);
+    }
+
     /** the link has gone (e/u.disconnected) */
     public static synchronized void gone() {
+        waitOver(true, "the link has gone");
         asksAt = -1;
         guiding(false);
     }
@@ -1352,6 +1467,7 @@ public final class KorTbt {
         boolean none = !on && told != 1 && asksAt >= 0 && now - asksAt >= NONE_MS;
         asksAt = -1;
         if (none) Log.i("EPP-TBT", "no guidance came");
+        waitOver(false, on ? "the route is here" : "the phone has stopped");
         int n = on ? 1 : 0;
         if (n == told) return;
         told = n;
@@ -2222,14 +2338,15 @@ public final class KorTbt {
         int[] f = spoken != null ? spoken : words ? KorStruct.named(type, text) : null;
         // arrived: the stock table's 3 (K7 DiPO e/u.a, type 12 and state 2)
         jStop = state != 2 && !toll && f == null && !rest && stop(type, text);
-        far = state == 2 ? ARRIVED : toll ? TOLL : f != null ? f[0] : rest ? REST : jStop ? stopFar(stops + 1) : picture(icon, type, side, junction, exit);
-        // Kakao Navi sends the next turn's distance with the old turn's number first: hold the picture once
+        // Kakao Navi sends the next turn's distance with the old turn's number first: hold the picture once. 1.1.0 (approval 320): the far one
+        // too (until 1.0.99 it was the phone's plain one for that update, in place of the map's underpass)
         if (k == key && !held && prev != null && last >= 0 && state != 2 && ((last <= 30 && remain > last + 20) || remain > last + 100)) {
             held = again = true;
             leap(k, remain, now);
             return prev;
         }
         held = false;
+        far = state == 2 ? ARRIVED : toll ? TOLL : f != null ? f[0] : rest ? REST : jStop ? stopFar(stops + 1) : picture(icon, type, side, junction, exit);
         int[] r = null;
         int d = 0;
         boolean mine = state != 2 && remain > 0 && (same ? adopt(k, remain) : accept(k, remain, now));
@@ -2386,6 +2503,7 @@ public final class KorTbt {
                 askChain = k == stepKey ? stepChain : 0;
                 // asked of the map while it was the next turn: that answer stands for this one until its own comes (ANSWER_MS at most)
                 if (pre && remain <= paDist + CARRY_M) {
+                    if (paNear != 0) knownId = askId;
                     if (paNear != 0 && mapId != askId) {
                         mapId = askId;
                         mapType = paNear;
@@ -2770,6 +2888,32 @@ public final class KorTbt {
             return m;
         }
     }
+
+    /**
+     * 1.1.0 (approval 318): the car's distance unit (USMManager.getDistanceSpeedUnit(): 1 miles), asked at most once in UNIT_MS, as epp/KorAa does
+     * since 1.0.99 (approval 295): e/u.rawUnit and e/u.sendTrip asked the car's settings for it two or three times with every update of the phone's.
+     * A change of the unit shows up to UNIT_MS later. What the car throws goes on to the caller, as before, and is not kept
+     */
+    public static int carUnit(Context c) {
+        return carUnit(c, System.nanoTime() / 1000000L);
+    }
+
+    static int carUnit(Context c, long now) {
+        synchronized (UNIT) {
+            if (unitAt >= 0 && now >= unitAt && now - unitAt < UNIT_MS) return unitWas;
+        }
+        int u = new com.hkmc.usm.USMManager(c).getDistanceSpeedUnit();
+        synchronized (UNIT) {
+            unitWas = u;
+            unitAt = now;
+        }
+        return u;
+    }
+
+    private static final Object UNIT = new Object();
+    private static final long UNIT_MS = 5000L;
+    private static int unitWas;
+    private static long unitAt = -1;
 
     /** e/u.rawUnit for the metres as shown: km from 1000 m on (950 m is shown as 1.0 km) */
     public static int unitOf(int m, int rawUnit) {

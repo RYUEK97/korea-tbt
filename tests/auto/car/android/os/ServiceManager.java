@@ -1,1 +1,0 @@
-package android.os; public final class ServiceManager { public static IBinder getService(String n) { return n.equals("gpm") ? (fake.Car.gone("gpm") ? null : new com.hkmc.gpm.IGpmInterfaces.Stub()) : n.equals("com.hkmc.micom.mode") ? new com.hkmc.mode.IModeManager.Stub() : null; } }

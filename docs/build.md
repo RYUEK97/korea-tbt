@@ -24,7 +24,7 @@ bash dev/build.sh          # dev/pkg/ 가 패키지 폴더
 
 | 폴더 | 내용 |
 | --- | --- |
-| `dev/kor/` | 카플레이 표시 (`head.java`에서 `gen.py`가 `KorTbt.java`를 만듦), 차로, 등록한 폰 |
+| `dev/kor/` | 카플레이 표시 (`head.java`에서 `gen.py`가 `KorTbt.java`를 만듦), 차로 |
 | `dev/aa/` | 안드로이드 오토 표시 |
 | `dev/map/`, `dev/stk/` | 차 지도 읽기, 순정 내비 쪽 코드 |
 | `dev/osm/` | OpenStreetMap에서 고가와 지하차도 지도를 만드는 도구, 자동차전용도로 표시를 고친 길 번호 |

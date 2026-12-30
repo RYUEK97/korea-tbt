@@ -33,8 +33,20 @@ public class WorkT{static int bad;static final List<Object[]> E=Collections.sync
   at(-300);t=now();MapRead.onAsk(q(3,2,300));while(now()-t<3000&&!E.stream().anyMatch(e->e[0].equals("answer")))Thread.sleep(5);long w=now()-t;ck("the first answer within half a second",w<500,w+" ms");
   ck("loaded once",MapLib.loads==1,MapLib.loads);
   System.out.println(bad==0?"WorkT ready ok":"WorkT ready: "+bad+" WRONG");System.exit(bad==0?0:1);}
+ /** 1.1.0, approval 315: the car's own map cannot be begun with, for each of the reasons that stopped the package's map too until 1.0.99: it goes on
+  *  alone. Android Auto's questions get their answers ("nothing" as well), at a fork of the package's map its picture */
+ static void fail(String how,File lib)throws Exception{StringBuilder s=new StringBuilder();for(byte b:java.security.MessageDigest.getInstance("SHA-256").digest("made up".getBytes()))s.append(String.format("%02x",b));MapRead.ENGINE=s.toString();
+  MapRead.enginePath=how.equals("gone")?new File(Context.dir,"none.so").getPath():lib.getPath();MapRead.osmPath=System.getProperty("osm");
+  if(how.equals("state"))new File(c.getFilesDir(),"epp_map.state").mkdirs();if(how.equals("write"))new File(c.getDir("epp_map",0),"libeppmap.so.new").mkdirs();
+  MapLib.refuse=how.equals("load");LoadedEngineRanges.odd=how.equals("maps");java.io.ByteArrayOutputStream o=new java.io.ByteArrayOutputStream();android.util.Log.out=new java.io.PrintStream(o,true);
+  MapRead.listen(c);int n=E.size(),k=0;for(int i=0;i<4;i++){at(-300);Intent q=q(31+i,14,300);q.putExtra("to","com.hkmc.telematics.gpm");MapRead.onAsk(q);k++;Thread.sleep(900);}
+  String l=o.toString("UTF-8");int a=0;synchronized(E){for(Object[] e:E.subList(n,E.size()))if(e[0].equals("answer"))a++;}
+  java.lang.reflect.Field d=MapRead.class.getDeclaredField("dead");d.setAccessible(true);String w=l.contains("stopped: ")?l.substring(l.indexOf("stopped: ")).split("\n")[0]:"no line";
+  ck(how+": every question answered, the package's map goes on",a==k&&!d.getBoolean(null)&&l.contains("osm: goes on alone"),a+" of "+k+", "+w);ck("  the car's map is not touched",n(E,"query")==0,n(E,"query"));
+  System.out.println(bad==0?"WorkT fail "+how+" ok":"WorkT fail "+how+": "+bad+" WRONG");System.exit(bad==0?0:1);}
  public static void main(String[] z)throws Exception{if(z[0].equals("other"))other();boolean ready=z[0].equals("ready"),rec=z[0].equals("on")||ready;MapRead.places=rec;MapLib.WHERE=new long[]{0,127*360000,37*360000,0,0,300};
   File lib=new File(Context.dir,"engine.so");Context.dir.mkdirs();try(FileOutputStream o=new FileOutputStream(lib)){o.write("made up".getBytes());}
+  if(z[0].startsWith("fail"))fail(z[0].substring(5),lib);
   MapRead.enginePath=lib.getPath();StringBuilder s=new StringBuilder();for(byte b:java.security.MessageDigest.getInstance("SHA-256").digest("made up".getBytes()))s.append(String.format("%02x",b));MapRead.ENGINE=s.toString();
   MapRead.listen(c);Sim.fork(0,90,0,0,0,0);if(ready)ready();
   System.out.println("-- the recorder "+z[0]);

@@ -75,10 +75,44 @@ redraw='''.method public static redraw(I)V
     :rd_out
     return-void
 .end method'''
+# 1.1.0 (approval 310): the phone guides and its route does not come: epp/KorTbt gets the app's cluster, and whether the car's own navigation guides
+search='''.method public static search()V
+    .registers 4
+
+    sget-object v0, Lcom/daudio/app/dipo/e/u;->sNavi:Lcom/daudio/app/dipo/e/u;
+
+    if-eqz v0, :se_out
+
+    iget-boolean v1, v0, Lcom/daudio/app/dipo/e/u;->mSess:Z
+
+    if-eqz v1, :se_out
+
+    const/4 v2, 0x0
+
+    invoke-static {}, Lcom/daudio/app/dipo/service/DipoService;->bC()Lcom/daudio/app/dipo/service/DipoService;
+
+    move-result-object v1
+
+    if-eqz v1, :se_go
+
+    invoke-virtual {v1}, Lcom/daudio/app/dipo/service/DipoService;->eE()Z
+
+    move-result v2
+
+    :se_go
+    iget-object v1, v0, Lcom/daudio/app/dipo/e/u;->mContext:Landroid/content/Context;
+
+    iget-object v3, v0, Lcom/daudio/app/dipo/e/u;->Ak:Lcom/hkmc/cluster/NavigationCluster;
+
+    invoke-static {v1, v3, v2}, Lepp/KorTbt;->searching(Landroid/content/Context;Lcom/hkmc/cluster/NavigationCluster;Z)V
+
+    :se_out
+    return-void
+.end method'''
 glue=open(D+'/kor/glue.smali').read().rstrip('\n')
 K='Lepp/KorTbt;'
 blk=lambda sig,x:'A %s %d\n%s'%(sig,x.count('\n')+1,x)
-t=t[:s]+blk('aheadIcon(IIII)I',b)+'\n'+blk('bend(I)I',bend)+'\n'+blk('kor(ILjava/lang/Integer;Lcom/daudio/app/dipo/e/c;)[I',glue)+'\n'+blk('redraw(I)V',redraw)+t[e:]
+t=t[:s]+blk('aheadIcon(IIII)I',b)+'\n'+blk('bend(I)I',bend)+'\n'+blk('kor(ILjava/lang/Integer;Lcom/daudio/app/dipo/e/c;)[I',glue)+'\n'+blk('redraw(I)V',redraw)+'\n'+blk('search()V',search)+t[e:]
 def once(o,n):
     global t
     assert t.count(o)==1,(t.count(o),o); t=t.replace(o,n)
@@ -112,7 +146,7 @@ for f in sorted(glob.glob(D+'/kor/smali/epp/Kor*.smali')):
 assert t.count('N Lepp/Gate; ')==1
 t=t.replace('N Lepp/Gate; ',z+'N Lepp/Gate; ')
 assert t.count('R %s applyLanes('%U)==1
-t=t.replace('R %s aheadIcon(IIII)I\n'%U,'R %s aheadIcon(IIII)I\nR %s aO(Ljava/lang/String;)V\nR %s bend(I)I\nR %s kor(ILjava/lang/Integer;Lcom/daudio/app/dipo/e/c;)[I\nR %s redraw(I)V\n'%(U,U,U,U,U))
+t=t.replace('R %s aheadIcon(IIII)I\n'%U,'R %s aheadIcon(IIII)I\nR %s aO(Ljava/lang/String;)V\nR %s bend(I)I\nR %s kor(ILjava/lang/Integer;Lcom/daudio/app/dipo/e/c;)[I\nR %s redraw(I)V\nR %s search()V\n'%(U,U,U,U,U,U))
 once('R Lepp/Gate; ROUND','R Lcom/daudio/app/dipo/e/c; a(Lcom/daudio/app/dipo/e/c;)I\nR Lepp/KorTbt; far:I\nR Lepp/KorTbt; name:Ljava/lang/String;\nR Lepp/KorTbt; plain(I)[I\nR Lepp/KorTbt; turn(IIIIIIIILjava/lang/String;Ljava/lang/String;[I)[I\nR Lepp/KorTbt; busy:I\nR Lepp/KorTbt; seen(ILjava/lang/String;)V\nR Lepp/KorTbt; send(Landroid/content/Context;)V\nR Lepp/KorTbt; end(Landroid/content/Context;)V\nR Lepp/KorTbt; arrived(Landroid/content/Context;Lcom/hkmc/cluster/NavigationCluster;)V\nR Lcom/daudio/app/dipo/e/v; DT:[I\nR Lcom/daudio/app/dipo/e/v; angles(Lcom/daudio/app/dipo/e/v;)[I\nR Lcom/daudio/app/dipo/e/v; between(Lcom/daudio/app/dipo/e/v;)I\nR Lcom/daudio/app/dipo/e/v; DO:I\nR Lepp/KorTbt; between(I)V\nR Lepp/KorTbt; trip(I)V\nR Lepp/KorTbt; list(I)V\nR Lepp/KorTbt; fill:I\nR Lepp/KorTbt; unit(I)I\nR Lepp/KorTbt; frame(II)I\nR Lepp/Gate; ROUND')
 once('A desc(Lcom/daudio/app/dipo/e/v;)Ljava/lang/String; 7\n','A between(Lcom/daudio/app/dipo/e/v;)I 7\n.method static synthetic between(Lcom/daudio/app/dipo/e/v;)I\n    .registers 2\n\n    iget v0, p0, Lcom/daudio/app/dipo/e/v;->DO:I\n\n    return v0\n.end method\n'+'A angles(Lcom/daudio/app/dipo/e/v;)[I 7\n.method static synthetic angles(Lcom/daudio/app/dipo/e/v;)[I\n    .registers 2\n\n    iget-object v0, p0, Lcom/daudio/app/dipo/e/v;->DT:[I\n\n    return-object v0\n.end method\nA desc(Lcom/daudio/app/dipo/e/v;)Ljava/lang/String; 7\n')
 once('A clearRoute()V 58\n.method private clearRoute()V\n    .registers 12\n\n','A clearRoute()V 62\n.method private clearRoute()V\n    .registers 12\n\n    iget-object v0, p0, Lcom/daudio/app/dipo/e/u;->mContext:Landroid/content/Context;\n\n    invoke-static {v0}, Lepp/KorTbt;->end(Landroid/content/Context;)V\n\n')
@@ -159,6 +193,14 @@ def trip(b):
     a=I('const/4 v8, 0x0','const/4 v9, -0x1'); z=I('const/4 v10, 0x0','invoke-virtual/range {v0 .. v10}, Lcom/hkmc/cluster/NavigationCluster;->updateTBTSubInfo(FIIIIIIFII)V')
     return one(b,a+z,I('invoke-static {}, Lepp/KorTbt;->compass()F','move-result v8','invoke-static {}, Lepp/KorTbt;->compassError()I','move-result v9')+z)
 redo('sendTrip(',trip)
+# 1.1.0 (approval 318): the car's distance unit through epp/KorTbt.carUnit, which asks the car's settings once in 5 s
+def unit(v,c):
+    def f(b):
+        a=I('new-instance %s, Lcom/hkmc/usm/USMManager;'%v,'invoke-direct {%s, %s}, Lcom/hkmc/usm/USMManager;-><init>(Landroid/content/Context;)V'%(v,c),
+            'invoke-virtual {%s}, Lcom/hkmc/usm/USMManager;->getDistanceSpeedUnit()I'%v)
+        return one(b,a,I('invoke-static {%s}, Lepp/KorTbt;->carUnit(Landroid/content/Context;)I'%c))
+    return f
+redo('rawUnit(I)I',unit('v2','v1')); redo('sendTrip(',unit('v7','v6'))
 ah=open(D+'/kor/ahead.smali').read().rstrip('\n')
 i=t.index('\nA sendHud(I')+1; t=t[:i]+blk('ahead(Ljava/util/LinkedHashMap;[IILcom/daudio/app/dipo/e/c;)I',ah)+'\n'+t[i:]
 once('R %s aheadIcon(IIII)I\n'%U,'R %s ahead(Ljava/util/LinkedHashMap;[IILcom/daudio/app/dipo/e/c;)I\nR %s aheadIcon(IIII)I\n'%(U,U))
@@ -187,7 +229,7 @@ once('H 2 2 0 4 fbe8545b32dcf240 4\n','H 2 2 0 4 fbe8545b32dcf240 5\n'); once('-
 
 # 1.0.0 (approval 272): where the app asks the phone for its guidance (e/b.M, turnByTurn went on; projection.turn-by-turn took its nR out there): KorTbt.asks
 once('H 27 28 25 30 e9e756320bbfaeae 0\n','H 27 28 25 30 e9e756320bbfaeae 1\ninvoke-static {}, Lepp/KorTbt;->asks()V\n')
-once('R Lepp/KorTbt; guiding(Z)V\n','R Lepp/KorTbt; asks()V\nR Lepp/KorTbt; gone()V\nR Lepp/KorTbt; guiding(Z)V\nR Lepp/KorTbt; kind(III)I\n')
+once('R Lepp/KorTbt; guiding(Z)V\n','R Lepp/KorTbt; asks()V\nR Lepp/KorTbt; gone()V\nR Lepp/KorTbt; guiding(Z)V\nR Lepp/KorTbt; kind(III)I\nR Lepp/KorTbt; carUnit(Landroid/content/Context;)I\nR Lepp/KorTbt; searching(Landroid/content/Context;Lcom/hkmc/cluster/NavigationCluster;Z)V\n')
 # 1.0.0 (approval 271): a turn without a kind but with an angle, at a plain junction
 redo('aheadIcon(IIII)I',lambda b:one(b,'    .registers 6\n\n','    .registers 6\n\n    invoke-static {p0, p2, p3}, Lepp/KorTbt;->kind(III)I\n\n    move-result p0\n\n'))
 
@@ -200,20 +242,15 @@ m_=t.rindex('\nM ',0,q)+1; line=t[m_:t.index('\n',m_)]; y=line.split(' '); asser
 t=t[:q]+'H %d %d %d %d %s 2\ninvoke-static {v0}, Lepp/KorLanes;->say(Ljava/lang/String;)Ljava/lang/String;\nmove-result-object v0\n'%(i,i,i-2,i+2,hh)+t[q:]
 t=t[:m_]+' '.join(y[:3]+['22'])+t[m_+len(line):]
 once('R Lepp/KorLanes; end(I)V\n','R Lepp/KorLanes; end(I)V\nR Lepp/KorLanes; say(Ljava/lang/String;)Ljava/lang/String;\n')
-# ---- 1.7.6 (approvals 91, 92): the calls into epp/KorOne from the iAP2 listener (e/a.connected, e/a.disconnected) and from the start of a
-# session (e/b.e(I)), and e/b.korSong. ../one.delta holds them and their references as NEMESIS's porter writes them (Fp.delta) for the
-# K7's stock app (V039) with these edits; the classes epp/KorOne* themselves go in above with the other epp/Kor classes.
-# projection.carplay-aa (1.0.16 to 1.0.23) and Button Mapper 1.3.4 edit none of these three methods.
+# ---- 1.0.3 (approval 287): the iAP2 link is up (e/a.connected): KorTbt.ready. ../one.delta holds the call, its references and those of epp/KorTbt as NEMESIS's porter writes
+# them (Fp.delta) for the K7's stock app (V039). projection.carplay-aa and Button Mapper do not edit this method. Until 1.0.99 epp/KorOne stood here
+# (one phone alone on CarPlay, offering it again); 1.1.0 (approval 324): out, and e/a.disconnected is left alone
 o=open(D+'/one.delta',encoding='utf-8',newline='').read(); assert '\r' not in o
-# 1.7.7.1 (approval 93): the e/b part (the call from e(I), korSong) is out: projection.carplay-aa 1.0.24 asks for the song itself
 j=o.index('\nD ')+1; ea=o[:j]; refs=o[j:].rstrip('\n').split('\n')
 assert ea.startswith('C Lcom/daudio/app/dipo/e/a;\n') and ea.endswith('\nE\n') and ea.count('\nC ')==0 and 'korSong' not in o and 'C Lcom/daudio/app/dipo/e/a;' not in t
 t=ea+t
 have=set(t.split('\n')); d=[x for x in refs if x.startswith('D ') and x not in have]; r=[x for x in refs if x.startswith('R ') and x not in have]
 assert len(d)+len(r)<=len(refs) and all(x[:2] in ('D ','R ') for x in refs)
 i=t.index('\nD ')+1; j=t.index('\nR ',i)+1; assert '\nD ' not in t[j:]
-# one.delta is not made by this build: every member the classes epp/KorOne* use of each other and of the app must be among its references
-for f in sorted(glob.glob(D+'/kor/smali/epp/KorOne*.smali')):
-    for c,m in re.findall(r'(L(?:epp/KorOne[A-Za-z$0-9]*|com/daudio/[^;]+);)->(\S+)',open(f,encoding='utf-8').read()): assert 'R %s %s'%(c,m) in refs,(f,c,m)
 t=t[:i]+''.join(x+'\n' for x in d)+t[i:j]+''.join(x+'\n' for x in r)+t[j:]
 open(P,'w',encoding='utf-8',newline='').write(t)

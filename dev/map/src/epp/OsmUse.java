@@ -53,7 +53,17 @@ final class OsmUse {
                 if (held != null && held.node == before) last = held = null;
             } else if (now - since < OWN_MS) return false;
         }
-        return !told && junction == 0 && GuideFork.grade(type) && metres <= OsmFork.MOST && (!engine || now - since >= WAIT_MS);
+        return soon(type, junction, metres) && (!engine || now - since >= WAIT_MS);
+    }
+
+    /** 1.1.0 (approval 317): asks() said no for now, but may say yes about this turn within WAIT_MS: the roads can be read for it meanwhile */
+    boolean soon(int type, int junction, double metres) {
+        return !told && junction == 0 && GuideFork.grade(type) && metres <= OsmFork.MOST;
+    }
+
+    /** the answer that counts now, nothing looked up */
+    OsmFork.Fork held() {
+        return held;
     }
 
     /** the point of the fork the lookup leaves out, 0 none */

@@ -21,7 +21,7 @@ import java.util.zip.Inflater;
  * roads where they begin to part, Naver Map where they have parted: 67 to 190 m on one road) to a little after it, the nearest to that point first. Each of its
  * ways is followed for BEYOND metres, a slip road only while it is one: the crossing road's bridge after it is not the fork's.
  *
- * On MapRead's thread only. Nothing thrown is caught here: MapRead leaves the map alone after an error.
+ * On MapRead's thread only, but for the reading of the roads ahead of a lookup (near()). Nothing thrown is caught here: MapRead leaves the map alone after an error.
  */
 final class OsmFork {
     private static final double BEFORE = 200, BEYOND = 400, OVER_ONLY = 1200, PASSED = 100;
@@ -54,6 +54,85 @@ final class OsmFork {
     /** out of point p: next[i], way[i] for first[p] <= i < first[p + 1]; into it the same with in... */
     private int[] first, next, way, inFirst, inNext, inWay;
     private int[] flags, name;
+    /** ms the reading of the roads in use took, until a lookup has told it (read) */
+    private long took;
+
+    /** 1.1.0 (approval 317): such roads as they were read, whole before anybody sees them; ms: how long it took */
+    private static final class Roads {
+        int row, column, points;
+        long[] key;
+        double[] x, y;
+        int[] first, next, way, inFirst, inNext, inWay, flags, name;
+        long ms;
+    }
+
+    private void use(Roads n) {
+        row = n.row;
+        column = n.column;
+        points = n.points;
+        key = n.key;
+        x = n.x;
+        y = n.y;
+        first = n.first;
+        next = n.next;
+        way = n.way;
+        inFirst = n.inFirst;
+        inNext = n.inNext;
+        inWay = n.inWay;
+        flags = n.flags;
+        name = n.name;
+        took = n.ms;
+    }
+
+    /** one reading on a thread of its own: its roads, or what went wrong */
+    private static final class Reading {
+        volatile Roads roads;
+        volatile Throwable failed;
+    }
+
+    private Reading reading;
+    /** for a test with a clock of its own: near() reads at once, on the caller's thread */
+    static boolean atOnce;
+
+    /**
+     * 1.1.0 (approval 317): whether the roads around this place are here, so that look() reads none. If not, they are read on a thread of their own,
+     * one reading at a time, and this says false until that is done; then the lookups go on with them. What went wrong in it is thrown here
+     */
+    boolean near(double lat, double lon) throws IOException {
+        final int r = tile(lat), c = tile(lon);
+        if (atOnce) {
+            if (r != row || c != column) use(roads(r, c));
+            return true;
+        }
+        if (reading != null) {
+            if (reading.failed != null) throw new IOException("roads not read, " + KorErr.of(reading.failed));
+            Roads n = reading.roads;
+            if (n == null) return false;
+            reading = null;
+            if (n.row == r && n.column == c) use(n);
+        }
+        if (r == row && c == column) return true;
+        final Reading now = new Reading();
+        Thread t = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    now.roads = roads(r, c);
+                } catch (Throwable e) {
+                    now.failed = e;
+                }
+            }
+        }, "epp-osm");
+        t.setPriority(Thread.MIN_PRIORITY);
+        t.setDaemon(true);
+        reading = now;
+        t.start();
+        return false;
+    }
+
+    private static int tile(double degrees) {
+        return (int) Math.floor(degrees / STEP / TILE);
+    }
 
     /** the file's head is read and checked, no road yet */
     OsmFork(String path) throws IOException {
@@ -143,11 +222,18 @@ final class OsmFork {
     }
 
     private void load(double lat, double lon) throws IOException {
-        int r = (int) Math.floor(lat / STEP / TILE), c = (int) Math.floor(lon / STEP / TILE);
-        read = 0;
-        if (r == row && c == column) return;
+        int r = tile(lat), c = tile(lon);
+        if (r != row || c != column) {
+            row = Integer.MIN_VALUE; // not the old ones, should the reading fail
+            use(roads(r, c));
+        }
+        read = took;
+        took = 0;
+    }
+
+    /** the roads of tile r, c and the eight around it; one reading at a time: the file has one place */
+    private synchronized Roads roads(int r, int c) throws IOException {
         long t = System.nanoTime();
-        row = Integer.MIN_VALUE; // not half of it, should the reading fail
         HashMap<Long, Integer> ids = new HashMap<Long, Integer>();
         HashMap<Long, Integer> known = new HashMap<Long, Integer>();
         Ints from = new Ints(), to = new Ints(), of = new Ints(), fl = new Ints(), nm = new Ints();
@@ -188,10 +274,10 @@ final class OsmFork {
             }
             b = null;
         }
-        points = ids.size();
-        key = new long[points];
-        x = new double[points];
-        y = new double[points];
+        Roads a = new Roads();
+        final int points = a.points = ids.size();
+        final long[] key = a.key = new long[points];
+        final double[] x = a.x = new double[points], y = a.y = new double[points];
         double kx = UNIT * Math.cos(Math.toRadians((r + .5) * TILE * STEP));
         for (java.util.Map.Entry<Long, Integer> e : ids.entrySet()) {
             int v = e.getValue();
@@ -199,10 +285,9 @@ final class OsmFork {
             x[v] = ((int) key[v] - c * TILE) * kx;
             y[v] = ((int) (key[v] >> 32) - r * TILE) * UNIT;
         }
-        flags = Arrays.copyOf(fl.a, fl.n);
-        name = Arrays.copyOf(nm.a, nm.n);
-        first = new int[points + 1];
-        inFirst = new int[points + 1];
+        final int[] flags = a.flags = Arrays.copyOf(fl.a, fl.n);
+        a.name = Arrays.copyOf(nm.a, nm.n);
+        final int[] first = a.first = new int[points + 1], inFirst = a.inFirst = new int[points + 1];
         for (int i = 0; i < from.n; i++) {
             boolean both = (flags[of.a[i]] & ONE_WAY) == 0;
             first[from.a[i] + 1]++;
@@ -216,10 +301,7 @@ final class OsmFork {
             first[i + 1] += first[i];
             inFirst[i + 1] += inFirst[i];
         }
-        next = new int[first[points]];
-        way = new int[next.length];
-        inNext = new int[next.length];
-        inWay = new int[next.length];
+        final int[] next = a.next = new int[first[points]], way = a.way = new int[next.length], inNext = a.inNext = new int[next.length], inWay = a.inWay = new int[next.length];
         int[] o = first.clone(), n = inFirst.clone();
         for (int i = 0; i < from.n; i++) {
             int p = from.a[i], q = to.a[i], w = of.a[i];
@@ -233,9 +315,10 @@ final class OsmFork {
             inNext[n[p]] = q;
             inWay[n[p]++] = w;
         }
-        row = r;
-        column = c;
-        read = Math.max(1, (System.nanoTime() - t) / 1000000L);
+        a.row = r;
+        a.column = c;
+        a.ms = Math.max(1, (System.nanoTime() - t) / 1000000L);
+        return a;
     }
 
     // ---- on them

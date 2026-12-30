@@ -534,6 +534,42 @@ public final class KorAaTest {
         now += 3000;
         show();
         is("nothing came: the turn without a distance", c.pic + " " + c.err, "67 -1");
+        // 1.1.0 (approval 316): a camera's notice is not the new route's first turn, nor its distance the new route's
+        for (int k = 0; k < 3; k++) {
+            String w = "316 a camera's notice " + (k == 0 ? "while rerouting" : k == 1 ? "just after it" : "just after it, with its distances") + ": ";
+            fresh();
+            turn(4, RIGHT, "a");
+            go(200);
+            KorAa.status(3, now += 100);
+            show();
+            if (k == 0) turn(2, NONE, "신호과속단속");
+            is(w + "the search goes on", c.pic, 10);
+            KorAa.status(1, now += 1000);
+            show();
+            if (k > 0) turn(2, NONE, "신호과속단속");
+            if (k == 2) {
+                go(400);
+                go(390);
+            }
+            is(w + "still, nothing new has come", c.pic + " [" + c.name + "]", "10 []");
+            if (k == 1) {
+                is(w + "3 s from the end of the search, as without one", KorAa.due(now + 2950) + " " + KorAa.due(now + 3000), "false true");
+                now += 3000;
+                show();
+                is(w + "then the turn without a distance, not the camera", c.pic + " " + c.err + " " + c.name.contains("단속"), "67 -1 false");
+            }
+            turn(4, LEFT, "b");
+            go(700);
+            is(w + "the new route's turn at once", c.pic + " " + c.dist, "70 700.0");
+        }
+        fresh();
+        turn(4, RIGHT, "a");
+        go(200);
+        KorAa.status(3, now += 100);
+        turn(2, NONE, "b");
+        KorAa.status(1, now += 100);
+        show();
+        is("316 another road's name while rerouting: news, as before", c.pic != 10, true);
     }
 
     /** approval 280: a turn whose name goes back and forth keeps what one of them said */

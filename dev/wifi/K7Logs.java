@@ -28,7 +28,7 @@ import java.util.zip.*;
  * keep it, and unregisters it (POST /one/on/<mark>, /one/off, under the same rule as the three above).
  * 1.8.2 (approval 124): the page turns this package's switches on and off (POST /set/<name>/<0|1>, the same rule):
  * the EPP app has no place for them from 4.1.4 on. And for 5 minutes after a launch from the Manager every phone may take the wireless
- * CarPlay link (svc/logs.sh writes it down, epp/KorOneStore reads it): a new phone can reach the page and be registered.
+ * CarPlay link (svc/logs.sh writes it down, epp/KorOneStore read it): a new phone can reach the page and be registered.
  * 1.8.3 (approvals 127 and 129): the page also sets the guidance as a whole,
  * the distances' unit and the two sizes of projection.carplay-aa (POST /set/<name>/<number>), tells the state of the packages and patches
  * (GET /state, read only, by svc/logs.sh "status"), and turns the system log of svc/syslog.sh on and off, sends and deletes it
@@ -38,6 +38,8 @@ import java.util.zip.*;
  * 0.4.0 (approval 246): one switch (tbt_record), one download (/new.zip) and one button to delete them all (POST /delete-all) for the drive records and
  * the system log; /syslog.zip and the POSTs /syslog/... and /delete-got are gone. 0.4.1 (approval 254): POST /road/... is gone.
  * 1.0.0 (approval 274): the page no longer asks the car for P (0.4.2, approval 262, K7Gear): the windows go by the clock again.
+ * 1.1.0 (approvals 323, 324): of the settings the page has the one for the records alone (tbt_record); the others are in NEMESIS Manager's page
+ * (scripts/settings.sh). The registration of a phone (/one/...) and the 5 minutes for every phone are gone from this package.
  * K7Logs <port> <record folder> <control folder> [interface] [version] [svc/logs.sh]
  */
 public final class K7Logs {
@@ -675,7 +677,7 @@ public final class K7Logs {
                 query = path.substring(q + 1);
                 path = path.substring(0, q);
             }
-            if (p[0].equals("POST") && (path.equals("/update") || path.equals("/delete-all") || path.startsWith("/delete/") || path.equals("/one/off") || path.startsWith("/one/on/") || path.startsWith("/set/"))) {
+            if (p[0].equals("POST") && (path.equals("/update") || path.equals("/delete-all") || path.startsWith("/delete/") || path.startsWith("/set/"))) {
                 post(c, in, who, path, hs, mine);
                 return;
             }
@@ -766,7 +768,7 @@ public final class K7Logs {
         String host = mine.getHostAddress() + ":" + c.getLocalPort(), from = hs.get("origin");
         String type = "text/plain; charset=utf-8";
         if (!host.equals(hs.get("host")) || !"1".equals(hs.get("x-k7")) || from != null && !from.equals("http://" + host)) {
-            say(who + " POST " + (path.startsWith("/one/") ? "/one" : path.replaceAll("[^0-9A-Za-z/-]", "?")) + " not from this page: refused"); // 1.7.6: not the phone's mark
+            say(who + " POST " + path.replaceAll("[^0-9A-Za-z/-]", "?") + " not from this page: refused");
             send(c, "403 Forbidden", type, "이 화면에서만 할 수 있습니다.".getBytes("UTF-8"), false);
             return;
         }
@@ -779,9 +781,6 @@ public final class K7Logs {
                 // none
             }
             r = update(in, n);
-        } else if (path.startsWith("/one/")) {
-            r = one(path.equals("/one/off") ? null : path.substring(8));
-            path = "/one";
         } else if (path.startsWith("/set/")) {
             r = set(path.substring(5));
             if (r[0].startsWith("404")) path = "/set";
@@ -793,175 +792,26 @@ public final class K7Logs {
             int n = !name(one) ? -1 : delete(one);
             r = n < 0 ? new String[] {"409 Conflict", "기록 중이거나 받는 중인 기록, 또는 이미 없는 기록이라 지우지 못했습니다."} : new String[] {"200 OK", "기록 " + n + "개를 지웠습니다."};
         }
-        say(who + " POST " + (path.equals("/update") || path.equals("/one") || path.equals("/delete-all") || path.startsWith("/set") ? path : "/delete") + ": " + r[0].substring(0, 3));
+        say(who + " POST " + (path.equals("/update") || path.equals("/delete-all") || path.startsWith("/set") ? path : "/delete") + ": " + r[0].substring(0, 3));
         send(c, r[0], type, r[1].getBytes("UTF-8"), false);
     }
 
-    // ---- 1.7.6 (approval 91): only the registered phone keeps the wireless CarPlay link (epp/KorOne in the CarPlay app does the work).
-    // OWN: the registered phone, address and name, written here and read by the app. NOW: the phone that has the link, written by the app
-    // (boot id, its pid, address, name). The page shows names only; a press names the phone by mark(), never by its address, and counts
-    // only while that phone still has the link. Nothing of this goes into a log.
-
-    static final String OWN = System.getProperty("k7.own", "/data/nemesis/epp/tbt-one"), NOW = System.getProperty("k7.now", "/data/data/com.daudio.app.dipo/files/tbt-now");
-
-    static String[] four(String f) {
-        String[] r = {"", "", "", ""};
-        try {
-            BufferedReader b = new BufferedReader(new InputStreamReader(new FileInputStream(f), "UTF-8"));
-            try {
-                String l;
-                for (int i = 0; i < 4 && (l = b.readLine()) != null; i++) r[i] = l.trim();
-            } finally {
-                b.close();
-            }
-        } catch (IOException e) {
-            // none
-        }
-        return r;
-    }
-
-    /** address and name of the phone that has the wireless CarPlay link now, as the CarPlay app wrote them; null none (or the app that wrote it is gone) */
-    static String[] phone() {
-        String[] n = four(NOW);
-        if (n[2].length() != 17 || !n[0].equals(four(System.getProperty("k7.boot", "/proc/sys/kernel/random/boot_id"))[0]) || !n[1].matches("[0-9]+") || !new File("/proc/" + n[1]).exists()) return null;
-        return new String[] {n[2], n[3].length() > 0 ? n[3] : "이름 모름"};
-    }
-
-    /** what the page sends back instead of the address */
-    static String mark(String a) {
-        try {
-            byte[] d = java.security.MessageDigest.getInstance("SHA-256").digest(a.toUpperCase(Locale.US).getBytes("US-ASCII"));
-            StringBuilder b = new StringBuilder();
-            for (int i = 0; i < 8; i++) b.append(String.format("%02x", d[i] & 255));
-            return b.toString();
-        } catch (Exception e) {
-            return "";
-        }
-    }
-
-    static synchronized String[] one(String want) throws IOException {
-        File f = new File(OWN), t = new File(OWN + ".new");
-        if (want == null) {
-            if (f.exists() && !f.delete()) return new String[] {"500 Internal Server Error", "해제하지 못했습니다."};
-            return new String[] {"200 OK", "해제했습니다. 이제 모든 폰이 카플레이에 붙을 수 있습니다."};
-        }
-        String[] p = phone();
-        if (p == null || !mark(p[0]).equals(want)) return new String[] {"409 Conflict", "그 사이 카플레이에 연결된 폰이 바뀌었습니다. 화면을 새로 고쳐 주세요."};
-        FileOutputStream o = new FileOutputStream(t);
-        try {
-            o.write((p[0] + "\n" + p[1] + "\n").getBytes("UTF-8"));
-        } finally {
-            o.close();
-        }
-        // 1.0.1 (approval 278): the switch is off until a phone is registered. First the switch: when it cannot be saved nothing is registered
-        if (!"1".equals(setting("tbt_one")) && !put("tbt_one", 1, "")[0].startsWith("200")) { t.delete(); return new String[] {"500 Internal Server Error", "등록하지 못했습니다."}; }
-        if (!t.setReadable(true, false) || !t.renameTo(f)) { t.delete(); return new String[] {"500 Internal Server Error", "등록하지 못했습니다."}; } // logs.sh has umask 077; the CarPlay app must read it
-        return new String[] {"200 OK", p[1] + "만 카플레이에 붙게 했습니다."};
-    }
-
-    static String onePart() {
-        String[] p = phone(), o = four(OWN);
-        boolean reg = o[0].length() == 17, same = reg && p != null && o[0].equalsIgnoreCase(p[0]);
-        StringBuilder b = new StringBuilder("<div id=o><p><b>내 폰만 카플레이</b></p><p class=s>");
-        if (reg) b.append("등록된 폰: ").append(esc(o[1])).append("1".equals(setting("tbt_one")) ? "" : " (아래 스위치가 꺼져 있어 모든 폰이 붙을 수 있음)").append("<br>");
-        else b.append("등록된 폰이 없습니다. 모든 폰이 카플레이에 붙을 수 있습니다.<br>");
-        long all = allPhones();
-        if (reg && all > 0) b.append("지금은 등록하지 않은 폰도 붙을 수 있습니다(약 ").append((all + 59) / 60).append("분 동안). 새 폰을 연결한 뒤 이 화면에서 등록해 주세요.<br>");
-        b.append(p == null ? "지금 무선 카플레이에 연결된 폰이 없습니다." : "지금 연결된 폰: " + esc(p[1])).append("</p>");
-        if (p != null && !same) b.append("<button class=w onclick=\"one('on/").append(mark(p[0])).append("')\">이 폰만 카플레이 허용</button>");
-        if (reg) b.append("<button class=w onclick=\"one('off')\">등록 해제</button>");
-        return b.append("</div>").toString();
-    }
-
-    /** 1.8.2 (approval 124): s left of the 5 minutes after a launch from the Manager in which every phone may take the link, as epp/KorOneStore
-     *  counts them (the start of the car, the uptime they end at); 0 none */
-    static long allPhones() {
-        String[] a = four(System.getProperty("k7.all", "/data/nemesis/epp/tbt-one-all"));
-        if (a[0].length() == 0 || !a[0].equals(four(System.getProperty("k7.boot", "/proc/sys/kernel/random/boot_id"))[0]) || !a[1].matches("[0-9]{1,12}")) return 0;
-        long s = Long.parseLong(a[1]) - uptime();
-        return s > 0 && s <= 300 ? s : 0;
-    }
-
-    // ---- 1.8.2 (approval 124): this package's switches. The file is EPP's own, one <key>=<number> a line, read by the patched apps when they
-    // start, by svc/record.sh when it starts, tbt_one and tbt_offer at every link. All but the drive
-    // records, tbt_offer and (1.0.1, approvals 278, 279) tbt_one and tbt_auto are on without a line, off with 0.
-    // 1.8.3 (approval 127): tbt, the guidance as a whole, and the choices below. The page in NEMESIS Manager (scripts/settings.sh) has the same.
+    // ---- 1.8.2 (approval 124): the switch for the records. The file is EPP's own, one <key>=<number> a line, read by svc/record.sh when it starts
+    // and by svc/syslog.sh; without a line it is off. 1.1.0 (approval 323): the package's other settings are in NEMESIS Manager alone.
 
     static final String SET = System.getProperty("k7.set", "/data/nemesis/epp/settings");
-    /** key, name, what it does, what the page says before it is turned off ("" nothing more); "0": off without a line in the file */
-    static final String[][] SWITCHES = {
-        {"tbt", "길안내 표시", "카플레이와 안드로이드 오토의 길안내를 계기판과 HUD에 보여 줍니다.", "계기판과 HUD에 순정 내비의 안내만 나오게 됩니다."},
-        {"tbt_lane_words", "차로를 글자로 보여 주기", "카플레이의 차로 안내를 도로 이름과 번갈아 글자로 보여 줍니다. 계기판이 차로 화살표를 그리는 차에서는 꺼도 됩니다.", ""},
-        {"tbt_auto", "폰 프로젝션 자동 전환", "폰이 연결되면 안드로이드 오토나 카플레이 화면을 자동으로 엽니다. 순정 내비나 홈 화면이 떠 있을 때만, 연결마다 한 번 바뀝니다.", "", "0"},
-        {"tbt_one", "내 폰만 카플레이", "등록한 폰만 무선 카플레이에 붙습니다. 등록한 폰이 없으면 모든 폰이 붙습니다. 폰을 등록하면 저절로 켜집니다.", "모든 폰이 카플레이에 붙을 수 있게 됩니다.", "0"},
-        {"tbt_offer", "카플레이 다시 연결 요청", "등록한 폰이 무선으로 연결됐는데 45초가 지나도 카플레이 화면이 안 뜨면 한 번 더 연결을 요청합니다(최대 2번).", "", "0"},
-        {"tbt_map", "차 지도의 교차로 모양", "차 지도에서 읽은 옆길, 지하차도, 고가를 안내 그림에 보여 줍니다.", ""},
-        {"tbt_osm", "고가와 지하차도 보충 지도", "차 지도를 읽을 수 없는 차에서, 또는 차 지도의 답이 없는 갈림길에서만 OpenStreetMap 지도로 고가와 지하차도 그림을 고릅니다. 지도 자료 © OpenStreetMap 기여자.", ""},
-        {"tbt_angle", "회전 각도 보내기 (AR HUD용)", "회전 그림이 떠 있는 동안 도는 각도를 나침반 값으로 보냅니다. 계기판 나침반이 이상하면 끄세요.", ""},
-        {"tbt_record", "문제 기록", "문제를 찾을 때만 켜세요. 끌 때까지 주행 기록(지나간 도로 이름과 차 위치, 재시동한 뒤부터)과 시스템 로그(개인정보를 가림, 바로)를 차 안에 남깁니다.", "", "0"}};
+    static final String RECORD = "tbt_record";
 
-    /** as the apps and the recorder read it: only its own word against the default counts */
-    static boolean isOn(String[] w) {
-        String v = setting(w[0]);
-        return w.length > 4 ? "1".equals(v) : !"0".equals(v);
-    }
-
-    /** when a change counts */
-    static String counts(String key) {
-        return key.equals("tbt_one") || key.equals("tbt_offer") ? "다음 연결부터" : "차 시동을 다시 건 뒤부터";
-    }
-
-    /** 1.8.3 (approval 127): a setting with choices; in the file it is the number of the one chosen */
-    static final class Choice {
-        final String key, name, what;
-        final String[] all;
-        int now;
-
-        Choice(String key, String name, String what, String[] all, int std) {
-            this.key = key;
-            this.name = name;
-            this.what = what;
-            this.all = all;
-            now = std;
-            String v = setting(key);
-            if (v.matches("[0-9]{1,3}") && Integer.parseInt(v) < all.length) now = Integer.parseInt(v);
-        }
-    }
-
-    static final String LISTS = System.getProperty("k7.lists", "/data/nemesis/epp/switches");
-
-    static List<Choice> choices() {
-        List<Choice> l = new ArrayList<Choice>();
-        l.add(new Choice("tbt_offset", "거리 보정", "계기판과 HUD에 나오는 남은 거리와 막대에 더하거나 뺍니다. 그림이 바뀌는 때는 그대로입니다.",
-                new String[] {"끔", "-20 m", "-10 m", "+10 m", "+20 m"}, 0)); // epp/KorSet.SHIFTS
-        // the sizes are projection.carplay-aa's, which writes down its choices when it is installed; not there without that file
-        for (String[] w : new String[][] {{"carplay_scale", "카플레이 화면 크기"}, {"aa_scale", "안드로이드 오토 화면 크기"}}) {
-            String of = value(new File(LISTS, w[0]).getPath(), "choices"), std = value(new File(LISTS, w[0]).getPath(), "default");
-            String[] all = of.split("\\|");
-            if (of.length() == 0 || all.length < 2 || all.length > 32) continue;
-            int d = std.matches("[0-9]{1,2}") ? Integer.parseInt(std) : 0;
-            l.add(new Choice(w[0], w[1], "글자와 단추의 크기입니다.", all, d < all.length ? d : 0));
-        }
-        return l;
-    }
-
-    /** "<name>/<number>" of the switches (0 or 1) and the choices */
+    /** "tbt_record/0" or "tbt_record/1" */
     static synchronized String[] set(String what) {
-        for (String[] w : SWITCHES) {
-            boolean on = what.equals(w[0] + "/1");
-            if (!on && !what.equals(w[0] + "/0")) continue;
-            String[] r = put(w[0], on ? 1 : 0, w[1] + ": " + (on ? "켰습니다. " : "껐습니다. "));
-            if (w[0].equals("tbt_auto") && r[0].startsWith("200")) return new String[] {r[0], w[1] + ": " + (on ? "켰습니다. " : "껐습니다. ") + auto(on)};
-            return w[0].equals("tbt_record") && r[0].startsWith("200") ? new String[] {r[0], syslog(on)} : r;
-        }
-        for (Choice h : choices())
-            for (int i = 0; i < h.all.length; i++)
-                if (what.equals(h.key + "/" + i)) return put(h.key, i, h.name + ": " + h.all[i] + ". ");
-        return new String[] {"404 Not Found", "없는 설정입니다."};
+        boolean on = what.equals(RECORD + "/1");
+        if (!on && !what.equals(RECORD + "/0")) return new String[] {"404 Not Found", "없는 설정입니다."};
+        String no = put(RECORD, on ? 1 : 0);
+        return no != null ? new String[] {"500 Internal Server Error", no} : new String[] {"200 OK", syslog(on)};
     }
 
-    /** the file read again, that line alone changed, put in place whole and readable for the apps */
-    private static String[] put(String key, int number, String done) {
+    /** the file read again, that line alone changed, put in place whole and readable for the apps. null, or what the page says when it is not saved */
+    private static String put(String key, int number) {
         File f = new File(SET), t = new File(SET + ".k7logs");
         try {
             // bytes as they are (ISO-8859-1): the other lines are not ours. A file that is there but cannot be read is left alone (throws)
@@ -987,27 +837,9 @@ public final class K7Logs {
         } catch (IOException e) {
             t.delete();
             say("set: " + e);
-            return new String[] {"500 Internal Server Error", "저장하지 못했습니다."};
+            return "저장하지 못했습니다.";
         }
-        return new String[] {"200 OK", done + counts(key) + " 적용됩니다."};
-    }
-
-    static String switchPart() {
-        StringBuilder b = new StringBuilder("<div id=w><p><b>설정</b></p><p class=s>저장된 값입니다. 폰 프로젝션 자동 전환은 바로, 내 폰만 카플레이는 다음 연결부터, 나머지는 차 시동을 다시 건 뒤부터 적용됩니다. 차의 NEMESIS Manager에서도 바꿀 수 있습니다.</p><ul>");
-        for (String[] w : SWITCHES) {
-            boolean on = isOn(w);
-            b.append("<li><span>").append(w[1]).append(on ? "<span class='t f'>켜짐</span>" : "<span class=t>꺼짐</span>").append("<br><span class=s>").append(w[2]).append("</span></span>")
-                    .append("<button onclick=\"sw('").append(w[0]).append(on ? "/0','" : "/1','").append(w[1]).append(on ? " 스위치를 끌까요? " + w[3] : " 스위치를 켤까요?").append("')\">")
-                    .append(on ? "끄기" : "켜기").append("</button></li>");
-        }
-        for (Choice h : choices()) {
-            b.append("<li><span>").append(h.name).append("<br><span class=s>").append(h.what).append("</span></span><select data-v=").append(h.now)
-                    .append(" onchange=\"ch(this,'").append(h.key).append("','").append(h.name).append("')\">");
-            for (int i = 0; i < h.all.length; i++)
-                b.append("<option value=").append(i).append(i == h.now ? " selected>" : ">").append(esc(h.all[i])).append("</option>");
-            b.append("</select></li>");
-        }
-        return b.append("</ul></div>").toString();
+        return null;
     }
 
     // ---- 1.8.3 (approval 129): the state, read only, and the system log (svc/syslog.sh writes it, in a folder of its own)
@@ -1125,19 +957,6 @@ public final class K7Logs {
         return n;
     }
 
-    /** 1.0.1 (approval 279): svc/auto.sh starts or ends at once */
-    private static String auto(boolean on) {
-        String rc = "-1";
-        BUSY.lock();
-        try {
-            if (script.length() > 0) rc = run(20, "sh", new File(new File(script).getParentFile(), "auto.sh").getPath(), on ? "on" : "off")[1];
-        } finally {
-            BUSY.unlock();
-        }
-        say("auto " + (on ? "on: " : "off: ") + rc);
-        return rc.equals("0") ? "바로 적용됩니다." : "차 시동을 다시 건 뒤부터 적용됩니다.";
-    }
-
     /** the switch has just been saved: the system log goes by it at once, the drive record from the next start on. What the page says */
     private static String syslog(boolean on) {
         String later = " 주행 기록은 차 시동을 다시 건 뒤부터 " + (on ? "남깁니다." : "남기지 않습니다."), rc = "-1";
@@ -1164,7 +983,8 @@ public final class K7Logs {
         String no = value(new File(SYS, ".why"));
         StringBuilder b = new StringBuilder("<div id=x><p><b>상태</b></p><p class=s id=st style='white-space:pre-line'>읽는 중입니다</p></div>");
         b.append("<div id=y><p><b>문제 기록</b>").append(on ? "<span class='t f'>켜짐</span>" : "<span class=t>꺼짐</span>")
-                .append("</p><p class=s>문제를 찾을 때만 위 설정에서 켜세요. 끌 때까지 주행 기록(150 MB까지)과 시스템 로그(50 MB까지)를 차 안에 남깁니다. 시스템 로그는 기기 주소, 폰 이름, 전화번호, 위치, 도로 이름을 가린 뒤 저장하지만 빠진 것이 있을 수 있으니 공개된 곳이나 GitHub에 올리지 마세요.</p>");
+                .append("</p><p class=s>문제를 찾을 때만 켜세요. 끌 때까지 주행 기록(150 MB까지)과 시스템 로그(50 MB까지)를 차 안에 남깁니다. 시스템 로그는 기기 주소, 폰 이름, 전화번호, 위치, 도로 이름을 가린 뒤 저장하지만 빠진 것이 있을 수 있으니 공개된 곳이나 GitHub에 올리지 마세요.</p>");
+        b.append("<button class=w onclick=\"sw('").append(RECORD).append(on ? "/0','문제 기록을 끌까요?" : "/1','문제 기록을 켤까요?").append("')\">문제 기록 ").append(on ? "끄기" : "켜기").append("</button>");
         if (on && no.length() > 0) b.append("<p class=s>").append(why(no)).append("</p>");
         // 0.4.2 (approval 263): it filled up while a drive was written; a full disk may leave the note empty
         File full = new File(dir, ".why");
@@ -1276,7 +1096,7 @@ public final class K7Logs {
         } catch (Exception e) {
             // none kept in this start of the car
         }
-        String again = " \uc774 \ud654\uba74\uc5d0\uc11c \ucc28 \uc9c0\ub3c4 \uc2a4\uc704\uce58\ub97c \ub044\uace0 \uc2dc\ub3d9\uc744 \ub2e4\uc2dc \uac74 \ub4a4, \ucf1c\uace0 \ud55c \ubc88 \ub354 \uac78\uba74 \ub2e4\uc2dc \uc2dc\ub3c4\ud569\ub2c8\ub2e4";
+        String again = " NEMESIS Manager\uc758 Korea TBT \uc124\uc815\uc5d0\uc11c \"\ucc28 \uc9c0\ub3c4\uc758 \uad50\ucc28\ub85c \ubaa8\uc591\"\uc744 \ub044\uace0 \uc2dc\ub3d9\uc744 \ub2e4\uc2dc \uac74 \ub4a4, \ucf1c\uace0 \ud55c \ubc88 \ub354 \uac78\uba74 \ub2e4\uc2dc \uc2dc\ub3c4\ud569\ub2c8\ub2e4";
         if (st == null) {
             if ("0".equals(setting("tbt_map"))) return "\uaebc\uc9d0 (\uc2a4\uc704\uce58\ub85c \ub054)";
             return "\uc544\uc9c1 \uc2dc\uc791 \uc804 (\uc774\ubc88 \uc2dc\ub3d9\uc758 \uccab \uc548\ub0b4 \ub54c \uc2dc\uc791)";
@@ -1293,6 +1113,16 @@ public final class K7Logs {
         return esc(st);
     }
 
+    private static final String[][] STOPPED = {
+            {"map engine not read", "\ucc28\uc758 \uc9c0\ub3c4 \uc5d4\uc9c4 \ud30c\uc77c\uc744 \uc77d\uc9c0 \ubabb\ud568"}, // 차의 지도 엔진 파일을 읽지 못함
+            {"map engine's place not read", "\ucc28\uc758 \uc9c0\ub3c4 \uc5d4\uc9c4 \uc790\ub9ac\ub97c \uc54c\uc544\ub0b4\uc9c0 \ubabb\ud568"}, // 차의 지도 엔진 자리를 알아내지 못함
+            {"helper damaged", "\uc9c0\ub3c4 \ub3c4\uc6b0\ubbf8 \ud30c\uc77c\uc774 \uc190\uc0c1\ub428"}, // 지도 도우미 파일이 손상됨
+            {"helper not written", "\uc9c0\ub3c4 \ub3c4\uc6b0\ubbf8 \ud30c\uc77c\uc744 \uc800\uc7a5\ud558\uc9c0 \ubabb\ud568"}, // 지도 도우미 파일을 저장하지 못함
+            {"helper not loaded", "\uc9c0\ub3c4 \ub3c4\uc6b0\ubbf8\ub97c \ubd88\ub7ec\uc624\uc9c0 \ubabb\ud568"}, // 지도 도우미를 불러오지 못함
+            {"no state file", "\uc9c0\ub3c4 \uc0c1\ud0dc \ud30c\uc77c\uc744 \uc5f4\uc9c0 \ubabb\ud568"}, // 지도 상태 파일을 열지 못함
+            {"error ", "\uc9c0\ub3c4 \uc77d\uae30\uc5d0\uc11c \uc624\ub958\uac00 \ub0a8"}, // 지도 읽기에서 오류가 남
+    };
+
     /** the words for "stopped: <why>" */
     private static String stopped(String why, String again) {
         if (why.startsWith("the app died")) return "\uaebc\uc9d0 (\uc21c\uc815 \ub0b4\ube44 \uc571\uc774 \uc9c0\ub3c4 \uc870\ud68c " + (why.contains("twice") ? "\ub4a4 \ub450 \ubc88" : "\uc911\uc5d0")
@@ -1300,6 +1130,8 @@ public final class K7Logs {
         if (why.startsWith("error ") && why.endsWith("in a row")) return "\uaebc\uc9d0 (\uc870\ud68c \uc624\ub958\uac00 3\ubc88 \uc774\uc5b4\uc838 \ub2e4\uc74c \uc2dc\ub3d9\uae4c\uc9c0 \uaebc \ub460)";
         if (why.startsWith("other map engine")) return "\uaebc\uc9d0 (\ucc28\uc758 \uc9c0\ub3c4 \uc5d4\uc9c4\uc774 \ub2e4\ub978 \ubc84\uc804)";
         if (why.startsWith("map engine not loaded")) return "\uaebc\uc9d0 (\ucc28\uc758 \uc9c0\ub3c4 \uc5d4\uc9c4\uc774 \uc62c\ub77c\uc624\uc9c0 \uc54a\uc74c, \ub2e4\uc74c \uc2dc\ub3d9\uae4c\uc9c0)";
+        // 1.1.0 (approval 321): the rest of what epp/MapRead can say; until then in its own English words, with where it went wrong (that is in the record)
+        for (String[] w : STOPPED) if (why.startsWith(w[0])) return "\uaebc\uc9d0 (" + w[1] + ", \ub2e4\uc74c \uc2dc\ub3d9\uae4c\uc9c0)";
         return "\uaebc\uc9d0 (" + esc(why) + ")";
     }
 
@@ -1325,8 +1157,8 @@ public final class K7Logs {
                 + "li a{padding:8px 14px;border-radius:10px;border:1px solid #0a5fd0;color:#0a5fd0;text-decoration:none;white-space:nowrap}"
                 + ".t{font-size:13px;border-radius:6px;padding:1px 7px;margin-left:6px;background:#8883}.t.f{background:#0a5fd0;color:#fff}"
                 + "button{font:inherit;padding:8px 14px;border-radius:10px;border:1px solid #c33;color:#c33;background:none;white-space:nowrap}li div{display:flex;gap:8px}"
-                + "button.w{display:block;width:100%;padding:12px;margin:0 0 18px}#u,#o,#w,#x,#y,#r{border-top:1px solid #8884;margin-top:22px;padding-top:8px}#u button,#o button,#w button,#r button{border-color:#0a5fd0;color:#0a5fd0;margin-top:10px}"
-                + "#w li button{margin-top:0}#r li button{margin-top:0}input{font:inherit;padding:8px;border-radius:10px;border:1px solid #8888;width:100%;box-sizing:border-box}select{font:inherit;padding:8px;border-radius:10px;max-width:45%}"
+                + "button.w{display:block;width:100%;padding:12px;margin:0 0 18px}#u,#x,#y{border-top:1px solid #8884;margin-top:22px;padding-top:8px}#u button,#y button{border-color:#0a5fd0;color:#0a5fd0;margin-top:10px}"
+                + "input{font:inherit;padding:8px;border-radius:10px;border:1px solid #8888;width:100%;box-sizing:border-box}"
                 + "#k{display:none;position:fixed;left:0;right:0;top:0;z-index:9;padding:14px 18px;padding-top:max(14px,env(safe-area-inset-top));background:#0a5fd0;color:#fff;box-shadow:0 2px 10px #0006}"
                 + "#k.ok{background:#1a7f37}#k.bad{background:#c33}#k b{display:block;font-size:24px}#k span{font-size:15px}#k i{display:block;height:6px;border-radius:3px;background:#fff;margin-top:8px;width:0}</style><div id=k></div>"
                 + "<h1>Korea TBT</h1><p class=s>약 ").append(m).append("분 뒤 닫힙니다. 받는 중인 파일은 끝까지 받습니다.</p><p class=s>").append(status()).append("</p>");
@@ -1345,8 +1177,6 @@ public final class K7Logs {
         b.append("</ul>");
         if (may > 0 || !sys.isEmpty()) b.append("<button class=w onclick='delAll(").append(lost).append(")'>기록 모두 지우기 (주행 ").append(may).append("개, ").append(log).append(")</button>");
         b.append("</div>");
-        b.append(onePart());
-        b.append(switchPart());
         b.append(sysPart());
         String no = closed();
         b.append("<div id=u><p><b>업데이트 올리기</b></p>");
@@ -1366,10 +1196,8 @@ public final class K7Logs {
             + "function gone(t){alert(t);location.reload()}"
             + "function del(n,s,g){if(confirm(s+' 기록을 차에서 지울까요? '+(g?'':'아직 받지 않은 기록입니다. ')+'지우면 되살릴 수 없습니다.'))post('/delete/'+n,null,gone,gone)}"
             + "function delAll(n){if(confirm('주행 기록과 시스템 로그를 차에서 모두 지울까요? '+(n?'아직 받지 않은 주행 기록이 '+n+'개 있습니다. ':'')+'지우면 되살릴 수 없습니다.'))post('/delete-all',null,gone,gone)}"
-            + "function one(w){if(confirm(w=='off'?'등록을 해제할까요? 모든 폰이 카플레이에 붙을 수 있게 됩니다.':'지금 연결된 폰만 카플레이에 붙게 할까요? 다른 폰은 음악과 통화만 됩니다.'))post('/one/'+w,null,gone,gone)}"
             + "function sw(w,q){if(confirm(q))post('/set/'+w,null,gone,gone)}"
-            // 1.8.3 (approvals 127, 129)
-            + "function ch(s,k,n){if(confirm(n+': '+s.options[s.selectedIndex].text+'. 바꿀까요?'))post('/set/'+k+'/'+s.value,null,gone,gone);else s.value=s.getAttribute('data-v')}"
+            // 1.8.3 (approval 129)
             + "(function(){var x=new XMLHttpRequest();x.open('GET','/state');x.timeout=25000;x.onload=function(){$('st').textContent=x.status==200?x.responseText:'상태를 읽지 못했습니다.'};"
             + "x.onerror=x.ontimeout=function(){$('st').textContent='상태를 읽지 못했습니다.'};x.send()})();"
             + "function busy(b){if($('go'))$('go').disabled=$('f').disabled=b}"
