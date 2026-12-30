@@ -2,6 +2,7 @@ package epp;
 import android.content.*;import java.util.*;
 public class Sim{ static void wipe(){try{java.lang.reflect.Field x=GuideFork.class.getDeclaredField("CACHE");x.setAccessible(true);((Map)x.get(null)).clear();}catch(Exception e){throw new RuntimeException(e);}}
  static Context c=new Context(){@Override public void sendBroadcast(Intent i){BroadcastReceiver b=all.get(i.action);if(b!=null&&!i.action.equals("epp.tbt.MAP"))b.onReceive(this,i);if(i.action.equals("epp.tbt.MAP"))last=i;}};
+ static{OsmFork.atOnce=true;}
  static Intent last;static com.hkmc.cluster.NavigationCluster CL=new com.hkmc.cluster.NavigationCluster();static double FROM=700,EAST=0;static boolean OWN=true;
  static Object get(String f)throws Exception{java.lang.reflect.Field x=KorTbt.class.getDeclaredField(f);x.setAccessible(true);return x.get(null);}
  static void set(String f,Object v)throws Exception{java.lang.reflect.Field x=MapRead.class.getDeclaredField(f);x.setAccessible(true);x.set(null,v);}

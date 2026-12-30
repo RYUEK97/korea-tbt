@@ -60,8 +60,17 @@ ours() { # <pid> <말>: 그 번호가 아직 우리 것인지
     case "$1" in ''|*[!0-9]*) return 1 ;; esac
     grep -q "$2" "/proc/$1/cmdline" 2>/dev/null
 }
+# 1.1.0(승인 314): grep 한 번으로 찾는다. 1.0.99까지는 떠 있는 프로세스마다 한 번(차에서 약 270번), 새 안내가 시작되는 때였다. 글은 찾는 grep 자신이
+#  걸리지 않게 적고, 차의 grep에 -l이 없으면(직접 해 보고 안다) 전처럼 하나씩 (svc/record.sh의 sweep과 같다)
 stop_j() { # app_process가 껍데기 스크립트인 차가 있어 번호가 아니라 이름으로 찾는다
     local c p
+    if [ "$(grep -l grep /proc/self/cmdline 2>/dev/null)" = /proc/self/cmdline ]; then
+        for c in $(grep -l 'K7[L]ogs' /proc/[0-9]*/cmdline 2>/dev/null); do
+            p=${c#/proc/}; p=${p%/cmdline}
+            [ "$p" = "$$" ] || kill "$p" 2>/dev/null
+        done
+        return
+    fi
     for c in /proc/[0-9]*/cmdline; do
         grep -q K7Logs "$c" 2>/dev/null || continue
         p=${c#/proc/}; p=${p%/cmdline}

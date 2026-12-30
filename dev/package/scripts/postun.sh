@@ -9,6 +9,9 @@ rm -f /data/dalvik-cache/*k7logs.jar@classes.dex
 case "$0" in
     */postun-korea.tbt.sh|postun-korea.tbt.sh)
         [ -e /data/nemesis/stage/korea.tbt ] || rm -rf /data/nemesis/tbt-record /data/nemesis/tbt-syslog /data/nemesis/epp/tbt-one /data/nemesis/epp/tbt-one-all /data/nemesis/epp/tbt-roads /data/nemesis/epp/osm.map /data/data/com.daudio.app.dipo/files/tbt-now /data/data/com.daudio.app.dipo/files/tbt-now.new \
-            /data/data/com.mnsoft.navi/files/epp_engine.sum /data/data/com.mnsoft.navi/files/epp_engine.sum.new ;; # 1.0.99 (approval 292): the engine file's kept check sum
+            /data/data/com.mnsoft.navi/files/epp_engine.sum /data/data/com.mnsoft.navi/files/epp_engine.sum.new \
+            /data/data/com.mnsoft.navi/files/epp_engine.txt /data/data/com.mnsoft.navi/files/epp_map.state /data/data/com.mnsoft.navi/app_epp_map ;;
+        # the last five in the car's navigation: the engine file's kept check sum (1.0.99, approval 292), how a car's engine differs, whether the
+        # app died in a lookup, and the map helper (1.1.0, approval 307)
 esac
 exit 0

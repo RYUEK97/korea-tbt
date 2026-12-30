@@ -100,6 +100,14 @@ L open 420 auto; ck "server up" 'up'
 ck "page: closes in 7 minutes" '$C/ | grep -q "약 7분 뒤"'
 L close; gone
 ck "closed within seconds, nothing left" '[ ! -d $W/run ] && ! pgrep -f "$W/c K7Logs" >/dev/null && fw | cmp -s - $W/before'
+# 1.1.0 (approval 314): the page's program found by one grep, not by one for each process; a car's grep without -l: one by one as before
+G=$(command -v grep); mkdir $W/g; printf '#!/bin/sh\necho x >> %s/greps\n[ -e %s/nol ] && [ "$1" = -l ] && exit 2\nexec %s "$@"\n' $W $W $G > $W/g/grep; chmod +x $W/g/grep
+sed -n '/^stop_j() {/,/^}/p' $S/logs.sh > $W/stop_j.sh; echo stop_j >> $W/stop_j.sh
+for x in one nol; do rm -f $W/nol; [ $x = nol ] && : > $W/nol; : > $W/greps; mksh -c 'sleep 60; :' K7Logs & J=$!; mksh -c 'sleep 60; :' other & O=$!; sleep .3
+    P=$(ls -d /proc/[0-9]* | wc -l); PATH=$W/g:$PATH mksh $W/stop_j.sh; sleep .3; N=$(wc -l < $W/greps)
+    if [ $x = one ]; then ck "closing starts grep twice, whatever runs ($P processes): the page's program is ended, another one is not" '[ $N = 2 ] && ! kill -0 $J 2>/dev/null && kill -0 $O 2>/dev/null'
+    else ck "a grep without -l: as before, one by one" '[ $N -ge 5 ] && ! kill -0 $J 2>/dev/null && kill -0 $O 2>/dev/null'; fi
+    kill $O 2>/dev/null; done; rm -f $W/nol
 ck "notes for the record: open, listening, close, closed" '[ "$(sort $W/notes | tr "\n" "|")" = "server listening|window close auto|window closed|window open auto 420 s|" ] && [ "$(tail -1 $W/notes)" = "window closed" ]'
 ck "its own log kept beside the drives" 'grep -q "listening on 127.0.0.1:$PORT" $W/car/.wifi-log.txt && grep -q "port $PORT closed" $W/car/.wifi-log.txt'
 : > $W/starts; K7_LWAIT=3 L open 420 auto; sleep .5; L close; gone

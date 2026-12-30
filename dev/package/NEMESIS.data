@@ -4,7 +4,7 @@ id=korea.tbt
 name=Korea TBT
 favicon=files/icon.png
 type=application,service
-package-version=1.0.99
+package-version=1.1.0
 short-desc="카플레이와 안드로이드 오토의 길안내를 계기판과 HUD에 보여 줍니다."
 detailed-desc="K7과 쏘렌토(카플레이), 니로(안드로이드 오토)에서 확인, 다른 차는 시험용입니다.
 - 다음 회전, 거리, 도착, 차로 안내

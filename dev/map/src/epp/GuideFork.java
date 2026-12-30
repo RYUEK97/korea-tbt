@@ -477,6 +477,8 @@ final class GuideFork {
      * distance (approval 165) with no other one to take, or two of them beyond FAR_CODE (approval 36). That is an answer (the phone's picture
      * stays), not a fork the car's map says nothing about: until 1.0.3 the package's map (OsmFork) was asked 3 s later and showed the fork
      * after all (made-up roads on a PC; no such case in the drive logs). A fork without a code, and no fork at all, are no answer as before.
+     * 1.1.0 (approval 306): so are the other two refusals of a fork with a code: beyond FAR_CODE one that is no way into an underpass or overpass,
+     * and two of them with different pictures within 20 m of each other.
      */
     static boolean declined;
 
@@ -723,13 +725,19 @@ final class GuideFork {
             // 1.7.0 (approval 41): also a motorway exit (164, 165) at the phone's keep or fork (13, 14, 52, 53): the stock showed 164 from
             // 1.4 km where the phone said keep right (K7)
             boolean exitFar = (pic == EXIT_LEFT || pic == EXIT_RIGHT) && (type == 13 || type == 14 || type == 52 || type == 53);
-            if (pic != 91 && pic != 90 && pic != 88 && pic != 87 && !exitFar) return no("far, not a way in: " + pic + " " + how);
+            if (pic != 91 && pic != 90 && pic != 88 && pic != 87 && !exitFar) {
+                declined = entry == 0;
+                return no("far, not a way in: " + pic + " " + how);
+            }
             if (coded > 1) {
                 declined = entry == 0;
                 return no("far, " + coded + " forks: " + how);
             }
         }
-        if (second - best < 20) return no("two forks: " + how);
+        if (second - best < 20) {
+            declined = entry == 0;
+            return no("two forks: " + how);
+        }
         take(foundWay, found, foundPair, foundExit);
         why = "picture " + pic + " " + how + " reads " + reads;
         // 1.7.0 (approval 49): the plain forks about the phone's point beside the coded one taken (their distance off it, the coded

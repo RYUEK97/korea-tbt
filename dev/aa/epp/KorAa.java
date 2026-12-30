@@ -322,8 +322,12 @@ public final class KorAa {
         KorRaw.turn(event, side, angle, number, text);
         if (event < 0 || event > DESTINATION) return;
         Turn t = new Turn(event, side, angle, number, text);
-        turned = true;
-        waitAt = -1;
+        // 1.1.0 (approval 316): a camera's notice is no turn of the new route: until 1.0.99 one that came while the phone looked for another way, or
+        // just after, ended the search picture early and the old route's turn came up again without a distance
+        if (event != NAME_CHANGE || !camera(t.text)) {
+            turned = true;
+            waitAt = -1;
+        }
         if (event == NAME_CHANGE) {
             if (change != null) {
                 if (!camera(t.text)) cameraAt = -1;
@@ -485,14 +489,14 @@ public final class KorAa {
         KorRaw.distance(m);
         // while rerouting nobody knows whose distance it is
         if (m < 0 || rerouting || turn == null) return;
-        waitAt = -1;
         if (cameraAt >= 0 && change != null && !over(now)) {
             // 1.0.3 (approval 282): until the phone names the turn again
             oddAt = now;
             if (!held) hold();
             goesOn(m, now);
-            return;
+            return; // nor is its distance the new route's (approval 316)
         }
+        waitAt = -1;
         if (low(m, now) || high(m, now)) {
             goesOn(m, now);
             return;
