@@ -1293,6 +1293,16 @@ public final class K7Logs {
         return esc(st);
     }
 
+    private static final String[][] STOPPED = {
+            {"map engine not read", "\ucc28\uc758 \uc9c0\ub3c4 \uc5d4\uc9c4 \ud30c\uc77c\uc744 \uc77d\uc9c0 \ubabb\ud568"}, // 차의 지도 엔진 파일을 읽지 못함
+            {"map engine's place not read", "\ucc28\uc758 \uc9c0\ub3c4 \uc5d4\uc9c4 \uc790\ub9ac\ub97c \uc54c\uc544\ub0b4\uc9c0 \ubabb\ud568"}, // 차의 지도 엔진 자리를 알아내지 못함
+            {"helper damaged", "\uc9c0\ub3c4 \ub3c4\uc6b0\ubbf8 \ud30c\uc77c\uc774 \uc190\uc0c1\ub428"}, // 지도 도우미 파일이 손상됨
+            {"helper not written", "\uc9c0\ub3c4 \ub3c4\uc6b0\ubbf8 \ud30c\uc77c\uc744 \uc800\uc7a5\ud558\uc9c0 \ubabb\ud568"}, // 지도 도우미 파일을 저장하지 못함
+            {"helper not loaded", "\uc9c0\ub3c4 \ub3c4\uc6b0\ubbf8\ub97c \ubd88\ub7ec\uc624\uc9c0 \ubabb\ud568"}, // 지도 도우미를 불러오지 못함
+            {"no state file", "\uc9c0\ub3c4 \uc0c1\ud0dc \ud30c\uc77c\uc744 \uc5f4\uc9c0 \ubabb\ud568"}, // 지도 상태 파일을 열지 못함
+            {"error ", "\uc9c0\ub3c4 \uc77d\uae30\uc5d0\uc11c \uc624\ub958\uac00 \ub0a8"}, // 지도 읽기에서 오류가 남
+    };
+
     /** the words for "stopped: <why>" */
     private static String stopped(String why, String again) {
         if (why.startsWith("the app died")) return "\uaebc\uc9d0 (\uc21c\uc815 \ub0b4\ube44 \uc571\uc774 \uc9c0\ub3c4 \uc870\ud68c " + (why.contains("twice") ? "\ub4a4 \ub450 \ubc88" : "\uc911\uc5d0")
@@ -1300,6 +1310,8 @@ public final class K7Logs {
         if (why.startsWith("error ") && why.endsWith("in a row")) return "\uaebc\uc9d0 (\uc870\ud68c \uc624\ub958\uac00 3\ubc88 \uc774\uc5b4\uc838 \ub2e4\uc74c \uc2dc\ub3d9\uae4c\uc9c0 \uaebc \ub460)";
         if (why.startsWith("other map engine")) return "\uaebc\uc9d0 (\ucc28\uc758 \uc9c0\ub3c4 \uc5d4\uc9c4\uc774 \ub2e4\ub978 \ubc84\uc804)";
         if (why.startsWith("map engine not loaded")) return "\uaebc\uc9d0 (\ucc28\uc758 \uc9c0\ub3c4 \uc5d4\uc9c4\uc774 \uc62c\ub77c\uc624\uc9c0 \uc54a\uc74c, \ub2e4\uc74c \uc2dc\ub3d9\uae4c\uc9c0)";
+        // 1.1.0 (approval 321): the rest of what epp/MapRead can say; until then in its own English words, with where it went wrong (that is in the record)
+        for (String[] w : STOPPED) if (why.startsWith(w[0])) return "\uaebc\uc9d0 (" + w[1] + ", \ub2e4\uc74c \uc2dc\ub3d9\uae4c\uc9c0)";
         return "\uaebc\uc9d0 (" + esc(why) + ")";
     }
 

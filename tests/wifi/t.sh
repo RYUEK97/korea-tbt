@@ -160,6 +160,19 @@ st boot-1 "stopped: error IllegalStateException 3 in a row"; ck "three errors in
 st boot-1 "off by switch"; ck "off by switch" 'P | grep -q "꺼짐 (스위치로 끔)"'
 st boot-1 "stopped: other map engine $(printf "0123456789abcdef%.0s" 1 2 3 4)"; ck "another map engine" 'P | grep -q "꺼짐 (차의 지도 엔진이 다른 버전)"'
 st boot-1 "stopped: <b>x</b> & y"; ck "any other reason as it is, escaped" 'P | grep -q "꺼짐 (&lt;b&gt;x&lt;/b&gt; &amp; y)" || $C/ | grep -q "꺼짐 (&lt;b&gt;x&lt;/b&gt; &amp; y)"'
+# 1.1.0 (approval 321): every reason epp/MapRead can give is told in Korean, none of its English left
+while IFS='|' read -r x y; do st boot-1 "stopped: $x"; ck "321 $x" '[ "$(P)" = "패키지 1.7.3 · 지도 읽기 꺼짐 ($y, 다음 시동까지)" ]'; done <<X
+map engine not read, FileNotFoundException at IoBridge.java:452 < MapRead.java:547|차의 지도 엔진 파일을 읽지 못함
+map engine's place not read, IllegalArgumentException at LoadedEngineRanges.java:40|차의 지도 엔진 자리를 알아내지 못함
+map engine not loaded|차의 지도 엔진이 올라오지 않음
+helper damaged|지도 도우미 파일이 손상됨
+helper not written|지도 도우미 파일을 저장하지 못함
+helper not written, IOException at MapRead.java:470|지도 도우미 파일을 저장하지 못함
+helper not loaded, UnsatisfiedLinkError at Runtime.java:372|지도 도우미를 불러오지 못함
+no state file|지도 상태 파일을 열지 못함
+error OutOfMemoryError|지도 읽기에서 오류가 남
+X
+printf '%s\n%s\n%s\n' boot-1 "stopped: no state file" "osm alone" > $W/car/.map-state; ck "321 and the package's map goes on" '[ "$(P)" = "패키지 1.7.3 · 지도 읽기 꺼짐 (지도 상태 파일을 열지 못함, 다음 시동까지) · 고가와 지하차도 보충 지도는 사용 중" ]'
 # 1.0.99 (approval 302): the side street reads' switch-off is told too, and the package's map going on where the car's own is not read
 st boot-1 "ready, side street reads off: the app died in one before"; ck "302 ready with the side street reads off: said" '[ "$(P)" = "패키지 1.7.3 · 지도 읽기 켜짐 (옆길 읽기는 꺼짐: 전에 그 읽기 중 내비 앱이 종료됨)" ]'
 st boot-1 "ready, road kinds off: the app died in one before, side street reads off: the app died in one before"; ck "302 with another part: both" 'P | grep -q "지도 읽기 켜짐 (도로 종류, 옆길 읽기는 꺼짐"'
