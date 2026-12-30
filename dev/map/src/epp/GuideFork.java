@@ -471,8 +471,17 @@ final class GuideFork {
      * entry: 0 an underpass, overpass or motorway exit by the phone's turn; -1 or 1 the way onto a motorway at a turn to that side.
      * only: just the straightest way, for the road into the phone's point (into()).
      */
+    /**
+     * 1.0.99 (approval 304): the last walk saw a fork with an underpass or overpass code and left it out on purpose: too far from the phone's
+     * distance (approval 165) with no other one to take, or two of them beyond FAR_CODE (approval 36). That is an answer (the phone's picture
+     * stays), not a fork the car's map says nothing about: until 1.0.3 the package's map (OsmFork) was asked 3 s later and showed the fork
+     * after all (made-up roads on a PC; no such case in the drive logs). A fork without a code, and no fork at all, are no answer as before.
+     */
+    static boolean declined;
+
     private static float[] walk(Road first, int dir, double left, int type, int exit, float meters, long now, Reader in, int entry, boolean only) {
         node = null;
+        declined = false;
         nodeAt = -1;
         pairs = null;
         out = null;
@@ -706,6 +715,7 @@ final class GuideFork {
                 plainOutDir = plainPick.dir;
                 plainNode = plainAt;
             }
+            declined = leftOut;
             return no((plain.length() > 0 ? "fork without a code: " + plain : "no fork") + (plainOut != null ? " / plain out" : ""));
         }
         if (meters > FAR_CODE) {
@@ -713,7 +723,10 @@ final class GuideFork {
             // 1.4 km where the phone said keep right (K7)
             boolean exitFar = (pic == EXIT_LEFT || pic == EXIT_RIGHT) && (type == 13 || type == 14 || type == 52 || type == 53);
             if (pic != 91 && pic != 90 && pic != 88 && pic != 87 && !exitFar) return no("far, not a way in: " + pic + " " + how);
-            if (coded > 1) return no("far, " + coded + " forks: " + how);
+            if (coded > 1) {
+                declined = entry == 0;
+                return no("far, " + coded + " forks: " + how);
+            }
         }
         if (second - best < 20) return no("two forks: " + how);
         take(foundWay, found, foundPair, foundExit);

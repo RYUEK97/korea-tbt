@@ -408,12 +408,8 @@ final class MapRead {
      */
     static boolean lookup(Ask a) throws Exception {
         try {
-            float[] f = look(a);
-            // 0.4.0 (approval 245): a fork the car's own map says nothing about
-            OsmFork.Fork o = osm(a, true, f != null || preId == a.id && preNear != 0);
-            if (f == null && o != null) f = new float[] {o.picture, 0, o.degrees};
             // after a map lookup that went wrong in a way Java can see, go on with the phone's picture
-            answer(a, f);
+            answer(a, both(a));
             errorName = null;
             errors = 0;
             return true;
@@ -427,6 +423,15 @@ final class MapRead {
             stop("error " + n + " " + errors + " in a row");
             return false;
         }
+    }
+
+    /** the car's own map, and the package's where that one has no answer (on its own for the tests, which give the answer themselves) */
+    static float[] both(Ask a) throws Exception {
+        float[] f = look(a);
+        // 0.4.0 (approval 245): a fork the car's own map says nothing about
+        // 1.0.99 (approval 304): not one it has seen and left out on purpose (GuideFork.declined)
+        OsmFork.Fork o = osm(a, true, f != null || preId == a.id && preNear != 0 || declinedId == a.id);
+        return f == null && o != null ? new float[] {o.picture, 0, o.degrees} : f;
     }
 
     /** writes the map helper's library to lib; null, or what went wrong */
@@ -739,6 +744,10 @@ final class MapRead {
             early(a);
             try {
                 f = fork(a, a.type, road, lo, la);
+                if (GuideFork.declined && declinedId != a.id) {
+                    declinedId = a.id;
+                    Log.i("EPP-MAP", "osm: not asked for turn " + a.id + ", the car's map left its fork out: " + GuideFork.why);
+                }
             } finally {
                 GuideFork.early(0, 0, -1);
             }
@@ -1088,6 +1097,8 @@ final class MapRead {
      */
     private static final MapJunctionDisplay AHEAD = new MapJunctionDisplay();
     private static int preId, preNear, preDir, preFar, preSeen;
+    /** 1.0.99 (approval 304): the turn whose coded fork the car's map left out on purpose (GuideFork.declined), 0 none */
+    private static int declinedId;
     private static long preAt = -100000L, preAsked = -100000L;
     private static String preNode = "", preLogged = "";
     /** 1.5.9.11: the kind of the road into the next turn (as tgt... for the turn ahead), found with its picture */
