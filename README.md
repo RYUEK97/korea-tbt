@@ -1,7 +1,7 @@
 # ⚠️ 차 세 대에서만 달려 봤습니다
 
 > [!CAUTION]
-> **1.0.2는 PC 시험만 마쳤습니다.** 1.0.1은 안드로이드 오토로 한 번(25분쯤) 달려 봤고, 0.4.2는 기아 K7 프리미어(카플레이)와 니로 플러그인 하이브리드(안드로이드 오토)에서 한 번씩 달려 봤고, 쏘렌토 하이브리드에서 카플레이로 5분쯤 달려 본 제보가 있습니다. [차종별 확인표](docs/cars.md)
+> **1.0.2는 기아 K7 프리미어에서 카플레이로 한 번(10분쯤) 달려 봤고, 1.0.2에서 고친 안드로이드 오토는 PC 시험만 마쳤습니다.** 1.0.1은 안드로이드 오토로 한 번(25분쯤) 달려 봤고, 0.4.2는 기아 K7 프리미어(카플레이)와 니로 플러그인 하이브리드(안드로이드 오토)에서 한 번씩 달려 봤고, 쏘렌토 하이브리드에서 카플레이로 5분쯤 달려 본 제보가 있습니다. [차종별 확인표](docs/cars.md)
 >
 > - 틀린 안내가 나오거나, 계기판·HUD·순정 내비가 이상하게 동작할 수 있습니다.
 > - 안내가 표지판이나 실제 도로와 다르면 **반드시 표지판과 도로를 따르세요.**
@@ -9,7 +9,7 @@
 >
 > 바탕이 된 개인용 버전은 기아 K7 프리미어 한 대에서만 테스트했습니다.
 >
-> **1.0.2 has no drive report yet; the versions before it have been driven in a few cars.** Guidance may be wrong. Always follow the road and its signs. Use at your own risk.
+> **1.0.2 has been driven once, with CarPlay in one car; its Android Auto fixes have only been tested on a PC.** Guidance may be wrong. Always follow the road and its signs. Use at your own risk.
 
 > [!IMPORTANT]
 > **설치하기 전에 아래 세 가지가 차에 있어야 합니다.**
