@@ -42,6 +42,8 @@ public final class Odd{static Random r;static int n(int k){return r.nextInt(k);}
    for(int k=0;k<CALLS;k++){Fn f=fs.get(n(fs.size()));Object[] a=new Object[f.t.length];for(int q=0;q<a.length;q++)do a[q]=arg(f.t[q]);while(a[q]==null&&GIVEN.contains(f.name));
     if(sleep!=null&&n(3)==0)sleep.invoke(null,(long)new int[]{100,400,1000,3000,20000}[n(5)]);
     try{f.m.invoke(null,a);}catch(InvocationTargetException e){Throwable x=e.getCause();StackTraceElement[] s=x.getStackTrace();String w=f.name+" threw "+x.getClass().getSimpleName()+(s.length>0?" at "+s[0]:"");Integer c=thrown.get(w);thrown.put(w,c==null?1:c+1);}}
+   // what the stand-in for the app's own context keeps of the broadcasts sent through it (KorTbt.ready)
+   try{((List<?>)android.content.Context.class.getField("sent").get(null)).clear();}catch(NoSuchFieldException e){/* that stand-in keeps none */}
    if(no==ROUNDS/10)before=kb();}
   long grown=kb()-before;for(Map.Entry<String,Integer> e:thrown.entrySet()){o.println(" WRONG "+e.getKey()+", "+e.getValue()+" times");wrong++;}
   if(grown>GROWS_KB){o.println(" WRONG the memory grew by "+grown+" KB");wrong++;}

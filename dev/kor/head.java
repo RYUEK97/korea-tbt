@@ -518,6 +518,21 @@ public final class KorTbt {
     private static int mapId, mapType, mapRoads, mapDir;
     private static long mapAt;
 
+    /** 1.0.3 (approval 287): the phone is there: the navigation prepares its map reader (epp/MapRead) and answers the first question sooner */
+    static void ready() {
+        try {
+            Context c = com.daudio.app.dipo.service.DipoService.bC();
+            if (c == null || "0".equals(KorSet.value("tbt"))) return;
+            Intent i = new Intent(ASK);
+            i.setPackage(NAVI);
+            i.addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
+            i.putExtra("ready", true);
+            c.sendBroadcast(i);
+        } catch (Throwable e) {
+            // the first question does it
+        }
+    }
+
     private static void ask(Context c) {
         if (askId == 0 || c == null) return;
         try {
@@ -1239,6 +1254,7 @@ public final class KorTbt {
     private static long asksAt = -1;
 
     public static synchronized void asks() {
+        ready(); // once more: the navigation may have started after the phone was connected
         asks(System.nanoTime() / 1000000L);
     }
 

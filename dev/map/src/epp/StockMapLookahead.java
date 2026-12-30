@@ -16,6 +16,8 @@ final class StockMapLookahead {
  // there, the one the car comes by too; g: an underpass or overpass begins or ends), and how far it went, -1 when it did not begin
  static String nodes="";
  static double reached=-1;
+ /** 1.0.3 (approval 285), for the record: " unread STATUS" when the last walk came to a road that could not be read, else "" */
+ static String unread="";
  static long[] finish(long[] candidate,double best,double second) {
   if(candidate!=null && second-best>=8){lastReason="matched-nearest-node";return candidate;}
   return fail(candidate==null?"target-distance-not-found":"multiple-nearby-target-nodes");
@@ -90,7 +92,7 @@ final class StockMapLookahead {
   out[5]=Math.round(distance);out[6]=token;System.arraycopy(node,5,out,7,node.length-5);return out;
  }
  static long[] find(long[] initial,int direction,double lon,double lat,float target,int token,int kind,Reader reader) {
-  lastReason="searching";nodes="";reached=-1;
+  lastReason="searching";nodes=unread="";reached=-1;
   List<Row> first=rows(initial);if(first==null||direction<0||direction>1||target<=0||target>1200)return fail("incomplete-current-node-or-request");
   double distance=remaining(first.get(0),direction,lon,lat);if(distance<0)return fail("vehicle-off-current-polyline");
   return walk(initial,direction,distance,target,token,kind,reader);
@@ -98,7 +100,7 @@ final class StockMapLookahead {
  // Added here (K7 package, 1.7.3, approval 82): the same walk from the beginning of a road the car is not on yet (the way the turn
  // ahead takes), target metres from there: the junction of the turn after it.
  static long[] findFrom(long[] initial,int direction,float target,int token,int kind,Reader reader) {
-  lastReason="searching";nodes="";reached=-1;
+  lastReason="searching";nodes=unread="";reached=-1;
   List<Row> first=rows(initial);if(first==null||direction<0||direction>1||target<=0||target>1200)return fail("incomplete-current-node-or-request");
   double distance=first.get(0).length;if(distance<=0)return fail("vehicle-off-current-polyline");
   return walk(initial,direction,distance,target,token,kind,reader);
@@ -110,7 +112,12 @@ final class StockMapLookahead {
   long[] candidate=null,alternate=null;double candidateError=999,secondError=999;
   for(int hop=0;hop<32 && System.nanoTime()<deadline;hop++) {
    reached=distance;
-   List<Row> data=rows(current);if(data==null)return fail("incomplete-forward-node");Row in=data.get(0);
+   List<Row> data=rows(current);if(data==null){
+    // 1.0.3 (approval 285): the road beyond cannot be read (its number for the record): the junction found before it counts (until 1.0.2 it was thrown away)
+    unread=" unread "+(current==null||current.length<2?"none":""+current[1]);
+    return candidate==null?fail("incomplete-forward-node"):finishCompound(candidate,alternate,candidateError,secondError,kind,reader);
+   }
+   Row in=data.get(0);
    if(!visited.add(in.parcel+":"+in.link+":"+direction))return fail("cycle");
    boolean gradeBoundary=false;
    for(Row r:data)if(r.over!=in.over||r.under!=in.under)gradeBoundary=true;

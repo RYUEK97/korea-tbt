@@ -119,6 +119,24 @@ public final class KorAa {
     private static long lowAt = -1, highAt = -1;
     /** the last distance that was another point's: a name change is held on while such ones come in between */
     private static long oddAt = -1;
+    /** since when a camera's notice is held, for CAMERA_MS at most: longer than that it is held as any other name change */
+    private static long cameraAt = -1;
+    private static final long CAMERA_MS = 20000L;
+    /** a name change's words do not take the turn's place while the other point's distances have come within this time */
+    private static final long OTHER_MS = 1500L;
+
+    /**
+     * 1.0.3 (approval 284): metres shown instead of the turn's last own ones while another point's distances come in between (until 1.0.2 the
+     * number stood still for 2 to 4 s), -1: its own. What is decided by the distance goes on by metres
+     */
+    private static int est = -1;
+    /** that other point's last distance and its time, -1 none; the car's m/s by the turn's own distances: the last step's, and the smaller of the last two */
+    private static int oddM = -1, stepSpeed = -1, speed;
+    private static long oddMAt = -1;
+    /** the turn's distance goes on only nearer than this, and never below this; two distances further apart in time tell no way */
+    private static final int GOES_ON_M = 1000, GOES_ON_TO_M = 10;
+    private static final long GOES_ON_MS = 2500L, SPEED_LEAST_MS = 300L;
+
     /** when the distance last changed: one that has stood still for long (no position) may jump by itself */
     private static long movedAt = -1;
     private static final long STALE_MS = 15000L;
@@ -145,6 +163,12 @@ public final class KorAa {
 
     private static long now() {
         return System.nanoTime() / 1000000L;
+    }
+
+    /** 1.0.3 (approval 287): the phone is connected (GpmNaviTBTManager): the car's navigation gets its map ready before the first turn */
+    public static void connected(Context c) {
+        KorNavi.context(c);
+        if (Gate.tbt()) KorNavi.ready();
     }
 
     // ---- from the phone
@@ -181,6 +205,7 @@ public final class KorAa {
             KorTurn.end(now);
             return;
         }
+        if (!live) KorNavi.ready(); // once more: the navigation may have started after the phone was connected
         live = true;
         if (over != null && turn == null) turn = over; // the very guidance that was ended here goes on
         over = null;
@@ -205,6 +230,8 @@ public final class KorAa {
         unhold();
         turnAt = lowAt = highAt = oddAt = waitAt = -1;
         passed = false;
+        noOther();
+        noSpeed();
         far();
         for (int i = 0; i < 3; i++) coming[i] = ahead[i] = null;
     }
@@ -243,6 +270,7 @@ public final class KorAa {
 
     private static void unhold() {
         change = heldTurn = null;
+        cameraAt = -1;
         held = false;
         heldText = null;
     }
@@ -268,11 +296,14 @@ public final class KorAa {
         waitAt = -1;
         if (event == NAME_CHANGE) {
             if (change != null) {
+                if (!camera(t.text)) cameraAt = -1;
+                else if (cameraAt < 0) cameraAt = now;
                 change = t;
                 return;
             }
             if (holds(now)) {
                 change = t;
+                cameraAt = camera(t.text) ? now : -1;
                 held = false;
                 // long after its event as well: held on only while distances of another point come in between (end())
                 changeBase = sameText != null ? -1 : metres;
@@ -298,6 +329,47 @@ public final class KorAa {
                 && turn.event != ROUNDABOUT_ENTER && turn.event <= STRAIGHT;
     }
 
+    /** 1.0.3 (approval 282): a speed camera's notice by its name: no turn, and neither its name nor its distance is the turn's */
+    static boolean camera(String name) {
+        return name.contains("단속") || name.equals("박스형") || name.equals("이동식");
+    }
+
+    /** another point's distance came instead of the turn's: the one shown gets less by what that one did, or else by the car's speed */
+    private static void goesOn(int m, long now) {
+        if (metres < 0 || metres >= GOES_ON_M) est = -1;
+        else {
+            int from = est >= 0 ? est : metres;
+            long ms = Math.max(0L, now - (oddMAt >= 0 ? oddMAt : metresAt));
+            boolean same = oddMAt >= 0 && ms < GOES_ON_MS && m <= oddM && oddM - m <= SLACK_M + SPEED * ms / 1000L;
+            int less = same ? oddM - m : (int) (speed * Math.min(ms, GOES_ON_MS) / 1000L);
+            est = Math.max(from - less, Math.min(from, GOES_ON_TO_M));
+        }
+        oddM = m;
+        oddMAt = now;
+    }
+
+    /** the turn's own distance is here, still to be put into metres */
+    private static void own(int m, long now) {
+        long ms = now - metresAt;
+        if (metres < 0 || m > metres) noSpeed();
+        else if (metres < GOES_ON_M && ms >= SPEED_LEAST_MS) {
+            int v = (int) Math.min(SPEED, (metres - m) * 1000L / ms);
+            speed = stepSpeed < 0 ? 0 : Math.min(stepSpeed, v);
+            stepSpeed = v;
+        }
+        noOther();
+    }
+
+    private static void noOther() {
+        est = oddM = -1;
+        oddMAt = -1;
+    }
+
+    private static void noSpeed() {
+        speed = 0;
+        stepSpeed = -1;
+    }
+
     /** by its last own distance the turn cannot be passed yet */
     private static boolean ahead(long now) {
         return metres >= 0 && metres - SPEED * Math.max(0L, now - metresAt) / 1000L > HIGH_FROM_M;
@@ -309,6 +381,8 @@ public final class KorAa {
     }
 
     private static long end() {
+        // 1.0.3 (approval 282)
+        if (cameraAt >= 0 && change != null) return Math.max(turnAt + HOLD_MS, cameraAt + CAMERA_MS);
         return Math.max(turnAt + HOLD_MS, oddAt < 0 ? 0 : oddAt + LOW_MS);
     }
 
@@ -348,6 +422,8 @@ public final class KorAa {
         arrived = via = false;
         sameText = null;
         lowAt = highAt = oddAt = -1;
+        noOther();
+        noSpeed();
         if (t.like(ahead[0])) {
             ahead[0] = ahead[1];
             ahead[1] = ahead[2];
@@ -369,7 +445,17 @@ public final class KorAa {
         // while rerouting nobody knows whose distance it is
         if (m < 0 || rerouting || turn == null) return;
         waitAt = -1;
-        if (low(m, now) || high(m, now)) return;
+        if (cameraAt >= 0 && change != null && !over(now)) {
+            // 1.0.3 (approval 282): until the phone names the turn again
+            oddAt = now;
+            if (!held) hold();
+            goesOn(m, now);
+            return;
+        }
+        if (low(m, now) || high(m, now)) {
+            goesOn(m, now);
+            return;
+        }
         boolean isFirst = first;
         first = false;
         if (sameText != null) {
@@ -398,6 +484,7 @@ public final class KorAa {
             }
             jumpFrom = -1;
         } else if (!isFirst && metres >= 0 && (metres <= LAST_M && m > metres + RISE_M || m > metres + JUMP_M)) jumpFrom = metres;
+        own(m, now);
         if (m != metres) movedAt = now;
         metres = m;
         metresAt = now;
@@ -492,7 +579,7 @@ public final class KorAa {
 
     /** something waits: ask due() again soon */
     public static synchronized boolean waits() {
-        return live && (deadline() >= 0 || closeAt >= 0);
+        return live && (deadline() >= 0 || closeAt >= 0 || KorMap.busy(now()));
     }
 
     /** show() has something else to show although the phone sent nothing */
@@ -502,7 +589,7 @@ public final class KorAa {
 
     static synchronized boolean due(long now) {
         long d = deadline();
-        return live && (switched || d >= 0 && now >= d);
+        return live && (switched || d >= 0 && now >= d || KorMap.due(now)); // 1.0.3 (approval 286): or the map has
     }
 
     private static long deadline() {
@@ -525,6 +612,10 @@ public final class KorAa {
             sameText = null;
         }
         if (change == null) return;
+        if (cameraAt >= 0 && !held && !over(now)) {
+            hold();
+            return;
+        }
         // no distance came: rather the name change than a turn that may be over; but one that was held for this turn is held again
         if (!held && !passed && now - turnAt < HOLD_MS && change.text.equals(heldText) && turn.like(heldTurn)) held = true;
         else release();
@@ -553,6 +644,7 @@ public final class KorAa {
         if (!live) return;
         KorRaw.trip(trip, point, au, miles);
         switched = false;
+        KorMap.shown();
         expire(now);
         boolean searching = rerouting || waitAt >= 0;
         if (turn == null && !searching) return;
@@ -571,7 +663,7 @@ public final class KorAa {
                     if (!road.contains("경유지")) desc = "경유지";
                     far(); // the phone goes on after it
                 } else if (arrived) state = ARRIVED;
-            } else if (held && change.text.length() > 0 && plain(k, turn.text) && plain(k, change.text)) road = change.text;
+            } else if (held && cameraAt < 0 && now - oddAt > OTHER_MS && change.text.length() > 0 && plain(k, turn.text) && plain(k, change.text)) road = change.text;
         }
         KorTurn.lower(); // turns come after an end only with a new guidance
         // the app has just sent a name of its own with a new turn, so it goes out with every update, as CarPlay's does
@@ -580,7 +672,8 @@ public final class KorAa {
         n.name = name;
         c.updateTPCrossroadName(n);
         KorRaw.name(name);
-        KorTurn.route(state, trip, Math.max(metres, 0), metres > 0 ? "route " + route : "");
+        int left = est >= 0 ? est : metres;
+        KorTurn.route(state, trip, Math.max(left, 0), metres > 0 ? "route " + route : "");
         KorTurn.row(0, index, k[0], k[1], k[2], k[3], k[4] != 0, 0, desc, road, null);
         for (int i = 0; i < 2 && !searching && ahead[i] != null; i++) {
             int[] a = ahead[i].kind(au);
@@ -589,7 +682,7 @@ public final class KorAa {
         }
         KorTurn.show(c, 0, miles, now);
         shown = KorTurn.shownName();
-        if (!searching) KorSaid.lanes(index, k[0], metres);
+        if (!searching) KorSaid.lanes(index, k[0], left);
     }
 
     /** the words say nothing of a toll gate, rest area, underpass or overpass: another name does not change the picture */

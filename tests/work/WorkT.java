@@ -24,10 +24,19 @@ public class WorkT{static int bad;static final List<Object[]> E=Collections.sync
    if(to.endsWith("dipo"))ck("CarPlay without a fork: no answer, as before",a==0,a+" of "+k);else ck("Android Auto: each question answered with nothing",a==k,a+" of "+k);}
   ck("no helper loaded",MapLib.loads==0,MapLib.loads);ck("nothing kept of what is no library",!new File(Context.dir,"epp_engine.txt").exists(),"");
   System.out.println(bad==0?"WorkT other ok":"WorkT other: "+bad+" WRONG");System.exit(bad==0?0:1);}
- public static void main(String[] z)throws Exception{if(z[0].equals("other"))other();boolean rec=z[0].equals("on");MapRead.places=rec;MapLib.WHERE=new long[]{0,127*360000,37*360000,0,0,300};
+ /** 1.0.3, approval 287: a phone is connected: the files are got ready, the map is not touched; the first question is then answered at once */
+ static void ready()throws Exception{File h=new File(c.getDir("epp_map",0),"libeppmap.so");h.delete();Intent i=new Intent("epp.tbt.MAP");i.putExtra("ready",true);
+  MapRead.onAsk(i);MapRead.onAsk(i);long t=now();while(!h.exists()&&now()-t<10000)Thread.sleep(20);Thread.sleep(2500);
+  ck("the helper's file is there",h.exists(),h.length());ck("nothing loaded, nothing of the map read, nothing answered",MapLib.loads==0&&E.isEmpty(),MapLib.loads+" "+E.size());
+  ck("the app's end now would not count against the map",!new File(c.getFilesDir(),"epp_map.state").exists(),"");
+  int th=0;for(Thread x:Thread.getAllStackTraces().keySet())if(x.getName().equals("epp-map"))th++;ck("told twice: one thread",th==1,th);
+  at(-300);t=now();MapRead.onAsk(q(3,2,300));while(now()-t<3000&&!E.stream().anyMatch(e->e[0].equals("answer")))Thread.sleep(5);long w=now()-t;ck("the first answer within half a second",w<500,w+" ms");
+  ck("loaded once",MapLib.loads==1,MapLib.loads);
+  System.out.println(bad==0?"WorkT ready ok":"WorkT ready: "+bad+" WRONG");System.exit(bad==0?0:1);}
+ public static void main(String[] z)throws Exception{if(z[0].equals("other"))other();boolean ready=z[0].equals("ready"),rec=z[0].equals("on")||ready;MapRead.places=rec;MapLib.WHERE=new long[]{0,127*360000,37*360000,0,0,300};
   File lib=new File(Context.dir,"engine.so");Context.dir.mkdirs();try(FileOutputStream o=new FileOutputStream(lib)){o.write("made up".getBytes());}
   MapRead.enginePath=lib.getPath();StringBuilder s=new StringBuilder();for(byte b:java.security.MessageDigest.getInstance("SHA-256").digest("made up".getBytes()))s.append(String.format("%02x",b));MapRead.ENGINE=s.toString();
-  MapRead.listen(c);Sim.fork(0,90,0,0,0,0);
+  MapRead.listen(c);Sim.fork(0,90,0,0,0,0);if(ready)ready();
   System.out.println("-- the recorder "+z[0]);
   // a right turn: the first lookup finds the node, the second confirms it
   List<Object[]> r=ask(3,2,300,7000);List<Long> g=gaps(r);

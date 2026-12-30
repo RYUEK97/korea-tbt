@@ -72,7 +72,8 @@ E
 C Lcom/google/android/projection/sink/navigation/GpmNaviTBTManager;
 K <init>(Landroid/content/Context;)V
 M 82712404eed09406 0 1
-H 2 2 0 4 bf1cd53a51322572 26
+H 2 2 0 4 bf1cd53a51322572 27
+invoke-static {p1}, Lepp/KorAa;->connected(Landroid/content/Context;)V
 const/4 v0, -0x1
 iput v0, p0, Lcom/google/android/projection/sink/navigation/GpmNaviTBTManager;->mTripMeters:I
 iput v0, p0, Lcom/google/android/projection/sink/navigation/GpmNaviTBTManager;->mTripSeconds:I

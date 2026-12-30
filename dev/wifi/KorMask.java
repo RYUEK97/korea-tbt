@@ -45,15 +45,52 @@ public final class KorMask {
     /** "12-26 18:00:00.123  1234  1250 I Tag     : text" */
     private static final Pattern LINE = Pattern.compile("^(\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d\\.\\d+ +\\d+ +\\d+ ([VDIWEFA]) )(.*?) *: ?(.*)$");
 
+    /** false: surely a line that is not kept, by its program's name alone. A line not as logcat writes it goes to the pattern */
+    private static boolean maybe(String l) {
+        int i = 0, n = l.length();
+        for (int part = 0; part < 4; part++) { // date, time, process, thread
+            while (i < n && l.charAt(i) != ' ') i++;
+            while (i < n && l.charAt(i) == ' ') i++;
+        }
+        if (i + 2 >= n || l.charAt(i + 1) != ' ') return true;
+        for (i += 2; i < n && l.charAt(i) == ' ';) i++;
+        for (String t : TAGS) if (l.startsWith(t.endsWith("*") ? t.substring(0, t.length() - 1) : t, i)) return true;
+        for (String t : CRASH) if (l.startsWith(t, i)) return true;
+        return false;
+    }
+
+    /** what masking made of a text before: the stock apps write the same ones again and again. Only those that taught no name, and none from before a new name */
+    private static final int KNOWN = 512;
+    private static final java.util.LinkedHashMap<String, String> DONE = new java.util.LinkedHashMap<String, String>(1024, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(java.util.Map.Entry<String, String> e) {
+            return size() > KNOWN;
+        }
+    };
+    private static int doneNames = -1;
+
+    private static String masked(String s) {
+        if (NAMES.size() != doneNames) {
+            DONE.clear();
+            doneNames = NAMES.size();
+        }
+        String d = DONE.get(s);
+        if (d != null) return d;
+        d = mask(s);
+        if (NAMES.size() == doneNames) DONE.put(s, d);
+        return d;
+    }
+
     /** the line as it is written, null when it is not kept */
     static String line(String l) {
         if (l.length() > LONGEST) l = l.substring(0, LONGEST);
+        if (!maybe(l)) return null;
         Matcher m = LINE.matcher(l);
         if (!m.find()) return null;
         String tag = m.group(3).trim();
         if (tag.equals("EPP-MAP") && ENGINE.matcher(m.group(4)).matches()) return m.group(1) + tag + ": " + m.group(4);
         if (tag.startsWith("CarPlay_") && MAP_APP.matcher(m.group(4)).matches()) return m.group(1) + tag + ": " + m.group(4).trim();
-        return kept(m.group(2), tag) ? m.group(1) + mask(tag) + ": " + mask(m.group(4)) : null;
+        return kept(m.group(2), tag) ? m.group(1) + masked(tag) + ": " + masked(m.group(4)) : null;
     }
 
     /** 0.1.0 (approval 183): epp/MapRead's line of a map engine it does not know: the file's SHA-256 is the same in every car with that engine */
@@ -303,6 +340,7 @@ public final class KorMask {
             return false;
         } finally {
             NAMES.clear();
+            DONE.clear();
         }
     }
 

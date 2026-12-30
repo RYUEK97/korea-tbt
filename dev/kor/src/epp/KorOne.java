@@ -100,6 +100,7 @@ public final class KorOne implements HfDeviceBTCMManager.BTCMServiceListener, Ru
     /** e/a.connected: the iAP2 link is up; comp 5 the wireless one, addr its phone, b the app's iAP2 object */
     public static void connected(com.daudio.app.dipo.e.b b, int comp, String addr) {
         guard(comp, addr);
+        KorTbt.ready();
         KorOneOffer.connected(b, comp, addr);
     }
 

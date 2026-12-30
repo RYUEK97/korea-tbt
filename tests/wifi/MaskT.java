@@ -162,6 +162,13 @@ public final class MaskT {
                 continue;
             }
             String body = got.substring(got.indexOf(": ") + 2);
+            // 1.0.3 (approval 288): the same text again comes out of the memory: the same, but for names that it has taught meanwhile
+            String more = KorMask.line(head + tag + ": " + t), twice = KorMask.line(head + tag + ": " + t);
+            if (more == null || !more.equals(twice)) {
+                if (changed++ < 10) System.out.println("WRONG not the same twice: " + more + " / " + twice);
+                continue;
+            }
+            body += "\n" + more.substring(more.indexOf(": ") + 2);
             for (String x : secret) {
                 met2++;
                 // one letter: as a word of its own, others have it in them

@@ -5,14 +5,14 @@ import java.lang.reflect.Method;
 
 /** 0.3.0, approvals 202 and 213: an answer of the map about the turn before is still on its way as the new turn comes; and the phone's word that no turn comes after. Run by KorTest. */
 final class LateTest {
-    private static Object field(String name, Object v) throws Exception {
+    static Object field(String name, Object v) throws Exception {
         Field f = KorMap.class.getDeclaredField(name);
         f.setAccessible(true);
         if (v != null) f.set(null, v);
         return f.get(null);
     }
 
-    private static void work() throws Exception {
+    static void work() throws Exception {
         Method m = KorMap.class.getDeclaredMethod("work");
         m.setAccessible(true);
         m.invoke(null);

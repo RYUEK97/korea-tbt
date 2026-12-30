@@ -9,5 +9,5 @@ sed -i 's/System\.load(/MapLib.load(/' "$O/src/MapRead.java"; grep -q 'MapLib\.l
 sed 's/static long\[\] query(long\[\] r){/static int loads;static void load(String p){loads++;WorkT.E.add(new Object[]{"load",WorkT.now()});}\n &WorkT.E.add(new Object[]{"query",WorkT.now()});/; s/static long\[\] where(){/&WorkT.E.add(new Object[]{"where",WorkT.now()});/; s/static long\[\] kind(long p,long l){/&WorkT.E.add(new Object[]{"kind",WorkT.now()});/' $S/src/MapLib.java > "$O/src/MapLib.java"
 javac -encoding UTF-8 --release 8 -nowarn -Xlint:-options -d "$O/o" "$O"/src/*.java $S/SimClock.java $(find $S/st -name "*.java") \
     $(cd $W/kor/stub && find . -name "*.java" | while read f; do [ -e $S/st/$f ] || echo $W/kor/stub/$f; done) $W/stk/stub/com/mnsoft/navi/NativeCall.java || exit 1
-for x in on off other; do ( cd "$O"; java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Deppdir="$O/dir/$x" -Dosm="$W/package/files/osm.map" -cp o epp.WorkT $x > $x.out 2>&1; echo $? > $x.rc ) & done; wait
-cat "$O/on.out" "$O/off.out" "$O/other.out"; [ "$(cat "$O/on.rc" "$O/off.rc" "$O/other.rc" | tr -d '\n')" = 000 ] && ! grep -q "^ *WRONG" "$O"/*.out
+for x in on off other ready; do ( cd "$O"; java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Deppdir="$O/dir/$x" -Dosm="$W/package/files/osm.map" -cp o epp.WorkT $x > $x.out 2>&1; echo $? > $x.rc ) & done; wait
+cat "$O/on.out" "$O/off.out" "$O/other.out" "$O/ready.out"; [ "$(cat "$O/on.rc" "$O/off.rc" "$O/other.rc" "$O/ready.rc" | tr -d '\n')" = 0000 ] && ! grep -q "^ *WRONG" "$O"/*.out
