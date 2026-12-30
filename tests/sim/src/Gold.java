@@ -44,7 +44,8 @@ public class Gold{static StringBuilder out;static List<Intent> asks=new ArrayLis
    int rem=(int)Math.max(0,quiet>0?(n(2)==0?0:9):m);if(quiet>0)quiet--;if(rem>=1000)rem=(rem+50)/100*100;if(n(60)==0)rem+=70;
    if(n(12)==0)lanes(lane=n(70));boolean on=lane>=0&&n(5)>0;
    KorTbt.seen(rem,rem==0?(n(2)==0?null:""):rem+" m");KorTbt.between(t.dist);KorTbt.trip(n(6)==0?-1:(int)sum);KorLanes.now(on,lane,on&&n(4)==0?KorLanes.THROUGH:t.type);
-   int[] a=KorTbt.turn(icon(t.type),t.idx,t.type,t.side,t.type==8||t.type==30?1:0,t.exit,rem,n(40)==0?5:1,t.desc,t.road,t.angles);String name=KorLanes.say(KorTbt.name);
+   // the app's order (e/u.a): the road's name is asked for first, then the turn is told, and the name it gives goes out after that one
+   String said=KorLanes.say(t.road);int[] a=KorTbt.turn(icon(t.type),t.idx,t.type,t.side,t.type==8||t.type==30?1:0,t.exit,rem,n(40)==0?5:1,t.desc,t.road,t.angles);String name=KorTbt.name!=null?said+">"+KorTbt.name:said;
    StringBuilder o=new StringBuilder();o.append(up).append(' ').append(t.idx).append('/').append(t.type).append(' ').append(rem).append(" -> ").append(Arrays.toString(a)).append(" far ").append(KorTbt.far).append(" fill ").append(KorTbt.fill).append(" busy ").append(KorTbt.busy).append(" [").append(name).append("] ").append(KorTbt.shown(rem,unit)).append(' ').append(KorTbt.compass()).append(' ').append(KorTbt.compassError());
    say(o.toString());KorTbt.none();for(int k=1;k<=2&&k<list.size();k++){T q=list.get(k);int h=KorTbt.ahead(k,icon(q.type),q.type,q.side,0,q.exit,q.dist,q.desc,q.road);if(h==0)break;}say("list "+Arrays.toString(KorTbt.more())+" "+KorTbt.third);
    asks.clear();KorTbt.send(c);KorTbt.junction(cl,on,lane);for(Intent i:asks)say("ask"+x(i));

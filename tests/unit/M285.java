@@ -72,7 +72,8 @@ public class M285 {
         row(second, 39, 15, 50, 0, 312, 50, 312);
         row(second, 56, 16, 50, 0, 312, -50, 312);
         g = find(junction(300, 12, 4), 306, second, false);
-        ck("a second junction 12 m on: none is chosen, as before", g.startsWith("none ") && !g.contains("unread"), g);
+        // 1.0.99 (approval 293): this made-up map ends in a ring, which the record now names; two that fit is still the reason, and none the answer
+        ck("a second junction 12 m on: none is chosen, as before", g.startsWith("none multiple-nearby-target-nodes"), g);
         g = find(junction(300, 60, 4), 300, edge, false);
         ck("nothing left of the walk before", g.equals("at 300 matched-hop-0"), g);
         System.out.println(bad == 0 ? "M285 ok" : "M285 PROBLEMS " + bad);

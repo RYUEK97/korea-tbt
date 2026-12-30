@@ -2101,7 +2101,7 @@ public final class KorTbt {
         away = false;
         blank = state == TO_ROUTE || state == 1 && !going;
         // the road's name went out before this (KorLanes.say), empty while blank: with the first picture it is sent again
-        name = blank ? "" : road.length() == 0 && desc.length() > 0 ? KorLanes.say(desc, now) : was && road.length() > 0 ? road : null;
+        name = blank ? "" : road.length() == 0 && desc.length() > 0 ? KorLanes.told(desc, now) : was && road.length() > 0 ? road : null;
         busy = search(state);
         boolean wasStop = jStop;
         jStop = false;

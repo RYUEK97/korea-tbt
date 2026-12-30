@@ -657,7 +657,8 @@ final class MapRead {
      */
     static long gap(Ask a, long since) {
         boolean open = "confirming-node".equals(DISPLAY.state) || DISPLAY.remembers(now());
-        boolean found = stable() && !(entId == a.id && entFar == 0 && entSeen > 0);
+        // 1.0.99 (approval 299): nor while the junction is a provisional one: the lookups that can put it right come as often as before
+        boolean found = stable() && !DISPLAY.provisional() && !(entId == a.id && entFar == 0 && entSeen > 0);
         if (open || !(a.meters > GuideFork.NEAR || found)) return GAP_MS;
         long g = FAR_GAP_MS;
         if (preAsked >= since) g = Math.max(g, preAsked + AHEAD_GAP_MS - since);
@@ -807,6 +808,8 @@ final class MapRead {
         };
         long[] g = StockMapLookahead.find(geometry(road), (int) road[3], lo, la, a.meters, a.id, kind, reader);
         String why = StockMapLookahead.lastReason + StockMapLookahead.unread + StockMapLookahead.bend;
+        // 1.0.99 (approval 299): the walk could not read on: its junction is confirmed as a provisional one (MapJunctionDisplay)
+        boolean cut = StockMapLookahead.unread.length() > 0;
         if (g == null) missed(0, "turn " + a.id + " type " + a.type, a.meters);
         // 1.7.7 (approval 100): the walk's own distance to the junction it found (StockMapLookahead.frame), for the record
         double gm = g != null && g.length > 5 && (g[0] == 3 || g[0] == 5 || g[0] == 8) ? g[5] : -1;
@@ -851,7 +854,7 @@ final class MapRead {
                 why += " / no exit by the code";
             }
         }
-        f = DISPLAY.apply(String.valueOf(a.id), StockMapJunction.node(), f, now(), a.meters, a.limit, lo, la);
+        f = DISPLAY.apply(String.valueOf(a.id), StockMapJunction.node(), f, now(), a.meters, a.limit, lo, la, cut);
         point(a, StockMapJunction.node(), gm);
         if (places() && f != null && f[0] == 13 && enters(a.type) && DISPLAY.node() != null)
             TurnCheck.shown(a.id, a.route, a.place, a.reroutes, DISPLAY.node(), Math.round(f[2] / 7.5f), now());
@@ -1192,7 +1195,8 @@ final class MapRead {
             }
         }
         third(a, lo, la);
-        if (wantShape) {
+        // 1.0.99 (approval 299): not from the way a provisional junction would be left by
+        if (wantShape && !DISPLAY.provisional()) {
             try {
                 shape(a, lo, la);
             } catch (RuntimeException e) {
@@ -1244,6 +1248,8 @@ final class MapRead {
         };
         long[] g = StockMapLookahead.findFrom(reader.read(outRoad.parcel, outRoad.link, outDir), outDir, a.nm, a.nid, 0, reader);
         String why = StockMapLookahead.lastReason + StockMapLookahead.unread + StockMapLookahead.bend;
+        // 1.0.99 (approval 299): a junction of a walk that could not read on is not one of the two that make the answer
+        boolean cut = StockMapLookahead.unread.length() > 0;
         if (g == null) missed(1, "next " + a.nid + " type " + a.ntype, a.nm);
         float[] f = null;
         String node = null;
@@ -1267,10 +1273,10 @@ final class MapRead {
         }
         int roads = f == null ? 0 : (int) f[1], dir = f == null ? 0 : Math.round(f[2] / 7.5f);
         String k = f == null ? "" : node + ":" + roads + ":" + dir;
-        if (f != null && k.equals(shKey)) shSeen++;
+        if (f != null && k.equals(shKey) && !cut) shSeen++;
         else {
             shKey = k;
-            shSeen = f == null ? 0 : 1;
+            shSeen = f == null || cut ? 0 : 1;
         }
         if (shSeen >= 2) {
             shDone = true;
@@ -1663,7 +1669,8 @@ final class MapRead {
                 // a key of another form: no place for the record
             }
         }
-        if (n.equals(found) && stable()) try {
+        // 1.0.99 (approval 299): a provisional junction is not certain: no picture is held by its place (approval 131)
+        if (n.equals(found) && stable() && !DISPLAY.provisional()) try {
             String[] k = n.split(":");
             sureLat = Long.parseLong(k[2]) / MMS8;
             sureLon = Long.parseLong(k[1]) / MMS8;
@@ -1671,12 +1678,13 @@ final class MapRead {
         } catch (RuntimeException e) {
             sureId = 0; // a key of another form
         }
-        if (st.equals(pointState) && t - pointAt < 1000L) return;
+        if (DISPLAY.provisional()) st += " provisional"; // 1.0.99 (approval 299): the change to certain is a line of its own
+        if (st.equals(pointState) && t - pointAt < 1000L && !DISPLAY.replaced) return;
         pointState = st;
         pointAt = t;
         boolean same = n.equals(found);
         Log.i("EPP-MAP", "point turn " + a.id + " map " + (same && map >= 0 ? String.valueOf(Math.round(map)) : "-") + " m " + Math.round(a.meters)
-                + " " + st + (DISPLAY.over ? " kept" : "") + (found != null && !same ? " other" : ""));
+                + " " + st + (DISPLAY.over ? " kept" : "") + (found != null && !same ? " other" : "") + (DISPLAY.replaced ? " replaced" : ""));
     }
 
     /** the answer is this lookup's own fork, not an earlier one that is still held: only then do the roads just found belong to it */

@@ -50,6 +50,8 @@ public class V1099{static int bad;static long t=9000000;static Intent ask;static
   up(43,1,790,800,"나길",900);ck("  and from then on asked as ever",said.equals("")||said.equals("나길"),out);
   come(50,false);up(53,1,12,800,"나길",900);ck("no junction for certain, so nothing stays: the old name for this one update, the new turn's right after it",said.equals("가길")&&KorTbt.name!=null&&!KorTbt.name.equals("가길")&&r[0]!=13,out);
   come(60,true);up(60,2,11,0,"가길",900);ck("the same turn goes on: its name as ever",said.equals("가길")&&KorTbt.staying!=null,out);
+  come(64,false);t+=900;KorTbt.nav(la(y),lo(x),head,t);said=KorLanes.say("",t);KorTbt.seen(150,"150 m");KorTbt.between(0);KorTbt.trip(-1);r=KorTbt.turn(70,67,1,0,0,0,150,1,"다길 방면","",null,t);
+  ck("the next turn has words in place of a road: the old name for this one update, then those words, not the old name once more",said.equals("가길")&&"다길 방면".equals(KorTbt.name),said+">"+KorTbt.name);
   KorTbt.end(ctx);ck("the guidance ends: nothing stays",KorTbt.staying==null,"");
   System.out.println("-- 303: drawn with the map's answer");
   Method news=KorTbt.class.getDeclaredMethod("news");news.setAccessible(true);List<Integer> drawn=com.daudio.app.dipo.e.u.redrawn;

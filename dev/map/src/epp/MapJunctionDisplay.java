@@ -20,15 +20,42 @@ final class MapJunctionDisplay {
  boolean remembers(long now){return accepted==null&&node!=null&&now>=candidateSeen&&now-candidateSeen<=REMEMBER_MS;}
  private float lastDistance,minDistance;
  String state="none";
- void clear(){token=null;node=null;accepted=null;candidateAt=0;candidateSeen=0;lastAccepted=0;missed=false;over=false;state="none";}
+ // 1.0.99 (approval 299, this package): a walk that could not read on (StockMapLookahead.unread; partial here) gives the nearest junction of
+ // the part it read, and the right one may lie just beyond (two junctions 12 to 25 m apart, the road between them not readable at first:
+ // the first was confirmed and held to the turn's end, also after later walks had read on and found the second). A node confirmed by such
+ // walks alone is provisional: a walk that read to its end and finds the same node makes it certain; one that finds another node, twice the
+ // same one with no third between, puts that one in its place (replaced, for the record). A certain node is held as before.
+ private boolean full,provisional;
+ private String other;
+ private int otherSeen;
+ /** the confirmed node took the place of a provisional one in this lookup (for the record) */
+ boolean replaced;
+ /** a node is confirmed, but only by walks that could not read on */
+ boolean provisional(){return accepted!=null&&provisional;}
+ void clear(){token=null;node=null;accepted=null;candidateAt=0;candidateSeen=0;lastAccepted=0;missed=false;over=false;state="none";
+  full=provisional=replaced=false;other=null;otherSeen=0;}
  float[] apply(String turnToken,String candidateNode,float[] candidate,long now,float distance,
          int threshold,double longitude,double latitude) {
+  return apply(turnToken,candidateNode,candidate,now,distance,threshold,longitude,latitude,false);
+ }
+ float[] apply(String turnToken,String candidateNode,float[] candidate,long now,float distance,
+         int threshold,double longitude,double latitude,boolean partial) {
+  replaced=false;
   if(turnToken==null || !turnToken.equals(token) || distance>lastDistance+40
       || (Float.isNaN(distance)||Float.isInfinite(distance)) || distance<0 || distance>threshold) {
    clear();token=turnToken;
   }
   boolean valid=accepted!=null && now>=lastAccepted && now-lastAccepted<=120000
       && distance<=minDistance+30 && plausible(node,longitude,latitude,distance);
+  if(valid && provisional && !partial && candidate!=null && candidateNode!=null && !candidateNode.equals(node)
+      && !((int)accepted[0]==32&&candidate[0]==32) && plausible(candidateNode,longitude,latitude,distance)) {
+   if(candidateNode.equals(other))otherSeen++;else{other=candidateNode;otherSeen=1;}
+   if(otherSeen>=2) {
+    node=candidateNode;accepted=candidate.clone();candidateAt=candidateSeen=lastAccepted=now;lastDistance=minDistance=distance;
+    full=replaced=true;provisional=missed=over=false;other=null;otherSeen=0;
+    state="matched-stable";return frame(distance,threshold);
+   }
+  }
   // A different lookup result must not replace a still plausible confirmed target.
   if(valid && (candidate==null || !node.equals(candidateNode) || ((int)accepted[0]==32&&candidate[0]==32))) {
    lastDistance=distance;minDistance=Math.min(minDistance,distance);
@@ -37,15 +64,17 @@ final class MapJunctionDisplay {
   if(candidate!=null && candidateNode!=null && plausible(candidateNode,longitude,latitude,distance)) {
    // found again after a miss: only while it is remembered, else it begins anew like another node
    boolean stale=accepted==null&&missed&&!(now>=candidateSeen&&now-candidateSeen<=REMEMBER_MS);
-   if(stale||!candidateNode.equals(node)) {node=candidateNode;candidateAt=now;accepted=null;missed=false;over=false;}
+   if(stale||!candidateNode.equals(node)) {node=candidateNode;candidateAt=now;accepted=null;missed=false;over=false;full=false;}
+   if(!partial)full=true;
    candidateSeen=now;lastDistance=distance;
    if(now-candidateAt<350){state="confirming-node";return null;}
    if(accepted==null)over=missed;
    accepted=candidate.clone();lastAccepted=now;minDistance=distance;
+   provisional=!full;if(!provisional){other=null;otherSeen=0;}
    state="matched-stable";return frame(distance,threshold);
   }
   if(remembers(now)){missed=true;state="no-match";lastDistance=distance;return null;}
-  state="no-match";accepted=null;node=null;missed=false;over=false;lastDistance=distance;return null;
+  state="no-match";accepted=null;node=null;missed=false;over=false;full=provisional=false;other=null;otherSeen=0;lastDistance=distance;return null;
  }
  private float[] frame(float distance,int threshold) {
   float[] result=accepted.clone();result[3]=distance;return result;
