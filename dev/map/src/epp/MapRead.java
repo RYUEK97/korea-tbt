@@ -44,7 +44,7 @@ final class MapRead {
     /** a new number forgets what the last build's lookups did */
     private static final int BUILD = 15911;
     private static final long REQUEST_MS = 3000L, POSITION_MS = 2500L, GAP_MS = 600L, FAR_GAP_MS = 1500L;
-    private static int looks, looksMs, looksMost, farLooks, farMs, farMost;
+    private static int looks, looksMs, looksMost, farLooks, farMs, farMost, placeMs;
 
     private static Context ctx;
     private static boolean started;
@@ -127,6 +127,9 @@ final class MapRead {
         int tid, ttype, texit;
         boolean thas;
         float tm;
+        /** 1.1.1 (approval 328), for the record: a roundabout ahead: the phone's kind of turn (0 none), and the next two turns, their kinds and metres */
+        int ring, rtype1, rtype2;
+        float rm1, rm2;
         /** 1.6.8 (approval 28): KorTbt.estimate of this turn (est -1 none; estAt and stepAt ms by now(), from their ages; estV cm/s), its step and chain */
         int est = -1, estV, step, chain;
         long estAt, stepAt;
@@ -227,6 +230,11 @@ final class MapRead {
         a.route = i.getIntExtra("route", 0);
         a.place = i.getIntExtra("place", 0);
         a.reroutes = i.getIntExtra("reroutes", 0);
+        a.ring = i.getIntExtra("ring", 0);
+        a.rtype1 = i.getIntExtra("rtype1", 0);
+        a.rm1 = i.getIntExtra("rm1", 0);
+        a.rtype2 = i.getIntExtra("rtype2", 0);
+        a.rm2 = i.getIntExtra("rm2", 0);
         a.at = now();
         if (a.id == 0 || a.type < 0 || a.meters <= 0 || a.meters > GuideFork.FAR_CODE_MAX || a.limit <= 0 || a.limit > GuideFork.FAR_CODE_MAX) return;
         a.nid = i.getIntExtra("nid", 0);
@@ -602,6 +610,7 @@ final class MapRead {
                 + (guard.whereOff() ? ", place reads off: the app died in one before" : "")
                 + (guard.kindsOff() ? ", road kinds off: the app died in one before" : "") // 0.3.0 (approval 207)
                 + (guard.namesOff() ? ", road names off: the app died in one before" : "")
+                + (guard.ringsOff() ? ", roundabout reads off: the app died in one before" : "") // 1.1.1 (approval 328)
                 + (guard.streetsOff() ? ", side street reads off: the app died in one before" : ""));
         int done = 0;
         while (!dead) {
@@ -642,8 +651,9 @@ final class MapRead {
             }
             if (++looks == 20 || ++done == 3) {
                 Log.i("EPP-MAP", "lookups " + looks + " took " + looksMs / looks + " ms, most " + looksMost + " ms"
-                        + (farLooks > 0 ? ", far " + farLooks + " took " + farMs / farLooks + " ms, most " + farMost + " ms" : ""));
-                looks = looksMs = looksMost = farLooks = farMs = farMost = 0;
+                        + (farLooks > 0 ? ", far " + farLooks + " took " + farMs / farLooks + " ms, most " + farMost + " ms" : "")
+                        + ", engine found in " + placeMs / looks + " ms"); // 1.1.1 (approval 330)
+                looks = looksMs = looksMost = farLooks = farMs = farMost = placeMs = 0;
             }
             try {
                 lanes();
@@ -652,6 +662,11 @@ final class MapRead {
             }
             try {
                 names();
+            } catch (Throwable e) {
+                // for the record only: the lookups go on
+            }
+            try {
+                ring(a);
             } catch (Throwable e) {
                 // for the record only: the lookups go on
             }
@@ -808,9 +823,13 @@ final class MapRead {
     private static int onId;
     private static long onP = -1, onL = -1, beforeP = -1, beforeL = -1;
 
+    /** 1.1.1 (approval 329): a junction's shape goes out with its first lookup when the map's and the phone's metres are at most this far apart */
+    private static final int QUICK_M = 25;
+
     /** one lookup, as StockGraphNative.collect and CpTurns.turn of HMG_Phone_Projection_TBT do it */
     static float[] look(Ask a) throws Exception {
         roadType = roadLink = -1;
+        onRoad = false;
         walked = false;
         lookAt = now();
         double la, lo, he;
@@ -821,11 +840,14 @@ final class MapRead {
             he = heading;
         }
         if (places()) TurnCheck.asked(a.id, a.route, a.place, a.reroutes, now());
-        final long[] ranges = LoadedEngineRanges.read(enginePath);
-        if (ranges.length == 0) return done(a, null, "map engine not loaded");
         long at = now();
+        final long[] ranges = LoadedEngineRanges.read(enginePath);
+        placeMs += (int) (now() - at);
+        if (ranges.length == 0) return done(a, null, "map engine not loaded");
+        at = now();
         long[] road = query(ranges);
         if (road == null || road.length < 7 || road[0] != 0) return done(a, null, "no road " + (road == null || road.length == 0 ? -99 : road[0]));
+        onRoad = true;
         kind(road, a);
         roadType = kindType;
         roadLink = kindLink;
@@ -984,9 +1006,10 @@ final class MapRead {
                 why += " / no exit by the code";
             }
         }
-        f = DISPLAY.apply(String.valueOf(a.id), StockMapJunction.node(), f, now(), a.meters, a.limit, lo, la, cut);
+        f = DISPLAY.apply(String.valueOf(a.id), StockMapJunction.node(), f, now(), a.meters, a.limit, lo, la, cut,
+                f != null && f[0] == 13 && a.junction == 0 && !a.early && gm >= 0 && Math.abs(gm - a.meters) <= QUICK_M); // 1.1.1 (approval 329)
         point(a, StockMapJunction.node(), gm);
-        if (places() && f != null && f[0] == 13 && enters(a.type) && DISPLAY.node() != null)
+        if (places() && f != null && f[0] == 13 && enters(a.type) && DISPLAY.node() != null && !"confirming-node".equals(DISPLAY.state))
             TurnCheck.shown(a.id, a.route, a.place, a.reroutes, DISPLAY.node(), Math.round(f[2] / 7.5f), now());
         if (f != null && stable()) {
             if (sel != null && f[0] == 13) nameLater(a, sel[0], sel[1]);
@@ -1737,6 +1760,126 @@ final class MapRead {
                 : n.replace(" ", "").equals(a.road.replace(" ", "")) ? " taken same" : " taken other") + " lang " + nameLang + " road name " + a.road + s);
     }
 
+    /**
+     * 1.1.1 (approval 328), for the record only, nothing shown changes: the ways out of the roundabout ahead by the car's map, and the one the phone's
+     * next turns fit (RingExit), as if the phone gave no angle; the angle it did give (Naver Map) stands beside it. "ring turn N type T m M phone A next
+     * T+M T+M -> X sure P right|wrong|open ring R at E exits angle/round/share ... reads N in MS ms", or "none (why)". Twice for a turn: as it comes
+     * within reach and once more within RING_NEAR_M. A part of the roads with each lookup (RING_READS, RING_MS), so that the lookups go on; what
+     * was read is kept for the turn. Its own guard: the app's end in one of these reads costs this record alone.
+     */
+    static final int RING_NEAR_M = 150, RING_READS = 40, RING_MS = 120, RING_MOST = 400, RING_ROUNDS = 12;
+    /** the last lookup found the engine in place and the car on a road */
+    private static boolean onRoad;
+    private static int ringId, ringRuns, ringRounds, ringReads, ringMs;
+    private static final HashMap<String, long[]> RING_OUTS = new HashMap<String, long[]>();
+    private static final HashMap<String, Double> RING_LENGTHS = new HashMap<String, Double>();
+
+    /** this lookup's part is read: go on with the next one */
+    private static final class Later extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+    }
+
+    private static final class RingReader implements RingExit.Reader {
+        private final long from = now();
+        private int reads;
+
+        private void one() {
+            if (reads >= RING_READS || now() - from >= RING_MS) throw new Later();
+            reads++;
+            ringReads++;
+        }
+
+        @Override
+        public long[] outs(long p, long l, int d) {
+            String k = p + ":" + l + ":" + d;
+            if (RING_OUTS.containsKey(k)) return RING_OUTS.get(k);
+            one();
+            long[] r;
+            guard.ring(true);
+            try {
+                r = MapLib.outs(p, l, d);
+            } finally {
+                guard.ring(false);
+            }
+            RING_OUTS.put(k, r);
+            return r;
+        }
+
+        @Override
+        public double length(long p, long l, int d) {
+            String k = p + ":" + l;
+            Double v = RING_LENGTHS.get(k);
+            if (v == null) {
+                one();
+                long[] g;
+                guard.ring(true);
+                try {
+                    g = MapLib.queryGeometry(new long[] {0, p, l, d, 0, 0, 0});
+                } finally {
+                    guard.ring(false);
+                }
+                // the first row is the road itself: parcel, link, status, length
+                v = g != null && g.length >= 9 && g[1] == 0 && g[5] == p && g[6] == l && g[7] == 0 ? (double) g[8] : -1.0;
+                RING_LENGTHS.put(k, v);
+            }
+            return v;
+        }
+    }
+
+    private static void ring(Ask a) {
+        if (a.ring == 0 || a.wait || !onRoad || !places() || guard.ringsOff()) return;
+        if (a.id != ringId) {
+            ringId = a.id;
+            ringRuns = 0;
+            ringFresh();
+        }
+        if (ringRuns >= 2 || ringRuns == 1 && a.meters > RING_NEAR_M) return;
+        long t = now();
+        String s;
+        try {
+            s = ring(a, new RingReader());
+        } catch (Later e) {
+            ringMs += (int) (now() - t);
+            if (++ringRounds < RING_ROUNDS && ringReads < RING_MOST) return;
+            s = "none (too much to read)";
+        }
+        if (s == null) return;
+        ringMs += (int) (now() - t);
+        ringRuns++;
+        Log.i("EPP-MAP", "ring turn " + a.id + " type " + a.ring + " m " + Math.round(a.meters) + " phone " + (a.ring == 6 ? "-" : String.valueOf(a.exit))
+                + " next " + a.rtype1 + "+" + Math.round(a.rm1) + " " + a.rtype2 + "+" + Math.round(a.rm2) + " -> " + s + " reads " + ringReads + " in " + ringMs
+                + " ms, " + (ringRounds + 1) + " lookups");
+        ringFresh();
+    }
+
+    private static void ringFresh() {
+        ringRounds = ringReads = ringMs = 0;
+        RING_OUTS.clear();
+        RING_LENGTHS.clear();
+    }
+
+    /** null: the car is on no road now, the next lookup tries again */
+    private static String ring(Ask a, RingReader in) {
+        long at = now();
+        long[] p = placeRead();
+        if (p == null || p.length != 6 || p[0] != 0 || p[3] != 0 && p[3] != 1 || p[4] < 0 || p[4] > p[5]) return null;
+        RingExit x = new RingExit(in);
+        // the phone's metres as the car went on since they came
+        double m = Math.max(1, a.meters - Math.max(0, kmh()) * (at - a.at) / 3600.0);
+        if (!x.find(p[1], p[2], (int) p[3], p[5] - p[4], m)) return "none (" + x.why + ")";
+        RingExit.Exit e = x.choose(new int[] {a.rtype1, a.rtype2}, new double[] {a.rm1, a.rm2});
+        StringBuilder s = new StringBuilder();
+        if (e == null) s.append("none (nothing fits)");
+        else {
+            s.append(Math.round(e.angle)).append(" sure ").append(Math.round(x.sure * 100));
+            s.append(x.sure < RingExit.SURE ? " open" : a.ring == 6 ? " chosen" : Math.abs(RingExit.turn(e.angle - a.exit)) <= 45 ? " right" : " wrong");
+        }
+        s.append(" ring ").append(Math.round(x.round)).append(" at ").append(Math.round(x.entry)).append(" exits");
+        for (RingExit.Exit o : x.exits)
+            s.append(' ').append(Math.round(o.angle)).append('/').append(Math.round(o.arc)).append('/').append(Math.round(o.share * 100));
+        return s.toString();
+    }
+
     /** a road's name in the car's map, "" none, "?" with the status when it could not be read */
     private static String name(long parcel, long link) {
         long[] r;
@@ -2001,7 +2144,8 @@ final class MapRead {
     static final class Guard {
         private static final int B_BUILD = 0, B_OFF = 4, B_ACTIVE = 8, B_IN = 12, B_DEATHS = 16, B_PID = 20, B_BOOT = 24, B_PIC_IN = 32, B_PIC_USED = 36,
                 B_PIC_OFF = 40, B_PIC_DEATHS = 44, B_KIND_IN = 48, B_KIND_OFF = 52, B_LANE_IN = 56, B_LANE_OFF = 60, B_WHERE_IN = 64,
-                B_WHERE_OFF = 68, B_STREET_IN = 72, B_STREET_OFF = 76, B_NAME_IN = 80, B_NAME_OFF = 84, SIZE = 88;
+                B_WHERE_OFF = 68, B_STREET_IN = 72, B_STREET_OFF = 76, B_NAME_IN = 80, B_NAME_OFF = 84,
+                B_RING_IN = 88, B_RING_OFF = 92, SIZE = 96;
         private final MappedByteBuffer m;
         private final long boot;
         private final int pid;
@@ -2095,6 +2239,11 @@ final class MapRead {
                     m.putInt(B_NAME_OFF, 1);
                     in = true;
                 }
+                // 1.1.1 (approval 328): died reading a roundabout for the record: no more of those, the rest goes on
+                if (m.getInt(B_RING_IN) == 1 && here) {
+                    m.putInt(B_RING_OFF, 1);
+                    in = true;
+                }
                 if (m.getLong(B_BOOT) != boot) m.putInt(B_DEATHS, 0);
                 else if (m.getInt(B_PID) != pid && !in) {
                     if (m.getInt(B_IN) == 1) m.putInt(B_OFF, 1);
@@ -2116,6 +2265,7 @@ final class MapRead {
             m.putInt(B_WHERE_IN, 0);
             m.putInt(B_STREET_IN, 0);
             m.putInt(B_NAME_IN, 0);
+            m.putInt(B_RING_IN, 0);
             m.force();
             int off = m.getInt(B_OFF);
             return off == 0 ? null : off == 1 ? "the app died in a lookup before" : "the app died twice after a lookup";
@@ -2178,6 +2328,14 @@ final class MapRead {
 
         void name(boolean on) {
             m.putInt(B_NAME_IN, on ? 1 : 0);
+        }
+
+        boolean ringsOff() {
+            return m.getInt(B_RING_OFF) != 0;
+        }
+
+        void ring(boolean on) {
+            m.putInt(B_RING_IN, on ? 1 : 0);
         }
     }
 }

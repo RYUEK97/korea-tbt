@@ -10,6 +10,9 @@ final class LoadedEngineRanges {
  static long[] parse(BufferedReader in,String path)throws IOException {
   ArrayList<Long> values=new ArrayList<Long>();String line;
   while((line=in.readLine())!=null) {
+   // 1.1.1 (approval 330): only the engine's own lines are taken apart. A lookup took 0.3 to 0.6 s on the K7 and the testers' cars, also where the
+   // map gave no road, and a whole walk along the roads 6 ms: most of it was very likely this, for each of the app's thousands of lines
+   if(!line.trim().endsWith(path))continue;
    String[] f=line.trim().split("\\s+",6);
    if(f.length!=6 || !f[5].equals(path) || f[1].length()!=4 || f[1].charAt(2)!='x')continue;
    String[] range=f[0].split("-");

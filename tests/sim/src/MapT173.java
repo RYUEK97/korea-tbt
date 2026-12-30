@@ -38,7 +38,7 @@ public class MapT173{static int bad;static long gap=420;
   catchLog();r=frameE(13,1,5,40,300,"나길");ck("A the left turn comes up with the old 40 m: its near picture with the map's shape at once (1.7.8, approval 103)",r[0]==13&&r[1]==roads&&r[2]==36&&r[3]>0,s(r));
   r=frameE(13,1,10,290,300,"나길");String first=s(r);log=logged();
   ck("A its own distance: the near picture with the map's shape at once, before any answer of its own",r[0]==13&&r[1]==roads&&r[2]==36&&r[3]>0&&log.contains("the map's answer from before, 13 streets "+roads+" dir 36"),first);
-  catchLog();for(int e=30;e<=150;e+=20)r=frameE(13,1,e,300-e,300,"나길");log=logged();
+  /* 1.1.1 (approval 329): its own answer comes with the first lookup, so the line may stand in the log before */ catchLog();for(int e=30;e<=150;e+=20)r=frameE(13,1,e,300-e,300,"나길");log+=logged();
   ck("A the turn's own answer: the same junction, the same shape, no change on the display",r[0]==13&&r[1]==roads&&r[2]==36&&log.contains("ahead shape 13 streets "+roads+" dir 36, own 13 streets "+roads+" dir 36, same 1"),s(r)+" | "+(log.contains("ahead shape")?log.substring(log.indexOf("ahead shape"),Math.min(log.length(),log.indexOf("ahead shape")+90)).replace("\n"," "):"no line"));
 
   MapT168.rest();System.out.println("-- B the same, the next turn's left way is the way onto a motorway (the stock's code: 162): approval 42 stays");
