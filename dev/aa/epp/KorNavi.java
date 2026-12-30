@@ -51,6 +51,13 @@ final class KorNavi {
         Log.i(TAG, "aa guidance " + (on ? 1 : 0));
     }
 
+    /** 1.0.3 (approval 287): the phone is there: the navigation prepares its map reader (epp/MapRead) and answers the first question sooner */
+    static void ready() {
+        Intent i = new Intent(ASK);
+        i.putExtra("ready", true);
+        send(i);
+    }
+
     /** the turn's bar, 10 to 100, 0 for a far picture, -1 without guidance */
     static synchronized void bar(int b, boolean gate) {
         long now = now();

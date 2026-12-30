@@ -60,10 +60,11 @@ public final class KorAaTest {
         is(what + ", as CarPlay's", aa, KorTest.both(type, exit, "", text));
     }
 
-    static void run() {
+    static void run() throws Exception {
         pictures();
         near();
         names();
+        cameras();
         reroute();
         ends();
         saids();
@@ -71,6 +72,7 @@ public final class KorAaTest {
         ahead();
         exits();
         asks();
+        again();
         words();
         every();
         KorAa.status(2, now += 60000);
@@ -275,7 +277,8 @@ public final class KorAaTest {
         is("277 a camera's distance before its message: not used", c.pic + " " + c.dist, want[0] + " " + want[1]);
         turn(2, NONE, "b");
         go(213);
-        is("277 and its message: the turn stays", c.pic + " " + c.dist, want[0] + " " + want[1]);
+        // 1.0.3 (approval 284): the camera's 26 m less are the turn's too
+        is("277 and its message: the turn stays, its distance goes on", c.pic + " " + c.dist, want[0] + " 900.0");
         go(893);
         is("277 the turn's own again", c.pic + " " + c.dist, want[0] + " 900.0");
         turn(9, RIGHT, "a");
@@ -283,7 +286,7 @@ public final class KorAaTest {
         turn(2, NONE, "b");
         go(139);
         go(113);
-        is("277 the second time", c.pic + " " + c.dist, want[0] + " 900.0");
+        is("277 the second time", c.pic + " " + c.dist, want[0] + " 800.0");
         turn(9, RIGHT, "a");
         go(798);
         is("277 and on", c.pic + " " + c.dist, want[0] + " 800.0");
@@ -326,6 +329,83 @@ public final class KorAaTest {
         turn(2, NONE, "시청 앞");
         go(290);
         is("the underpass stays", c.pic + " [" + c.name + "]", "46 [왼쪽 지하차도 진입]");
+    }
+
+    private static String seen() {
+        return c.pic + " " + c.dist + " [" + c.name + "]";
+    }
+
+    /** 1.0.3 (approvals 282, 284): a camera's notice by its name, and the turn's distance going on meanwhile */
+    static void cameras() {
+        for (String w : new String[] {"후면단속", "신호과속단속", "박스형", "이동식"}) is("282 a camera: " + w, KorAa.camera(w), true);
+        for (String w : new String[] {"", "a", "박스형 창고", "이동식당"}) is("282 no camera: " + w, KorAa.camera(w), false);
+        fresh();
+        turn(4, RIGHT, "a");
+        go(280);
+        go(260);
+        go(240);
+        turn(2, NONE, "후면단속");
+        is("282 the notice itself: nothing changes", seen(), "13 240.0 [a]");
+        go(230); // 10 m before the turn's: too near to be told by its distance
+        is("284 its first distance: on by the car's own speed", seen(), "13 220.0 [a]");
+        go(210);
+        is("284 and by the notice's", seen(), "13 200.0 [a]");
+        go(210);
+        is("284 the car stands", seen(), "13 200.0 [a]");
+        go(900);
+        go(870);
+        is("282 whatever it says", c.pic + " [" + c.name + "]", "13 [a]");
+        turn(4, RIGHT, "a");
+        go(150);
+        is("282 the turn again, its own distance", seen(), "13 150.0 [a]");
+        turn(2, NONE, "박스형");
+        now += 10000;
+        show();
+        is("282 no distance for 10 s: the turn stays", seen(), "13 150.0 [a]");
+        now += 10000;
+        show();
+        is("282 for 20 s at most", c.pic, 65);
+        fresh();
+        turn(4, RIGHT, "a");
+        go(250);
+        turn(2, NONE, "후면단속");
+        go(100);
+        turn(4, LEFT, "b");
+        go(400);
+        is("282 another turn meanwhile: at once", c.pic + " " + c.dist, "70 400.0");
+        fresh();
+        turn(4, RIGHT, "a");
+        go(250);
+        turn(2, NONE, "후면단속");
+        go(100);
+        turn(2, NONE, "b");
+        go(90);
+        is("282 another point's name while its distances come: not the turn's", c.name, "a");
+        now += 2000;
+        show();
+        is("282 after 1.5 s without them, as before", c.name, "b");
+        // standing before the notice: no speed
+        fresh();
+        turn(4, RIGHT, "a");
+        go(250);
+        go(250);
+        turn(2, NONE, "후면단속");
+        go(100);
+        is("284 no speed known: it stands", c.dist, 250.0f);
+        for (int m = 90; m > 0; m -= 10) go(m);
+        is("284 less by the notice", c.dist, 160.0f);
+        fresh();
+        turn(4, RIGHT, "a");
+        go(60);
+        go(50);
+        go(40);
+        turn(2, NONE, "후면단속");
+        for (int m = 300; m > 200; m -= 10) go(m);
+        is("284 never under 10 m", c.dist, 10.0f);
+        KorAa.status(4, now += 1000);
+        KorAa.status(1, now += 1000);
+        turn(4, LEFT, "b");
+        is("284 a new way: nothing left of it", c.err, -3);
     }
 
     static void reroute() {
@@ -696,6 +776,82 @@ public final class KorAaTest {
                     none ? "0 3 " : "0 1 2 3 4 5 6 7 8 9 10 11 ");
             is("nothing waits for it", waits, false);
         }
+        KorMap.end();
+        KorMap.test = was;
+        now += 1000000;
+    }
+
+    /** 1.0.3 (approvals 286, 287): the map's answer is shown, and the next question asked, without a word from the phone */
+    static void again() throws Exception {
+        KorMap.Link was = KorMap.test;
+        final java.util.List<Long> at = new java.util.ArrayList<Long>();
+        final String[] say = {null};
+        KorMap.test = new KorMap.Link() {
+            public String send(String l) {
+                if (l.equals("9")) return null;
+                at.add(now);
+                return say[0] == null ? null : "2 " + l.split(" ")[1] + say[0];
+            }
+        };
+        final String nothing = " 0 0 0 0 0 0 -1 -1 0 0 0 0 0 0", shape = " 0 13 16 12 0 0 -1 -1 0 0 0 0 0 0";
+        KorAa.status(2, now += 60000);
+        KorMap.end();
+        // the map confirms in its second look; the phone says one distance and no more
+        say[0] = nothing;
+        LateTest.field("silent", 0);
+        fresh();
+        LateTest.field("running", true); // the answer is on its way until work()
+        turn(4, RIGHT, "a");
+        go(200);
+        at.clear();
+        is("286 asked: ask again soon, nothing to show yet", KorAa.waits() + " " + KorAa.due(now), "true false");
+        now += 500;
+        LateTest.work();
+        is("286 the answer is there: shown at once", KorAa.due(now), true);
+        LateTest.field("running", true);
+        show();
+        is("286 then nothing until the next question", KorAa.due(now) + " " + KorAa.due(now + 399) + " " + KorAa.due(now + 400), "false false true");
+        now += 400;
+        show();
+        say[0] = shape;
+        now += 500;
+        LateTest.work();
+        is("286 the second answer too", KorAa.due(now), true);
+        show();
+        is("286 with the side street", c.side, 16);
+        now += 1000;
+        is("286 found: no more questions, no more ticks for it", KorAa.due(now) + " " + KorMap.busy(now), "false false");
+        // the car stands, the map finds nothing: it is not asked for ever
+        say[0] = nothing;
+        fresh();
+        turn(4, LEFT, "b");
+        go(200);
+        at.clear();
+        int shows = 0;
+        for (int i = 0; i < 240; i++) {
+            now += 250;
+            if (!KorAa.due(now)) continue;
+            show();
+            shows++;
+        }
+        is("286 a minute's stand: two or three questions more, then quiet", at.size() >= 2 && at.size() <= 3 && shows <= 8 && !KorMap.busy(now), true);
+        // nobody there
+        for (int i = 0; i < 2; i++) {
+            say[0] = i == 0 ? null : nothing;
+            KorAa.status(2, now += 60000);
+            KorMap.end();
+            LateTest.field("silent", 0);
+            fresh();
+            turn(4, RIGHT, "a");
+            long t0 = now;
+            at.clear();
+            for (int k = 0; k < 30; k++) go(600 - 5 * k);
+            StringBuilder b = new StringBuilder();
+            for (long x : at) b.append((x - t0) / 1000).append(' ');
+            if (i == 0) is("287 nobody answers: twice after 4 s, then every 10 s", b.toString(), "1 5 9 19 29 ");
+            else is("287 an answer: each second", at.size() >= 29, true);
+        }
+        KorAa.status(2, now += 60000);
         KorMap.end();
         KorMap.test = was;
         now += 1000000;

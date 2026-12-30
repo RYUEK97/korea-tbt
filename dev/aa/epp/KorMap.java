@@ -19,6 +19,18 @@ import java.io.IOException;
 final class KorMap {
     private static final String TAG = "EPP-TBT";
     private static final long EVERY_MS = 900L, RETRY_MS = 10000L, KEEP_MS = 10000L;
+    /**
+     * 1.0.3 (approval 287): the first questions without an answer, SOON times at most, are followed by the next one after SOON_MS, not RETRY_MS: the
+     * map reader is still getting ready. An answer lets them count anew; where nobody ever answers it is RETRY_MS for good after them
+     */
+    private static final long SOON_MS = 4000L;
+    private static final int SOON = 2;
+    /**
+     * 1.0.3 (approval 286): so long after the phone's distance has changed a turn without a picture of the map's is asked about again without a new
+     * one: the map confirms what it finds in a second look. No longer: a moving car would be asked about by a distance that is too old, and
+     * one that stands gets no other answer
+     */
+    private static final long AGAIN_MS = 2500L;
     /** this near, a found one stays although the map finds it no more */
     private static final int STAY_M = 500;
     private static final int WAIT_MS = 3000;
@@ -87,8 +99,15 @@ final class KorMap {
     /** since when the turn ahead is asked about without any answer; -1: not asked, or answered */
     private static long openAt = -1;
     private static boolean heard;
-    /** the last question had no answer at all */
+    /** the last question had no answer at all; how many in a row */
     private static boolean nobody;
+    private static int silent;
+    /** an answer that is not shown yet */
+    private static boolean news;
+    /** the turn ahead is asked about and has no picture yet; the phone's last distance to it and since when it is that */
+    private static boolean open;
+    private static int openM = -1;
+    private static long openMAt;
     /** so long the picture by the phone's lanes waits for the map's answer, as on CarPlay (approval 156) */
     private static final long ANSWER_MS = 5000L;
     /** km/h with that line */
@@ -125,6 +144,11 @@ final class KorMap {
             // 0.4.2 (approval 264): a new turn is asked about at once, also in the long wait after no answer; with nobody there nothing waits for it
             heard = nobody;
             nextAt = now;
+            openM = -1;
+        }
+        if (metres != openM) {
+            openM = metres;
+            openMAt = now;
         }
         if (next == null || next.key() != nextKey || next.between != nextBetween) {
             nextKey = next == null ? -1 : next.key();
@@ -134,6 +158,7 @@ final class KorMap {
         if (found != null && metres > STAY_M && now - foundAt > KEEP_MS) found = null;
         if (own) step(metres, now);
         if (!MapAsk.asks(type, r.side, r.junction, metres, way)) return found;
+        open = type != 0 && found == null;
         if (line != null) {
             // 0.3.0 (approval 213): the question before is still open. This turn's comes right after it: it waits for its answer from now on
             // (until 0.1.1 the lanes' own picture came up, went, and the map's came)
@@ -157,6 +182,27 @@ final class KorMap {
         if (openAt < 0 && !heard) openAt = now;
         go();
         return found;
+    }
+
+    // ---- without a word from the phone (approval 286)
+
+    /** KorAa shows the turn now: what is known goes out with it */
+    static synchronized void shown() {
+        news = open = false;
+    }
+
+    /** the turn is to be shown again: there is an answer, or it is time for the next question */
+    static synchronized boolean due(long now) {
+        return news || again(now) && now >= nextAt;
+    }
+
+    /** due() may come true soon */
+    static synchronized boolean busy(long now) {
+        return line != null || news || again(now);
+    }
+
+    private static boolean again(long now) {
+        return open && !nobody && line == null && now - openMAt <= AGAIN_MS;
     }
 
     /** nothing but the usual wait is in the way: not the long one after no answer */
@@ -218,6 +264,7 @@ final class KorMap {
     /** no guidance any more */
     static synchronized void end() {
         key = nextKey = -1;
+        news = open = false;
         found = nextFound = null;
         road = null;
         if (!asked) return;
@@ -267,9 +314,11 @@ final class KorMap {
                 line = null;
                 nobody = !take(a, at);
                 if (nobody) {
-                    nextAt = at + RETRY_MS;
+                    nextAt = at + (silent < SOON ? SOON_MS : RETRY_MS);
+                    if (silent < SOON) silent++;
+                    news |= !heard && key >= 0;
                     heard = true; // nobody there: nothing to wait for
-                }
+                } else silent = 0;
             }
         }
     }
@@ -287,6 +336,7 @@ final class KorMap {
             return false;
         }
         if (v[1] != turn || key < 0) return true;
+        news |= !heard || !a.equals(told);
         heard = true;
         if (!a.equals(told)) Log.i(TAG, "map: " + a);
         told = a;

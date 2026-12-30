@@ -42,6 +42,8 @@ public final class V032 {
     /** how often CarPlay was asked for since the last time */
     private static int sent() {
         int n = 0;
+        // 1.0.3 (approval 287): the word to the navigation, with each link
+        for (java.util.Iterator<android.content.Intent> i = Context.sent.iterator(); i.hasNext();) if (KorTbt.ASK.equals(i.next().action)) i.remove();
         for (android.content.Intent i : Context.sent) if ("com.nemesis.carplay.REOFFER".equals(i.action)) n++;
         if (n != Context.sent.size()) ck("no other broadcast", false, Context.sent.size() + "");
         Context.sent.clear();

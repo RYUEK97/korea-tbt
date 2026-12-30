@@ -200,6 +200,10 @@ final class MapRead {
 
     static void onAsk(Intent i) {
         if (dead) return;
+        if (i.getBooleanExtra("ready", false)) {
+            start();
+            return;
+        }
         Ask a = new Ask();
         a.id = i.getIntExtra("id", 0);
         a.type = i.getIntExtra("type", -1);
@@ -244,6 +248,14 @@ final class MapRead {
             ask = a;
             LOCK.notifyAll();
         }
+        start();
+    }
+
+    /**
+     * the map's thread, once: with the first question, or (1.0.3, approval 287) before it, when a phone is connected ("ready", from epp/KorOne and
+     * epp/KorNavi). Nothing of the map is touched before the first question then either (work())
+     */
+    private static void start() {
         if (started) return;
         started = true;
         Thread t = new Thread(new Runnable() {
@@ -417,7 +429,31 @@ final class MapRead {
         }
     }
 
+    /** writes the map helper's library to lib; null, or what went wrong */
+    private static String helper(File lib) throws Exception {
+        byte[] b = Base64.decode(MapBlob.data(), 0);
+        if (!MapBlob.SHA256.equals(hex(MessageDigest.getInstance("SHA-256").digest(b)))) return "helper damaged";
+        File part = new File(lib.getPath() + ".new");
+        FileOutputStream out = new FileOutputStream(part);
+        try {
+            out.write(b);
+            out.getFD().sync();
+        } finally {
+            out.close();
+        }
+        return part.renameTo(lib) ? null : "helper not written";
+    }
+
     private static void work() throws Exception {
+        // 1.0.3 (approval 287): what takes the time first, and it is files alone; then the first question, and from there on as before
+        long from = now();
+        String sum = sha256(new File(enginePath)), helper = null;
+        File lib = new File(ctx.getDir("epp_map", 0), "libeppmap.so");
+        if (ENGINE.equals(sum)) helper = helper(lib);
+        synchronized (LOCK) {
+            if (ask == null) Log.i("EPP-MAP", "prepared in " + (now() - from) + " ms");
+            while (ask == null) LOCK.wait();
+        }
         guard = Guard.open(ctx);
         if (guard == null) {
             stop("no state file");
@@ -428,7 +464,6 @@ final class MapRead {
             without(why);
             return;
         }
-        String sum = sha256(new File(enginePath));
         if (!ENGINE.equals(sum)) {
             // 0.1.0 (approval 183): all of it, to tell the engines of other cars apart; the system log's masking (KorMask) lets this line through
             // 0.4.0 (approval 242): then the forks by the map in the package, if there is one
@@ -440,22 +475,8 @@ final class MapRead {
             without("map engine not loaded");
             return;
         }
-        File lib = new File(ctx.getDir("epp_map", 0), "libeppmap.so");
-        byte[] b = Base64.decode(MapBlob.data(), 0);
-        if (!MapBlob.SHA256.equals(hex(MessageDigest.getInstance("SHA-256").digest(b)))) {
-            without("helper damaged");
-            return;
-        }
-        File part = new File(lib.getPath() + ".new");
-        FileOutputStream out = new FileOutputStream(part);
-        try {
-            out.write(b);
-            out.getFD().sync();
-        } finally {
-            out.close();
-        }
-        if (!part.renameTo(lib)) {
-            without("helper not written");
+        if (helper != null) {
+            without(helper);
             return;
         }
         System.load(lib.getPath());
@@ -785,7 +806,7 @@ final class MapRead {
             }
         };
         long[] g = StockMapLookahead.find(geometry(road), (int) road[3], lo, la, a.meters, a.id, kind, reader);
-        String why = StockMapLookahead.lastReason + StockMapLookahead.bend;
+        String why = StockMapLookahead.lastReason + StockMapLookahead.unread + StockMapLookahead.bend;
         if (g == null) missed(0, "turn " + a.id + " type " + a.type, a.meters);
         // 1.7.7 (approval 100): the walk's own distance to the junction it found (StockMapLookahead.frame), for the record
         double gm = g != null && g.length > 5 && (g[0] == 3 || g[0] == 5 || g[0] == 8) ? g[5] : -1;
@@ -889,7 +910,7 @@ final class MapRead {
         if (k.equals(missedWhat[slot]) && t - missedAt[slot] < MISSED_MS) return;
         missedWhat[slot] = k;
         missedAt[slot] = t;
-        Log.i("EPP-MAP", "missed " + who + " m " + Math.round(metres) + " " + StockMapLookahead.lastReason + " to "
+        Log.i("EPP-MAP", "missed " + who + " m " + Math.round(metres) + " " + StockMapLookahead.lastReason + StockMapLookahead.unread + " to "
                 + Math.round(StockMapLookahead.reached) + " nodes" + (StockMapLookahead.nodes.length() == 0 ? " none" : StockMapLookahead.nodes));
     }
 
@@ -1222,7 +1243,7 @@ final class MapRead {
             }
         };
         long[] g = StockMapLookahead.findFrom(reader.read(outRoad.parcel, outRoad.link, outDir), outDir, a.nm, a.nid, 0, reader);
-        String why = StockMapLookahead.lastReason + StockMapLookahead.bend;
+        String why = StockMapLookahead.lastReason + StockMapLookahead.unread + StockMapLookahead.bend;
         if (g == null) missed(1, "next " + a.nid + " type " + a.ntype, a.nm);
         float[] f = null;
         String node = null;
