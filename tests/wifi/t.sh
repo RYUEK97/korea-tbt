@@ -103,7 +103,7 @@ ck "closed within seconds, nothing left" '[ ! -d $W/run ] && ! pgrep -f "$W/c K7
 # 1.1.0 (approval 314): the page's program found by one grep, not by one for each process; a car's grep without -l: one by one as before
 G=$(command -v grep); mkdir $W/g; printf '#!/bin/sh\necho x >> %s/greps\n[ -e %s/nol ] && [ "$1" = -l ] && exit 2\nexec %s "$@"\n' $W $W $G > $W/g/grep; chmod +x $W/g/grep
 sed -n '/^stop_j() {/,/^}/p' $S/logs.sh > $W/stop_j.sh; echo stop_j >> $W/stop_j.sh
-for x in one nol; do rm -f $W/nol; [ $x = nol ] && : > $W/nol; : > $W/greps; mksh -c 'sleep 60; :' K7Logs & J=$!; mksh -c 'sleep 60; :' other & O=$!; sleep .3
+for x in one nol; do rm -f $W/nol; [ $x = nol ] && : > $W/nol; : > $W/greps; python3 -c 'import time; time.sleep(60)' K7Logs & J=$!; python3 -c 'import time; time.sleep(60)' other & O=$!; sleep .3
     P=$(ls -d /proc/[0-9]* | wc -l); PATH=$W/g:$PATH mksh $W/stop_j.sh; sleep .3; N=$(wc -l < $W/greps)
     if [ $x = one ]; then ck "closing starts grep twice, whatever runs ($P processes): the page's program is ended, another one is not" '[ $N = 2 ] && ! kill -0 $J 2>/dev/null && kill -0 $O 2>/dev/null'
     else ck "a grep without -l: as before, one by one" '[ $N -ge 5 ] && ! kill -0 $J 2>/dev/null && kill -0 $O 2>/dev/null'; fi
