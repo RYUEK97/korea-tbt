@@ -2,8 +2,6 @@
 # 주행 기록 무선 받기 (1.7.2, 승인 66): 차의 무선 CarPlay 와이파이로 아이폰 Safari가 http://<차 주소>:8099 를 열어 주행 기록을 zip으로 받는다.
 #  늘 켜 두지 않는다. 열리는 때:
 #   - 길안내가 끝난 뒤 7분 (svc/record.sh가 안내 끝을 보고 "open 420 auto"를 부른다. 새 안내가 시작되면 "close"로 닫는다)
-#   - 1.7.8(승인 101): 시동 뒤 무선 카플레이가 처음 연결되면 1분, 시동마다 한 번 (svc/record.sh가 "open 70 auto"를 부른다: 10초는 준비 시간.
-#     안내 중이면 열지 않고, 새 안내가 시작되면 위와 같이 닫는다)
 #   - NEMESIS 관리자에서 이 패키지를 실행하면 5분 (인자 없이 실행, 안내 중이어도 열린다)
 #  받는 중인 파일은 창이 끝나도 끝까지 보낸다(최대 10분 더). 차가 다른 와이파이에 접속해 있으면 열지 않는다.
 #  1.7.3(승인 80): 화면에 패키지 버전과 지도 읽기 상태(켜짐, 꺼짐과 그 이유) 한 줄. 상태는 기록기(record.sh)가 남긴 .map-state에서 읽는다.
@@ -19,10 +17,8 @@
 #   logs.sh close            안내 끝으로 열린 창을 닫는다(실행으로 연 창은 그대로)
 #   logs.sh ask <zip> <버전> <지금 버전>   차 화면에 묻고 설치 대기열에 넘긴다(K7Logs가 부른다). 끝 번호: 0 넘김, 2 아니요, 3 답 없음,
 #                            4 안내 중이거나 모름, 5 NEMESIS가 받지 않음, 6 받기 화면이 끝남, 7 /system을 직접 고치는 패키지
-#  1.8.2(승인 124): 화면에서 우리 스위치를 켜고 끈다. 관리자에서 실행하면 5분 동안은 "내 폰만
-#   카플레이"가 켜져 있어도 모든 폰이 붙을 수 있다: 새 폰이 이 화면에 들어와 등록할 수 있게. 끝나는 때를 $ALL에 적고 CarPlay 앱
-#   (epp/KorOneStore)이 읽는다. 등록과 스위치는 그대로이고, 그동안 붙은 폰은 5분이 지나도 끊지 않는다(다음 연결부터 다시 막는다).
-#  1.8.3(승인 127, 129): 화면에서 길안내 스위치, 거리 단위, 화면 크기도 바꾸고, 상태를 보고, 시스템 로그(svc/syslog.sh)를 켜고 끄고 받고 지운다.
+#  1.8.3(승인 129): 화면에서 상태를 보고, 문제 기록(tbt_record: 주행 기록과 svc/syslog.sh의 시스템 로그)을 켜고 끄고 받고 지운다.
+#   1.1.0(승인 323, 324): 다른 설정은 NEMESIS Manager에만 있다. 폰 등록과 "5분 동안 모든 폰"은 이 패키지에서 빠졌다.
 #   logs.sh status           화면의 상태 표시(K7Logs가 부른다). 읽기만: "pkg <id> <버전>", "safe <0-3>", "lp <대상> <상태>", 끝에 "end"
 #   logs.sh stop             모두 끝낸다(패키지 제거·업데이트)
 #  Korea TBT 0.0.1(승인 133, 135): 주행 기록은 꺼진 채로 시작하고, 이 화면은 주행 기록을 꺼도 그대로 열린다. 위의 버전과 승인 번호는
@@ -44,8 +40,6 @@ KEEPLOG=65536
 SESSION=${K7_SESSION:-/data/nemesis/usb-session} # NEMESIS가 확인 창의 답을 받는 폴더(앱이 쓸 수 있게 열려 있다)
 ASK=${K7_ASK:-60}         # 답을 기다리는 초(USB 설치와 같다)
 PKG=korea.tbt
-ALL=${K7_ALL:-/data/nemesis/epp/tbt-one-all} # 모든 폰 허용: 시동 번호, 끝나는 때(켜진 뒤 초)
-OWN=${K7_OWN:-/data/nemesis/epp/tbt-one}      # 등록한 폰(K7Logs가 쓴다)
 
 up() { local u r; read -r u r < /proc/uptime; print -r -- "${u%%.*}"; }
 note() { log -p i -t EPP-LOGS "$*" 2>/dev/null; } # 주행 기록에 남는 줄(숫자만)
@@ -113,13 +107,6 @@ guiding() { # 안내 중이거나, 이번 시동에 기록기가 적은 것이 �
 toast() {
     am broadcast -a com.hkmc.intent.action.TOAST -e com.hkmc.intent.extra.TOAST_MESSAGE "$1" \
         --ez com.hkmc.intent.extra.TOAST_POPUPSHOWING true >/dev/null 2>&1 </dev/null
-}
-all_phones() { # 5분 동안 모든 폰. CarPlay 앱이 읽어야 하므로 644(umask 077)
-    local b=
-    read -r b < "${K7_BOOT:-/proc/sys/kernel/random/boot_id}"
-    [ -n "$b" ] || return 1
-    { print -r -- "$b"; print -r -- "$(($(up) + 300))"; } > "$ALL.new" && chmod 644 "$ALL.new" && mv "$ALL.new" "$ALL" || { rm -f "$ALL.new"; return 1; }
-    note "all phones 300 s"
 }
 running() { ours "$(cat "$T/run/pid" 2>/dev/null)" k7logs-loop; }
 start_loop() {
@@ -228,7 +215,7 @@ status) # 승인 129
     ;;
 stop)
     p=$(cat "$T/run/pid" 2>/dev/null)
-    rm -f "$T/auto" "$T/launch" "$ALL"
+    rm -f "$T/auto" "$T/launch"
     if ours "$p" k7logs-loop; then
         kill "$p" 2>/dev/null
         n=0; while ours "$p" k7logs-loop && [ "$n" -lt 15 ]; do sleep 1; n=$((n + 1)); done
@@ -246,7 +233,6 @@ stop)
     done
     case "$a" in [0-9]*.[0-9]*.[0-9]*.[0-9]*) print -r -- "무선 받기 화면을 5분 동안 엽니다. 폰의 인터넷 앱에서 열 주소: http://$a:$PORT" ;;
         *) print -r -- "무선 받기 화면을 5분 동안 엽니다. 무선 카플레이가 연결되어 있어야 합니다" ;; esac
-    if all_phones 2>/dev/null && [ -f "$OWN" ]; then print -r -- "등록하지 않은 폰도 5분 동안 카플레이에 붙을 수 있습니다"; fi
     ;;
 *)
     exit 1

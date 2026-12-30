@@ -1,1 +1,0 @@
-package android.bluetooth;public class BluetoothDevice{public final String addr,name;public BluetoothDevice(String a,String n){addr=a;name=n;}public String getAddress(){return addr;}public String getName(){return name;}}

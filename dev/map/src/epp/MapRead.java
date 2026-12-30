@@ -258,7 +258,7 @@ final class MapRead {
     }
 
     /**
-     * the map's thread, once: with the first question, or (1.0.3, approval 287) before it, when a phone is connected ("ready", from epp/KorOne and
+     * the map's thread, once: with the first question, or (1.0.3, approval 287) before it, when a phone is connected ("ready", from epp/KorTbt and
      * epp/KorNavi). Nothing of the map is touched before the first question then either (work())
      */
     private static void start() {

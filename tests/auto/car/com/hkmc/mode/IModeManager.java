@@ -1,3 +1,0 @@
-package com.hkmc.mode; public interface IModeManager { boolean isRearViewOn(); boolean isCallingStatus(); boolean isUserClickedAgree(); boolean isScreenOn();
- class Stub implements android.os.IBinder { public String getInterfaceDescriptor() { return "com.hkmc.mode.IModeManager"; } public static IModeManager asInterface(android.os.IBinder b) { return new Proxy(); } }
- class Proxy implements IModeManager { Proxy() { } public boolean isRearViewOn() { return fake.Car.is("rear", false); } public boolean isCallingStatus() { return fake.Car.is("call", false); } public boolean isUserClickedAgree() { return fake.Car.is("agree", true); } public boolean isScreenOn() { return fake.Car.is("screen", true); } } }

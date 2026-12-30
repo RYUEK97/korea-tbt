@@ -38,7 +38,7 @@ GPL-3.0 코드는 GPL-3.0 제13조와 AGPL-3.0 제13조에 따라 AGPL-3.0 코�
 
 ## 새로 쓴 부분
 
-- `dev/kor/head.java`의 거리와 그림을 바꾸는 규칙, `KorLanes.java`(차로를 글자로 알리는 부분), `KorSet.java`(두 앱이 함께 쓰는 설정), `KorWay.java`(고속도로 위인지 판단), `KorOne*.java`(등록한 폰만 연결, 다시 연결 요청), `dev/aa/epp/KorTurn.java`, `KorNavi.java`, `KorMap.java`, `MapAsk.java`.
+- `dev/kor/head.java`의 거리와 그림을 바꾸는 규칙, `KorLanes.java`(차로를 글자로 알리는 부분), `KorSet.java`(두 앱이 함께 쓰는 설정), `KorWay.java`(고속도로 위인지 판단), `dev/aa/epp/KorTurn.java`, `KorNavi.java`, `KorMap.java`, `MapAsk.java`.
 - `dev/map/src/epp/GuideFork.java`, `StockStreets.java`, `MapRead.java`의 나머지, `dev/map/native/guide_codes.c`: 순정 지도로 지하차도·고가차도·고속도로 출구를 구분하는 부분과 순정식 옆길 판정. 순정 내비 엔진의 동작을 분석한 뒤 새로 쓴 코드이며 엔진의 명령은 들어 있지 않습니다. `GuideFork`의 `marks`는 HMG Phone Projection TBT의 규칙을 따랐습니다.
 - `dev/map/src/epp/OsmFork.java`, `OsmUse.java`, `dev/osm/make.py`: OpenStreetMap 지도로 고가와 지하차도 갈림길을 고르는 부분.
 - `dev/lane/lane.c`, `build.py`: 아이폰 차로 메시지를 살리는 패치 도구. K7 V039의 `libiap2session.so`를 분석해 새로 썼습니다. 순정 라이브러리의 명령은 옮기지 않았고, 확인에 쓰는 해시와 위치, 빈 함수의 4바이트만 있습니다.

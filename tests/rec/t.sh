@@ -286,18 +286,10 @@ fresh; { line 09:00:02.000 EPP-STOCK "turn display 13 dir 1"; } > $W/feed; B1; o
 fresh; mkdir -p $W/car; printf 'boot-old\n1\n' > $W/car/.guiding; : > $W/feed; B1; ok "a 1 from another start of the car (ignition off while guiding): 0" '[ "$(G)" = "boot-abc 0" ]'
 fresh; echo "tbt_record=0" > $W/settings; : > $W/feed; B1; ok "the recorder off: known all the same" '[ "$(G)" = "boot-abc 0" ]'
 
-echo "-- 1.7.8 (approval 101): the first wireless CarPlay link of this start of the car opens the wireless fetch for 1 minute, once"
-N=/tmp/rt/tbt-now; B2() { K7_NOW=$N K7_BOOT=/tmp/rt/boot run; }; now() { printf '%s\n100\nAA:BB:CC:DD:EE:FF\nphone\n' $1 > $N; }; calls() { cat /tmp/rt/logs.calls | tr '\n' ' '; }
-fresh; rm -f $N; : > $W/feed; B2; ok "no link: nothing opened, nothing noted" '[ -z "$(calls)" ] && [ ! -e $W/car/.first-link ]'
-now boot-old; B2; ok "the note of a link of another start of the car: nothing" '[ -z "$(calls)" ] && [ ! -e $W/car/.first-link ]'
-now boot-abc; LOOPS=5 B2; ok "the link: opened once, 70 s" '[ "$(calls)" = "open 70 auto " ] && [ "$(cat $W/car/.first-link)" = boot-abc ]'
-: > /tmp/rt/logs.calls; rm -f $N; B2; now boot-abc; B2; ok "gone and there again, the service started again: not opened again" '[ -z "$(calls)" ]'
-echo boot-next > /tmp/rt/boot; now boot-next; B2; ok "the next start of the car: opened again" '[ "$(calls)" = "open 70 auto " ]'; echo boot-abc > /tmp/rt/boot
-fresh; now boot-abc; { nav 09:00:02.000 1; line 09:00:03.000 EPP-TBT "turn 3"; } > $W/feed; B2; ok "a guidance runs already: not opened, and not later" '[ -z "$(calls)" ] && [ "$(cat $W/car/.first-link)" = boot-abc ]'
-fresh; rm -f $N; ( sleep 2.5; now boot-abc ) & : > $W/feed; LOOPS=6 B2; ok "the link comes while the service runs: opened" '[ "$(calls)" = "open 70 auto " ]'
-fresh; now boot-abc; { nav 09:00:02.000 1; nav 09:10:00.000 0; } > $W/feed; B2; ok "a guidance that has ended: its own 7 minutes and this one" 'calls | grep -q "open 420 auto" && calls | grep -q "open 70 auto"'
-fresh; now boot-abc; echo tbt_record=0 > $W/settings; : > $W/feed; B2; ok "the recorder off: opened all the same" '[ "$(calls)" = "open 70 auto " ]'
-rm -f $N
+echo "-- 1.1.0 (approval 326): the first wireless CarPlay link of a start of the car opens nothing any more"
+calls() { cat /tmp/rt/logs.calls 2>/dev/null | tr '\n' ' '; }; N=/tmp/rt/tbt-now; printf '%s\n100\nAA:BB:CC:DD:EE:FF\nphone\n' boot-abc > $N
+fresh; : > $W/feed; K7_NOW=$N K7_BOOT=/tmp/rt/boot LOOPS=5 run; ok "a link of this start is noted by an older version: nothing opened, nothing kept" '[ -z "$(calls)" ] && [ ! -e $W/car/.first-link ]'
+fresh; { nav 09:00:02.000 1; nav 09:10:00.000 0; } > $W/feed; K7_NOW=$N K7_BOOT=/tmp/rt/boot run; ok "a guidance that has ended: its 7 minutes alone" 'calls | grep -q "open 420 auto" && ! calls | grep -q "open 70"'; rm -f $N
 
 echo "-- 0.4.0 (approval 246): the system log goes to the USB with the drives"
 sys(){ mkdir -p $W/syslog; for i in 1 2; do head -c 3000 /dev/urandom > $W/syslog/kor-10000$i.log.gz; done; echo "line $1" > $W/syslog/kor-100003.log; echo 100003 > $W/syslog/.seq; echo 3 > $W/syslog/.why; echo x > $W/syslog/sys-100001.log; }
@@ -328,7 +320,7 @@ echo 4 > $W/car/.why; rm -f /tmp/rt/ap; echo tbt_record=0 > $W/settings; RT_ROOM
 unset RT_ROOM; rm $B/app_process
 
 echo "-- 0.1.1 (approvals 189, 192, 193): the settings in log.txt, the one-phone lines, Android Auto's turns counted"
-S1="settings tbt=1 tbt_map=1 tbt_osm=1 tbt_lane_words=1 tbt_angle=1 tbt_auto=0 tbt_one=0 tbt_offer=0 tbt_record=1 tbt_offset=0"
+S1="settings tbt=1 tbt_map=1 tbt_osm=1 tbt_lane_words=1 tbt_angle=1 tbt_record=1 tbt_offset=0"
 fresh; { nav 10:00:00.000 1; } > $W/feed; run
 ok "189 no line in the file but the recorder's: the defaults, once" '[ "$(grep "^settings" $W/car/*/log.txt)" = "$S1" ]'
 fresh; printf 'tbt_record=1\ntbt_offset=2\ntbt_units=1\ntbt_osm=0\nother_secret=x\ncarplay_scale=1\n' > $W/settings; mkdir -p $W/switches; echo 'choices=80%|90%|100%' > $W/switches/carplay_scale; { nav 10:00:00.000 1; } > $W/feed; run
@@ -341,8 +333,6 @@ ok "189 without the script: said so, the record goes on" 'grep -qx "settings not
 fresh; { line 09:00:00.000 EPP-MAP "ready"; line 09:00:01.000 EPP-ONE "another phone's wireless CarPlay closed, 1 of 3"; line 09:00:02.000 EPP-ONE "own phone's asked for"
   for i in $(seq 1 60); do line 09:01:$(printf %02d $((i % 60))).$(printf %03d $i) EPP-STOCK "camera all car $i"; done; nav 09:02:00.000 1; line 09:03:00.000 EPP-ONE "gave up waiting"; } > $W/feed; run
 ok "192 long before the guidance: at the head of its folder; during it: where it came" '[ "$(sed -n 2p $W/car/*/turns.txt | grep -c "closed, 1 of 3")" = 1 ] && [ "$(tail -1 $W/car/*/turns.txt | grep -c "gave up waiting")" = 1 ] && [ $(cat $W/car/*/turns.txt | wc -l) = 45 ]'
-fresh; { line 09:00:01.000 EPP-AUTO "carplay: opened, 2100 ms after the link"; nav 09:02:00.000 1; line 09:03:00.000 EPP-AUTO "carplay: link gone"; } > $W/feed; run
-ok "279 the opener's lines, from before a guidance too" '[ $(ndirs) = 1 ] && [ $(grep -c "EPP-AUTO" $W/car/*/turns.txt) = 2 ]'
 fresh; { line 09:00:01.000 EPP-ONE "another phone's wireless CarPlay closed, 1 of 3"; } > $W/feed; run
 ok "192 alone it opens no folder" '[ $(ndirs) = 0 ]'
 fresh; { line 10:00:00.000 EPP-TBT "aa guidance 1"; line 10:00:00.100 EPP-TBT 'aa turn event 4 side 1 angle -1 number -1 road name "turn 9 type 1"'

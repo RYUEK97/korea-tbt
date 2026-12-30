@@ -527,8 +527,9 @@ public final class KorTbt {
     private static int mapId, mapType, mapRoads, mapDir;
     private static long mapAt;
 
-    /** 1.0.3 (approval 287): the phone is there: the navigation prepares its map reader (epp/MapRead) and answers the first question sooner */
-    static void ready() {
+    /** 1.0.3 (approval 287): the phone is there: the navigation prepares its map reader (epp/MapRead) and answers the first question sooner. Called when the
+     *  iAP2 link is up (e/a.connected, dev/one.delta) */
+    public static void ready() {
         try {
             Context c = com.daudio.app.dipo.service.DipoService.bC();
             if (c == null || "0".equals(KorSet.value("tbt"))) return;

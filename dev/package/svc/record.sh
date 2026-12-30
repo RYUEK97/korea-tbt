@@ -1,14 +1,14 @@
 #!/system/bin/sh
 # 주행 기록(기본 꺼짐: 설정의 "문제 기록", tbt_record=1. 시스템 로그 svc/syslog.sh도 함께 켜진다)과, 켜고 끄는 것과 상관없이 늘 하는 "지켜보기".
 #  지켜보기(파일로 남기지 않는다): 길안내가 시작되고 끝나는 것을 앱들의 줄에서 보고
-#   - 무선 받기 화면(svc/logs.sh)을 안내가 끝나면 7분 열고, 새 안내가 시작되면 닫는다. 시동 뒤 무선 카플레이가 처음 연결되면 1분 연다
+#   - 무선 받기 화면(svc/logs.sh)을 안내가 끝나면 7분 열고, 새 안내가 시작되면 닫는다
 #   - 안내 중인지(0/1)를 시동 번호와 함께 .guiding에 적는다. 무선 업데이트가 안내 중에는 차 화면에 묻지 않으려고 읽는다
 #   - 차 지도를 읽는지(.map-state)를 적는다. 받기 화면의 한 줄이 읽는다
 #  주행 기록을 켜면: 안내 줄을 차 안에 남기고, Korea-TBT 폴더(K7 TBT를 쓰던 USB의 K7-TBT 폴더도 받는다, 둘 다 있으면 Korea-TBT)가 있는 USB를 꽂으면 그리로 옮긴다.
 #   폴더는 길안내(카플레이, 안드로이드 오토, 순정 내비)가 시작될 때만 만든다. 시작 직전의 줄은 PRE줄까지 함께 적는다. 한 폴더 15만 줄,
 #   모두 합쳐 150 MB. 주행 폴더마다 summary.txt(판, 안내 수, 지도 조회 수·평균·최대 ms, 지도 예외 수, 나침반 총 초, 튐 표시 수, 좌우회전이 보여 준 화살표대로였는지).
 #   남기는 것: 폰이 보낸 안내(CarPlay_), 바꾼 그림(EPP-TBT), 순정 내비 값과 이름 칸의 글자(EPP-STOCK), 지도에서 읽은 값(EPP-MAP), 받기
-#    화면의 줄(EPP-LOGS, 숫자만), "내 폰만 카플레이"가 다른 폰을 끊은 일(EPP-ONE, 폰 이름과 주소 없이), 자동 전환이 화면을 연 일과 열지 않은 까닭(EPP-AUTO, 1.0.1), 목적지까지 남은 거리, 차 위치(소수 6자리, 안내 중 1초마다와 안내가 바뀔 때).
+#    화면의 줄(EPP-LOGS, 숫자만), 다른 폰의 카플레이 연결을 끊는 별도 패키지의 줄(EPP-ONE, 폰 이름과 주소 없이. 1.1.0부터 이 패키지에는 그 기능이 없다, 승인 324), 목적지까지 남은 거리, 차 위치(소수 6자리, 안내 중 1초마다와 안내가 바뀔 때).
 #    log.txt에는 설치된 패키지와 그때의 설정값.
 #   남기지 않는 것: 목적지 이름, 지금 달리는 도로 이름, 도착 예정 시각, 남은 시간, 폰의 이름과 주소.
 #   안내 문구·다음 도로 이름·차 위치에는 지나간 길이 남으니 공개된 곳에 올리지 마세요. 차 안에도 그대로 남습니다.
@@ -36,8 +36,6 @@ LT=${K7_LT:-/dev/k7logs}
 JAR=${K7_JAR:-${0%/*}/../files/k7logs.jar}
 CONF=${K7_CONF:-${0%/*}/../scripts/settings.sh} # prints the settings in force (approval 189)
 AFTER=420      # s the wireless fetch stays open after a guidance ended
-FIRST=70       # and after the first wireless CarPlay link of this start of the car: 1 minute, and 10 s for the page to come up
-NOW=${K7_NOW:-/data/data/com.daudio.app.dipo/files/tbt-now} # the phone that has the link, boot id first (epp/KorOneStore.now)
 ENGINE=${K7_ENGINE:-/data/data/com.mnsoft.navi/files/epp_engine.txt} # another map engine than the K7's: how it differs (epp/EngineDiff, 0.4.2, approval 269)
 nl='
 '
@@ -231,24 +229,6 @@ guiding_start() { # not guiding until a line says so; what this start of the car
     [ -f "$D/.guiding" ] && read -r x < "$D/.guiding"
     [ -n "$b" ] && [ "$b" = "$x" ] || guiding 0
 }
-# 1.7.8 (approval 101): the first wireless CarPlay link of this start of the car opens the wireless fetch, for
-# fetching and above all updating before setting off. Once for each start (its boot id in .first-link, so also when this service starts
-# again). Not while a guidance runs: it would close at the next one anyway, an update is refused then, and its end opens the page.
-first_link() {
-    local b= x= s=
-    read -r b < "${K7_BOOT:-/proc/sys/kernel/random/boot_id}" 2>/dev/null
-    [ -n "$b" ] || return 0
-    [ -f "$D/.first-link" ] && read -r x < "$D/.first-link"
-    [ "$x" = "$b" ] && { linked=1; return 0; }
-    x=
-    [ -f "$NOW" ] && read -r x < "$NOW" 2>/dev/null
-    [ "$x" = "$b" ] || return 0
-    linked=1
-    print -r -- "$b" > "$D/.first-link" 2>/dev/null
-    [ -f "$D/.guiding" ] && { read -r x; read -r s; } < "$D/.guiding"
-    [ "$x" = "$b" ] && [ "$s" = 1 ] && return 0
-    sh "$LOGS" open "$FIRST" auto </dev/null >/dev/null 2>&1
-}
 guide() {
     local n g=$((nav + stk + aa))
     case "${REC:-0}$1" in
@@ -318,7 +298,7 @@ keep() { # the lines of the guidance; the first guidance opens the file
     OUT=; lines=0; was=-1; nav=0; stk=0; aa=0; gd=; pre=; pren=0; diag=; diagn=0
     while IFS= read -r l; do
         case "$l" in
-            *EPP-TBT*|*EPP-MAP*|*EPP-STOCK*|*EPP-LOGS*|*EPP-ONE*|*EPP-AUTO*|*onLaneGuidanceInformation*) ;;
+            *EPP-TBT*|*EPP-MAP*|*EPP-STOCK*|*EPP-LOGS*|*EPP-ONE*|*onLaneGuidanceInformation*) ;;
             *mDestinationName*|*mCurrentRoadName*|*mEstimatedTime*|*mTimeRemaing*|*itemCnt*|*componentId*) continue ;;
             *RouteGuidanceManeuverUpdate\ =\>*|*mLinkedLaneGuidance*|*onRouteGuidanceUpdate\ =\>*|*updateTBTInfo\ m*|*updateTPCrossroadName*|*LaneInformation*|*LaneGuidance*|*InstructionText*|*mRouteGuidanceIndex*) ;;
             *) continue ;;
@@ -347,8 +327,8 @@ keep() { # the lines of the guidance; the first guidance opens the file
             if [ "$nav" = 0 ] && [ "$stk" = 0 ] && [ "$aa" = 0 ]; then
                 # 1.7.2.1 (approval 74): the map helper's lines of its start ("ready ...", with why a read is off) and of its end
                 # ("stopped: ...") come once, long before a guidance: kept apart (the last DIAG of them), they head the folder
-                # 0.1.1 (approval 192): so does another phone's link being closed (epp/KorOne)
-                case "$l" in *EPP-MAP*"): ready"*|*EPP-MAP*"): stopped: "*|*EPP-ONE*|*EPP-AUTO*)
+                # 0.1.1 (approval 192): so does another phone's link being closed (a package of its own since 1.1.0, approval 324)
+                case "$l" in *EPP-MAP*"): ready"*|*EPP-MAP*"): stopped: "*|*EPP-ONE*)
                     diag=$diag$l$nl; diagn=$((diagn + 1))
                     [ "$diagn" -gt "$DIAG" ] && { diag=${diag#*"$nl"}; diagn=$DIAG; }
                     continue ;;
@@ -480,18 +460,16 @@ guiding_start
 [ -n "$REC" ] || : > "$D/.current" # nothing is being written: every drive on the page may be deleted
 
 done_=
-linked=
 n=0
 pipe=
 while :; do
     if [ -z "$pipe" ] || ! kill -0 "$pipe" 2>/dev/null; then
         # the reader began anew: what it had stopped for a full disk stays stopped
         [ -z "$REC" ] || [ ! -f "$D/.why" ] || REC=
-        ( logcat -v time -s ${REC:+CarPlay_:V} EPP-TBT:I EPP-STOCK:I EPP-MAP:I EPP-LOGS:I EPP-ONE:I ${REC:+EPP-AUTO:I} K7TBTREC:S 2>/dev/null </dev/null | keep ) &
+        ( logcat -v time -s ${REC:+CarPlay_:V} EPP-TBT:I EPP-STOCK:I EPP-MAP:I EPP-LOGS:I EPP-ONE:I K7TBTREC:S 2>/dev/null </dev/null | keep ) &
         pipe=$!
     fi
     sleep "${K7_STEP:-10}"
-    [ -n "$linked" ] || first_link
     for u in $UV; do
         to=
         for t in Korea-TBT K7-TBT; do [ -d "$u/$t" ] && { to=$u/$t; break; }; done

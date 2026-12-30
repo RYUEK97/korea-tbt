@@ -19,7 +19,7 @@ printf '#!/bin/sh\n[ "$1" = pkg-list ] && { echo "usb-handler|USB Handler|1|serv
 # without exec: the car's app_process can be a wrapper script too
 printf '#!/bin/sh\necho x >> %s/starts\nshift\njava $K7_JOPTS -cp %s/c "$@"\n' $W $W | b app_process
 sed "s#^export PATH=.*#export PATH=$W/bin:/usr/bin:/bin#; s#^export LD_LIB.*##; s#^PORT=8099#PORT=$PORT#" $S/logs.sh > $W/svc/logs.sh
-export K7_ALL=$W/all K7_OWN=$W/own FAKE_IPT=$W/ipt K7_D=$W/car K7_LT=$W/run K7_DEV=lo K7_LSTEP=1 K7_LWAIT=1 K7_JAR=$W/none.jar
+export FAKE_IPT=$W/ipt K7_D=$W/car K7_LT=$W/run K7_DEV=lo K7_LSTEP=1 K7_LWAIT=1 K7_JAR=$W/none.jar
 ok=0; bad=0; ck() { if eval "$2"; then ok=$((ok+1)); echo "ok   $1"; else bad=$((bad+1)); echo "FAIL $1"; fi; }
 L() { mksh $W/svc/logs.sh "$@"; }
 up() { for i in $(seq 60); do curl -s --noproxy '*' -o /dev/null http://127.0.0.1:$PORT/up && return; sleep .25; done; return 1; }
@@ -153,7 +153,7 @@ echo "   $(P)"
 st() { printf '%s\n%s\n' "$1" "$2" > $W/car/.map-state; }
 st boot-1 "ready"; ck "ready: on" '[ "$(P)" = "패키지 1.7.3 · 지도 읽기 켜짐" ]'
 st boot-1 "ready, enlarged pictures off: the app died with them before, lane reads off: the app died in one before"; ck "ready with parts off: on, and which" 'P | grep -q "지도 읽기 켜짐 (확대 그림, 차로 읽기는 꺼짐"'
-st boot-1 "stopped: the app died in a lookup before"; ck "stopped by the guard: off, why, how to retry" 'P | grep -q "지도 읽기 꺼짐 (순정 내비 앱이 지도 조회 중에 종료되어 꺼 둠. 이 화면에서 차 지도 스위치를 끄고 시동을 다시 건 뒤, 켜고 한 번 더 걸면 다시 시도합니다)"'
+st boot-1 "stopped: the app died in a lookup before"; ck "stopped by the guard: off, why, how to retry" 'P | grep -q "지도 읽기 꺼짐 (순정 내비 앱이 지도 조회 중에 종료되어 꺼 둠. NEMESIS Manager의 Korea TBT 설정에서 .차 지도의 교차로 모양.을 끄고 시동을 다시 건 뒤, 켜고 한 번 더 걸면 다시 시도합니다)"'
 echo "   $(P)"
 st boot-1 "stopped: the app died twice after a lookup"; ck "stopped by the guard (twice after)" '[ "$(P)" = "패키지 1.7.3 · 지도 읽기 꺼짐 (순정 내비 앱이 지도 조회 뒤 두 번 종료되어 다음 시동까지 꺼 둠)" ]'
 st boot-1 "stopped: error IllegalStateException 3 in a row"; ck "three errors in a row (approval 48): off until the next start" 'P | grep -q "꺼짐 (조회 오류가 3번 이어져 다음 시동까지 꺼 둠)"'
@@ -335,83 +335,32 @@ ck "asking how far is not written into the log; POST there refused" '! grep -q "
 for i in $(seq 20); do $C"/d/20261223-100000.zip?t=n$i" -o /dev/null; done
 ck "only the last 16 numbers are kept" '[ "$(S n1)" = 0 ] && [ "$(S n4)" = 0 ] && [ "$(S n5 | cut -c1)" = 2 ] && [ "$(S n20 | cut -c1)" = 2 ] && [ "$(S all1)" = 0 ]'
 L stop
-echo "-- 14. 1.7.6 (approval 91): the page registers the phone that has the wireless CarPlay link, and unregisters it"
-MINE=AA:00:00:00:00:01; OTH=BB:00:00:00:00:02; echo boot-14 > $W/boot14; rm -f $W/own $W/now $W/set14
-export K7_JOPTS="-Dk7.boot=$W/boot14 -Dk7.set=$W/set14 -Dk7.own=$W/own -Dk7.now=$W/now"
-now() { printf '%s\n%s\n%s\n%s\n' "$1" "$2" "$3" "$4" > $W/now; } # boot id, the app's pid, address, name
 P() { curl -s --noproxy 127.0.0.1 -o $W/ans -w '%{http_code}' -X POST -H 'x-k7: 1' "http://127.0.0.1:$PORT$1"; }
-mark() { grep -o "one('on/[0-9a-f]*')" $W/page | grep -o '[0-9a-f]\{16\}'; }
-L open 200 launch; up; $C/ > $W/page
-ck "nobody registered, no phone on CarPlay: said so, no button" 'grep -q "등록된 폰이 없습니다" $W/page && grep -q "지금 무선 카플레이에 연결된 폰이 없습니다" $W/page && ! grep -q "one(.on/" $W/page && ! grep -q "one(.off.)" $W/page'
-ck "nothing to register: refused, no file" '[ "$(P /one/on/0000000000000000)" = 409 ] && [ ! -e $W/own ]'
-now boot-14 $$ $MINE 'RYUEK의 iPhone <b>'; $C/ > $W/page; M1=$(mark)
-ck "a phone has the link: its name (escaped), the button with a mark; the address is not in the page" 'grep -q "지금 연결된 폰: RYUEK의 iPhone &lt;b&gt;" $W/page && [ ${#M1} = 16 ] && ! grep -qi "AA:00" $W/page && ! grep -q "one(.off.)" $W/page'
-ck "another site's page, no header, a GET: refused, nothing written" '[ "$(curl -s --noproxy 127.0.0.1 -o /dev/null -w "%{http_code}" -X POST -H "x-k7: 1" -H "Origin: http://evil.example" http://127.0.0.1:$PORT/one/on/$M1)" != 200 ] && [ "$(curl -s --noproxy 127.0.0.1 -o /dev/null -w "%{http_code}" -X POST http://127.0.0.1:$PORT/one/on/$M1)" != 200 ] && [ "$($C/one/on/$M1 -o /dev/null -w "%{http_code}")" != 200 ] && [ ! -e $W/own ]'
-ck "registered: 200, the file has the address and the name, and the CarPlay app can read it (the script runs with umask 077)" '[ "$(P /one/on/$M1)" = 200 ] && [ "$(sed -n 1p $W/own)" = $MINE ] && [ "$(sed -n 2p $W/own)" = "RYUEK의 iPhone <b>" ] && [ "$(stat -c %A $W/own | cut -c8)" = r ] && grep -q "만 카플레이에 붙게 했습니다" $W/ans'
-ck "278 (1.0.1) registering turns the switch on, readable for the CarPlay app" '[ "$(cat $W/set14)" = tbt_one=1 ] && [ "$(stat -c %a $W/set14)" = 644 ]'
-$C/ > $W/page
-ck "page: the registered phone, only the button to unregister while it is the one connected" 'grep -q "등록된 폰: RYUEK의 iPhone &lt;b&gt;" $W/page && grep -q "one(.off.)" $W/page && ! grep -q "one(.on/" $W/page && ! grep -q "아래 스위치가 꺼져" $W/page'
-now boot-14 $$ $OTH 'iPhone'; $C/ > $W/page; M2=$(mark)
-ck "another phone has the link: it can be registered instead; the old mark no longer counts" '[ ${#M2} = 16 ] && [ "$M2" != "$M1" ] && grep -q "지금 연결된 폰: iPhone" $W/page && [ "$(P /one/on/$M1)" = 409 ] && [ "$(sed -n 1p $W/own)" = $MINE ]'
-rm -f $W/set14; mkdir $W/set14; ck "278 the switch cannot be saved: nothing registered, nothing left over" '[ "$(P /one/on/$M2)" = 500 ] && [ "$(sed -n 1p $W/own)" = $MINE ] && [ ! -e $W/own.new ]'; rmdir $W/set14
-printf 'tbt=1\ntbt_one=0\ntbt_map=0\n' > $W/set14; ck "278 turned off before, then another phone registered: on, the other lines stay" '[ "$(P /one/on/$M2)" = 200 ] && [ "$(sed -n 1p $W/own)" = $OTH ] && [ "$(sort $W/set14 | tr "\n" " ")" = "tbt=1 tbt_map=0 tbt_one=1 " ]'
-printf '%s\n%s\n' $MINE 'RYUEK의 iPhone <b>' > $W/own
-now boot-14 999999 $OTH 'iPhone'; $C/ > $W/page
-ck "the app that wrote it is gone: no phone offered, a press refused" '! grep -q "one(.on/" $W/page && [ "$(P /one/on/$M2)" = 409 ]'
-now boot-13 $$ $OTH 'iPhone'; $C/ > $W/page
-ck "written before this ignition: no phone offered" '! grep -q "one(.on/" $W/page && grep -q "지금 무선 카플레이에 연결된 폰이 없습니다" $W/page'
-printf 'tbt=1\ntbt_one=0\n' > $W/set14; $C/ > $W/page
-ck "the switch tbt_one off: the page says so beside the registered phone" 'grep -q "아래 스위치가 꺼져" $W/page'
-rm -f $W/set14; $C/ > $W/page; ck "278 no line: off, said so" 'grep -q "아래 스위치가 꺼져" $W/page'; printf 'garbage\n' > $W/own; $C/ > $W/page
-ck "a file that is no registration: shown as none" 'grep -q "등록된 폰이 없습니다" $W/page'
-printf '%s\n%s\n' $MINE 'RYUEK의 iPhone <b>' > $W/own
-ck "unregistered: 200, the file is gone; again: still 200" '[ "$(P /one/off)" = 200 ] && [ ! -e $W/own ] && [ "$(P /one/off)" = 200 ]'
-ck "the log: the presses as numbers, no address, no name and no mark" 'grep -q "POST /one: 200" $W/run/log.txt && grep -q "POST /one: 409" $W/run/log.txt && ! grep -qi "AA:00\|BB:00\|iPhone\|$M1\|$M2" $W/run/log.txt $W/car/.wifi-log.txt && grep -q "POST /one not from this page" $W/run/log.txt'
-echo "-- 15. 1.7.8 (approval 101): 70 s at the first CarPlay link; a window already open longer is not made shorter"
+echo "-- 15. a window already open longer is not made shorter"
 left() { echo $(( $(cat $W/run/$1) - $(cut -d. -f1 /proc/uptime) )); }
 L stop; L open 70 auto; up; ck "70 s, the page there" 'd=$(left auto); [ $d -ge 60 ] && [ $d -le 70 ] && $C/ | grep -q "<h1>Korea TBT"'
 L open 420 auto; ck "a guidance ends in it: 7 minutes from then" '[ $(left auto) -ge 415 ]'
 L open 70 auto; ck "70 s after that does not shorten it" '[ $(left auto) -ge 410 ]'
 L close; ck "a guidance that starts closes it" 'gone && fw | cmp -s - $W/before'
-L stop; unset K7_JOPTS
-echo "-- 16. 1.8.2 (approval 124): the switches on the page (nine since 1.0.1); 5 minutes for every phone after a launch from the Manager"
-SETF=$W/set16; BOOT=$(cat /proc/sys/kernel/random/boot_id); rm -f $SETF $W/own $W/now $W/all
-export K7_JOPTS="-Dk7.set=$SETF -Dk7.own=$W/own -Dk7.now=$W/now -Dk7.all=$W/all"
-six="tbt tbt_lane_words tbt_auto tbt_one tbt_offer tbt_map tbt_osm tbt_angle tbt_record"
-L open 200 auto; up; $C/ > $W/page
-ck "no file: five on, the drive record, tbt_offer, tbt_one and tbt_auto off, a button each; opened by itself: not every phone may" '[ "$(grep -o "sw(.tbt[a-z_]*/0" $W/page | cut -c5- | tr "\n" " ")" = "tbt/0 tbt_lane_words/0 tbt_map/0 tbt_osm/0 tbt_angle/0 " ] && [ $(grep -o "켜짐</span>" $W/page | wc -l) = 5 ] && grep -q "sw(.tbt_one/1" $W/page && grep -q "sw(.tbt_record/1" $W/page && grep -q "sw(.tbt_offer/1" $W/page && grep -q "sw(.tbt_auto/1" $W/page && [ ! -e $W/all ]'
-ck "the first change makes the file, readable for the apps" '[ "$(P /set/tbt_angle/0)" = 200 ] && [ "$(cat $SETF)" = "tbt_angle=0" ] && [ "$(stat -c %a $SETF)" = 644 ]'
-printf 'logging=0\ntbt=1\r\n\ntbt_units=2\ntbt_angle=0\ncarplay_scale=3\nodd line \xff\xb0\ntbt_angle=1\ntbt_mapx=0' > $SETF; $C/ > $W/page
-ck "the page shows what is saved (the first line of a key, as the apps read it)" '[ "$(grep -o "sw(.tbt[a-z_]*/1" $W/page | cut -c5- | tr "\n" " ")" = "tbt_auto/1 tbt_one/1 tbt_offer/1 tbt_angle/1 tbt_record/1 " ]'
-printf 'logging=0\ntbt=1\r\n\ntbt_units=2\ntbt_angle=0\ncarplay_scale=3\nodd line \xff\xb0\ntbt_mapx=0\n' > $SETF; sed '/^tbt_angle=/d' $SETF > $W/want16; echo tbt_angle=1 >> $W/want16; cat $W/want16 | tr -d '\r' > $W/want16b
-ck "turned on: that line alone changes, the others as they were" '[ "$(P /set/tbt_angle/1)" = 200 ] && cmp -s $SETF $W/want16b && grep -q "회전 각도 보내기 (AR HUD용): 켰습니다. 차 시동을 다시 건 뒤부터" $W/ans && [ "$(stat -c %a $SETF)" = 644 ]'
-ck "each of the nine off and on again; tbt_one from the next link on" 'for k in $six; do [ "$(P /set/$k/0)" = 200 ] && [ "$(grep -c "^$k=" $SETF)" = 1 ] && grep -q "^$k=0$" $SETF && $C/ | grep -q "sw(.$k/1" && [ "$(P /set/$k/1)" = 200 ] && grep -q "^$k=1$" $SETF || { echo "   $k"; exit 1; }; done; P /set/tbt_one/0 >/dev/null; grep -q "다음 연결부터" $W/ans && [ "$(grep -c . $SETF)" = 14 ]'
-printf '#!/bin/sh\necho "$*" >> %s/auto.calls; exit $(cat %s/auto.rc)\n' $W $W > $W/svc/auto.sh; echo 0 > $W/auto.rc
-ck "1.0.1 (approval 279): tbt_auto starts and ends its service at once" 'P /set/tbt_auto/1 >/dev/null; grep -q "바로 적용됩니다" $W/ans && P /set/tbt_auto/0 >/dev/null && grep -q "껐습니다. 바로" $W/ans && [ "$(tr "\n" " " < $W/auto.calls)" = "on off " ]'
-echo 1 > $W/auto.rc; ck "  it cannot: from the next start on" 'P /set/tbt_auto/1 >/dev/null; grep -q "켰습니다. 차 시동을 다시 건 뒤부터" $W/ans'; rm $W/svc/auto.sh
+L stop
+echo "-- 16. 1.1.0 (approval 323): of the settings the page has the one for the records; the others are in NEMESIS Manager. No phone is registered here (324)"
+SETF=$W/set16; rm -f $SETF; mkdir $W/lists; for k in carplay_scale aa_scale; do printf 'name=x\ndefault=3\nchoices=70%%|100%%\n' > $W/lists/$k; done
+printf 'boot\n%s\nAA:00:00:00:00:01\nsome phone\n' $$ > $W/now; printf 'AA:00:00:00:00:01\nmy phone\n' > $W/own; cp $W/own $W/own.was
+export K7_JOPTS="-Dk7.set=$SETF -Dk7.own=$W/own -Dk7.now=$W/now -Dk7.all=$W/all -Dk7.lists=$W/lists"; export K7_ALL=$W/all K7_OWN=$W/own
+out=$(L); up; $C/ > $W/page
+ck "no list of settings, no size, no phone; one button, for the records" '! grep -q "<b>설정</b>\|<select\|거리 보정\|화면 크기\|내 폰만\|등록\|자동 전환\|다시 연결 요청\|차로를 글자\|phone" $W/page && [ "$(grep -o "sw(.tbt[a-z_]*/[01]" $W/page | cut -c5-)" = tbt_record/1 ] && grep -q "문제 기록 켜기</button>" $W/page'
+ck "the state, the update and the program of the page are there; no part of it is called that is gone" 'grep -q "<b>상태</b>" $W/page && grep -q "<b>업데이트 올리기</b>" $W/page && grep -q "function up()" $W/page && ! grep -q "[^g]one(\|ch(this\|function ch\|위 설정" $W/page'
+grep -o '<script>.*</script>' $W/page | sed 's/<[/]*script>//g' > $W/page.js; for f in $(grep -o "onclick=['\"]*[a-zA-Z]*(" $W/page | sed "s/.*[='\"]//; s/($//" | sort -u); do grep -q "function $f(" $W/page.js || echo $f; done > $W/miss; ck "every button's function is in the page" '[ ! -s $W/miss ]'
+ck "from the Manager: no word of other phones, no 5 minutes for them, the registration as it was" 'echo "$out" | grep -q "5분 동안 엽니다" && ! echo "$out" | grep -q "등록\|폰도" && [ ! -e $W/all ] && cmp -s $W/own $W/own.was'
+printf 'logging=0\ntbt=1\r\n\ntbt_record=0\ntbt_one=1\nodd line \xff\xb0\ntbt_recordx=0' > $SETF; { sed '/^tbt_record=/d' $SETF | tr -d '\r'; echo; echo tbt_record=0; } > $W/want16
+ck "changed: that line alone, the others as they were, readable for the apps" '[ "$(P /set/tbt_record/0)" = 200 ] && cmp -s $SETF $W/want16 && [ "$(stat -c %a $SETF)" = 644 ]'
 cp $SETF $W/before16
-ck "no other name or value: 404, the file as it was" 'for x in tbt/2 tbt_offset/5 tbt_units/1 tbt_side/1 tbt_lane_ahead/0 carplay_scale/1 aa_scale/0 tbt_map/2 tbt_map/ tbt_map tbt_map/0/1 logging/1 ..%2fx/0 "tbt_map%0a/0" ""; do [ "$(P "/set/$x")" = 404 ] || { echo "   $x"; exit 1; }; done; cmp -s $SETF $W/before16'
-ck "another site's page, no header, a GET: refused, the file as it was" '[ "$(curl -s --noproxy 127.0.0.1 -o /dev/null -w "%{http_code}" -X POST -H "x-k7: 1" -H "Origin: http://evil.example" http://127.0.0.1:$PORT/set/tbt_map/0)" = 403 ] && [ "$(curl -s --noproxy 127.0.0.1 -o /dev/null -w "%{http_code}" -X POST http://127.0.0.1:$PORT/set/tbt_map/0)" = 403 ] && [ "$($C/set/tbt_map/0 -o /dev/null -w "%{http_code}")" = 404 ] && cmp -s $SETF $W/before16'
-mv $SETF $W/keep16; mkdir $SETF; ck "it cannot be saved: 500, said so, nothing left over" '[ "$(P /set/tbt_map/0)" = 500 ] && grep -q "저장하지 못했습니다" $W/ans && [ ! -e $SETF.k7logs ]'; rmdir $SETF; mv $W/keep16 $SETF
-ck "nothing left beside the file; the log names the switch" '[ ! -e $SETF.k7logs ] && grep -q "POST /set/tbt_angle/1: 200" $W/run/log.txt && grep -q "POST /set: 404" $W/run/log.txt'
-printf 'AA:00:00:00:00:01\nmy phone\n' > $W/own; $C/ > $W/page; ck "a phone registered, no launch: nothing of the 5 minutes on the page" '! grep -q "등록하지 않은 폰도" $W/page'
-out=$(L); echo "   $out"
-ck "launched: this start of the car, 300 s from now, readable for the CarPlay app; said on the car's screen" '[ "$(sed -n 1p $W/all)" = "$BOOT" ] && d=$(( $(sed -n 2p $W/all) - $(cut -d. -f1 /proc/uptime) )) && [ $d -ge 295 ] && [ $d -le 300 ] && [ "$(stat -c %a $W/all)" = 644 ] && echo "$out" | grep -q "등록하지 않은 폰도 5분"'
-ck "the page tells it; the registration and the switches are as they were" '$C/ | grep -q "등록하지 않은 폰도 붙을 수 있습니다(약 5분" && [ "$(sed -n 1p $W/own)" = AA:00:00:00:00:01 ] && cmp -s $SETF $W/before16'
-printf 'other-boot\n%s\n' $(( $(cut -d. -f1 /proc/uptime) + 200 )) > $W/all; ck "written before this start of the car: not told" '! $C/ | grep -q "등록하지 않은 폰도"'
-L >/dev/null; L stop; ck "stop (update, uninstall): gone" '[ ! -e $W/all ] && [ -e $W/own ] && [ -e $SETF ]'
-unset K7_JOPTS
-echo "-- 17. 1.8.3 (approval 127): the two sizes"
-SETF=$W/set17; mkdir $W/lists; export K7_JOPTS="-Dk7.set=$SETF -Dk7.lists=$W/lists -Dk7.sys=$W/sys"; printf 'logging=0\ntbt_offset=2\ncarplay_scale=9\n' > $SETF
-L open 300 auto; up; $C/ > $W/page
-now() { grep -o "<select data-v=[0-9]* onchange=.ch(this,'$1'" $W/page | grep -o 'v=[0-9]*' | cut -c3-; }
-ck "without the lists of projection.carplay-aa: the shift alone (0.4.0, approval 247: no unit), as saved" '[ -z "$(now tbt_units)" ] && [ $(grep -o "<select" $W/page | wc -l) = 1 ] && [ "$(now tbt_offset)" = 2 ] && grep -q "value=2 selected>-10 m<" $W/page'
-for k in carplay_scale aa_scale; do printf 'name=x\ndefault=3\nchoices=70%%|80%%|90%%|100%%|110%%|120%%|130%%\nui=scale\n' > $W/lists/$k; done; $C/ > $W/page
-ck "with them: both sizes; a number that is not in the list, or no line: the default" '[ "$(now carplay_scale) $(now aa_scale)" = "3 3" ] && [ $(grep -o "<option" $W/page | wc -l) = 19 ]'
-ck "each choice is saved by its number, that line alone" '[ "$(P /set/carplay_scale/6)" = 200 ] && grep -q "카플레이 화면 크기: 130%. 차 시동을 다시 건 뒤부터" $W/ans && [ "$(P /set/aa_scale/0)" = 200 ] && [ "$(P /set/tbt_offset/0)" = 200 ] && [ "$(tr "\n" " " < $SETF)" = "logging=0 carplay_scale=6 aa_scale=0 tbt_offset=0 " ]'
-cp $SETF $W/before17; printf 'default=1\nchoices=<b>|100%%\n' > $W/lists/aa_scale
-ck "no other number; the names are escaped" 'for x in carplay_scale/7 carplay_scale/-1 carplay_scale/06 aa_scale/2 tbt_units/1 projection_net/0; do [ "$(P /set/$x)" = 404 ] || { echo "   $x"; exit 1; }; done; cmp -s $SETF $W/before17 && $C/ | grep -q "&lt;b&gt;</option>"'
-echo 'choices=' > $W/lists/aa_scale; ck "a list without choices: not shown" '! $C/ | grep -q "안드로이드 오토 화면 크기"'
+ck "no other name or value, no registration: refused, the files as they were" 'for x in tbt/0 tbt_map/0 tbt_offset/1 tbt_one/0 tbt_auto/1 tbt_offer/1 carplay_scale/1 aa_scale/0 tbt_record/2 tbt_record/ tbt_record tbt_record/0/1 logging/1 ..%2fx/0 ""; do [ "$(P "/set/$x")" = 404 ] || { echo "   $x"; exit 1; }; done; for x in /one/off /one/on/0000000000000000; do [ "$(P $x)" = 405 ] || { echo "   $x"; exit 1; }; done; cmp -s $SETF $W/before16 && cmp -s $W/own $W/own.was'
+ck "another site's page, no header, a GET: refused, the file as it was" '[ "$(curl -s --noproxy 127.0.0.1 -o /dev/null -w "%{http_code}" -X POST -H "x-k7: 1" -H "Origin: http://evil.example" http://127.0.0.1:$PORT/set/tbt_record/1)" = 403 ] && [ "$(curl -s --noproxy 127.0.0.1 -o /dev/null -w "%{http_code}" -X POST http://127.0.0.1:$PORT/set/tbt_record/1)" = 403 ] && [ "$($C/set/tbt_record/1 -o /dev/null -w "%{http_code}")" = 404 ] && cmp -s $SETF $W/before16'
+mv $SETF $W/keep16; mkdir $SETF; ck "it cannot be saved: 500, said so, nothing left over" '[ "$(P /set/tbt_record/0)" = 500 ] && grep -q "저장하지 못했습니다" $W/ans && [ ! -e $SETF.k7logs ]'; rmdir $SETF; mv $W/keep16 $SETF
+ck "nothing left beside the file; the log names the switch" '[ ! -e $SETF.k7logs ] && grep -q "POST /set/tbt_record/0: 200" $W/run/log.txt && grep -q "POST /set: 404" $W/run/log.txt'
+L stop; ck "stop (update, uninstall): the registration and the settings stay" 'cmp -s $W/own $W/own.was && [ -e $SETF ]'
+rm -f $W/own $W/own.was $W/now; unset K7_JOPTS K7_ALL K7_OWN; SETF=$W/set17; : > $SETF
 
 echo "-- 17b. 0.4.1 (approval 254): the names of roads are gone"
 L stop; export K7_JOPTS="-Dk7.set=$SETF -Dk7.sys=$W/sys"; L open 300 auto; up
@@ -491,8 +440,7 @@ L open 420 auto; up; ck "after a guidance: 7 minutes, no word of P, nothing aske
 L close; gone; ck "a guidance starts: closed" 'shut && [ ! -d $W/run ] && fw | cmp -s - $W/before'
 drive 20260122-120000 200000 1; L open 420 auto; up; curl -s --noproxy 127.0.0.1 --limit-rate 500k http://127.0.0.1:$PORT/d/20260122-120000.zip -o $W/big20.zip & CP=$!
 sleep 3; L close; sleep 2.5; ck "a guidance starts while a drive is sent (this machine runs for $(cut -d. -f1 /proc/uptime) s, above 600 counts): no new visitors, the drive arrives whole" 'shut && [ "$(cat $W/run/state)" = finishing ] && wait $CP && unzip -tq $W/big20.zip >/dev/null'; gone
-L open 70 auto; up; ck "the first link: its minute" '$C/ | grep -q "약 [12]분 뒤 닫힙니다"'; L stop
-echo own > $W/own; out=$(L); up; ck "from the Manager: 5 minutes, every phone let in" 'echo "$out" | grep -q "5분 동안 엽니다" && ! echo "$out" | grep -q P단 && $C/ | grep -q "약 5분 뒤 닫힙니다" && d=$(( $(sed -n 2p $W/all) - $(cut -d. -f1 /proc/uptime) )) && [ $d -ge 290 ] && [ $d -le 300 ]'
+L stop; out=$(L); up; ck "from the Manager: 5 minutes" 'echo "$out" | grep -q "5분 동안 엽니다" && ! echo "$out" | grep -q P단 && $C/ | grep -q "약 5분 뒤 닫힙니다"'
 L stop; export K7_SESSION=$W/ses K7_ASK=6; g 0; rm -f $W/answer; L open 420 auto; up
 ck "the question has the note to stay in P, the phone's page too" '[ "$(send $U)" = 200 ] && grep -q "P단에 두세요" $W/body && sleep 1 && grep -q "nemesis_note 설치가 끝나고 다시 시작될 때까지 P단에 두세요" $W/am.log'
 L stop; unset K7_SESSION K7_ASK; rm -f $W/own
