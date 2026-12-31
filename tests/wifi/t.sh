@@ -184,6 +184,10 @@ printf '%s\n%s\n%s\n' boot-1 "stopped: map engine not loaded" "something else" >
 st boot-0 "stopped: the app died in a lookup before"; ck "a line from another start of the car does not count" 'P | grep -q "아직 시작 전"'
 echo "tbt_map=0" > $W/set; ck "no line, the switch off in the settings: off by switch" 'P | grep -q "꺼짐 (스위치로 끔)"'
 echo "tbt_record=0" > $W/set; ck "no line, the drive records off: as with them on (approval 135)" 'P | grep -q "아직 시작 전"'
+# 1.2.0 (approvals 357, 364)
+printf '%s\n%s\n%s\n' boot-1 "stopped: engine check goes on" "osm alone" > $W/car/.map-state; ck "357 the check after the install" '[ "$(P)" = "패키지 1.7.3 · 지도 읽기 확인 중 (설치 뒤 처음 한 번, 차의 지도를 바르게 읽는지 확인하는 동안) · 고가와 지하차도 보충 지도는 사용 중" ]'
+st boot-1 "stopped: engine check: the app died inside step 3"; ck "357 the check did not go well" '[ "$(P)" = "패키지 1.7.3 · 지도 읽기 꺼짐 (이 차의 지도를 바르게 읽는지 확인하지 못함)" ]'
+printf '%s\n%s\n%s\n' boot-1 "stopped: the package's map alone, by the setting" "osm alone" > $W/car/.map-state; ck "364 the package's map in place of the car's" '[ "$(P)" = "패키지 1.7.3 · 지도 읽기 쓰지 않음 (설정에서 보충 지도만 쓰기로 함) · 고가와 지하차도 보충 지도는 사용 중" ]'
 ck "the state file is not given out" '[ "$($C/.map-state -w "%{http_code}" -o /dev/null)" = 404 ] && [ "$($C/d/.map-state.zip -w "%{http_code}" -o /dev/null)" = 404 ]'
 : > $W/set; L stop
 printf '#!/bin/sh\nexit 0\n' | b nemesis; rm -f $W/car/.map-state; L open 60 launch; up

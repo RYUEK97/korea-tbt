@@ -44,8 +44,46 @@ public class WorkT{static int bad;static final List<Object[]> E=Collections.sync
   java.lang.reflect.Field d=MapRead.class.getDeclaredField("dead");d.setAccessible(true);String w=l.contains("stopped: ")?l.substring(l.indexOf("stopped: ")).split("\n")[0]:"no line";
   ck(how+": every question answered, the package's map goes on",a==k&&!d.getBoolean(null)&&l.contains("osm: goes on alone"),a+" of "+k+", "+w);ck("  the car's map is not touched",n(E,"query")==0,n(E,"query"));
   System.out.println(bad==0?"WorkT fail "+how+" ok":"WorkT fail "+how+": "+bad+" WRONG");System.exit(bad==0?0:1);}
+ static String sum(String t)throws Exception{StringBuilder s=new StringBuilder();for(byte b:java.security.MessageDigest.getInstance("SHA-256").digest(t.getBytes()))s.append(String.format("%02x",b));return s.toString();}
+ static boolean dead()throws Exception{java.lang.reflect.Field d=MapRead.class.getDeclaredField("dead");d.setAccessible(true);return d.getBoolean(null);}
+ static java.io.ByteArrayOutputStream log()throws Exception{java.io.ByteArrayOutputStream o=new java.io.ByteArrayOutputStream();android.util.Log.out=new java.io.PrintStream(o,true);return o;}
+ static void set(String line)throws Exception{try(FileOutputStream o=new FileOutputStream(new File(System.getProperty("eppdir"),"settings"))){o.write(line.getBytes());}}
+ /** 1.2.0 (approval 357): the V040's engine. check: the package's map until its steps went well, then the car's own makes the picture; -alone: the same
+  *  without the package's map; -stop: then the engine goes bad: the package's map goes on; -none: the car's own finds nothing at all: never live, every
+  *  question answered; -again: a car that passed before: read at once */
+ static void check(String how,File lib)throws Exception{EngineCheck.ENGINE=sum("made up");
+  MapRead.enginePath=lib.getPath();MapRead.osmPath=how.equals("-alone")?"/nowhere":System.getProperty("osm");MapRead.places=false;MapLib.OUTS=0;MapLib.DEAD=how.equals("-none");
+  boolean again=how.equals("-again");if(again){EngineCheck.State s=EngineCheck.State.open(new File(c.getFilesDir(),"epp_v040.state"),5,5);s.pass();}
+  java.io.ByteArrayOutputStream o=log();
+  Sim.fork(0,90,0,0,0,0);MapRead.listen(c);int n=E.size(),k=0,shape=0;long end=now()+(how.equals("-none")||again?7000:20000);boolean broke=false;int after=0;
+  while(now()<end){at(-300);MapLib.WHERE=new long[]{0,127*360000,Math.round(Sim.lat(-300)*360000),127*360000,Math.round(Sim.lat(-300)*360000),300};Intent q=q(41,2,300);q.putExtra("to","com.hkmc.telematics.gpm");MapRead.onAsk(q);k++;Thread.sleep(300);
+   if(how.equals("-stop")&&!broke&&EngineCheck.live&&now()>end-6000){broke=true;MapLib.THROW=1000;MapLib.GTHROW=MapLib.at;after=E.size();}}
+  String l=o.toString("UTF-8");int first=-1,all=0,late=0;synchronized(E){for(int i=n;i<E.size();i++){Object[] e=E.get(i);if(!e[0].equals("answer"))continue;all++;if((Integer)e[3]==13){shape++;if(first<0)first=all;}if(broke&&i>=after)late++;}}
+  for(String x:l.split("\n"))if(x.contains("engine check")||x.contains("stopped")||x.contains("ready")||x.contains("osm:")||x.contains("error"))System.out.println("    "+x);
+  if(how.equals("-none"))ck("never live, answered all along",!EngineCheck.live&&EngineCheck.on&&all>10&&shape==0,all+" answers, "+shape+" shapes");
+  else if(again)ck("passed before: the shape with the first answer, no step again",first==1&&EngineCheck.live&&!l.contains("engine check: step")&&!l.contains("engine check goes on"),"first shape at answer "+first+" of "+all);
+  else{ck("nothing of the car's map on the screen before it passed, then its shape",first>10&&shape>0&&l.contains("stopped: engine check goes on")&&l.indexOf("engine check: passed")>0&&l.indexOf("ready",l.indexOf("engine check: passed"))>0,"first shape at answer "+first+" of "+all+", "+shape+" shapes");
+   ck("the package's map meanwhile, if there is one",l.contains("osm: goes on alone")==!how.equals("-alone"),"");
+   if(broke)ck("errors: left alone, the package's map goes on, answers too",late>3&&!dead()&&l.lastIndexOf("osm: goes on alone")>l.indexOf("engine check: passed"),late+" answers after");}
+  ck("none of the reads that are for the record alone",MapLib.laneReads==0&&MapLib.names==0,MapLib.laneReads+" "+MapLib.names);
+  if(!how.equals("-none")&&!broke){Sim.fork(0,12,1,18,3,12);MapLib.PIC=new long[]{0,11,12163,12165,3};MapLib.pics=0;for(int i=0;i<12;i++){at(-300);MapRead.onAsk(q(42,14,300));Thread.sleep(300);}String m=o.toString("UTF-8");
+   ck("a fork beside an underpass: its enlarged picture is read",MapLib.pics==1&&m.contains("big 0 kind 11 12163 12165")&&EngineCheck.live,MapLib.pics);}
+  System.out.println(bad==0?"WorkT check"+how+" ok":"WorkT check"+how+": "+bad+" WRONG");System.exit(bad==0?0:1);}
+ /** 1.2.0 (approval 364): the choice of three on the K7's engine. The package's map is not looked at while the car's own is read; -2: it is in place
+  *  of the car's own, whose engine is not touched; -0: never, so with an engine that goes bad nothing goes on; -1: then the package's map goes on */
+ static void osm(String how,File lib)throws Exception{MapRead.ENGINE=sum("made up");MapRead.enginePath=lib.getPath();MapRead.osmPath=System.getProperty("osm");MapRead.places=false;set("tbt_osm="+how.substring(1)+"\n");
+  java.io.ByteArrayOutputStream o=log();Sim.fork(0,90,0,0,0,0);MapRead.listen(c);int n=E.size();
+  for(int i=0;i<8;i++){at(-300);Intent q=q(51,2,300);q.putExtra("to","com.hkmc.telematics.gpm");MapRead.onAsk(q);Thread.sleep(300);}
+  String l=o.toString("UTF-8");int shape=0,all=0;synchronized(E){for(Object[] e:E)if(e[0].equals("answer")){all++;if((Integer)e[3]==13)shape++;}}
+  if(how.equals("-2")){ck("the package's map alone: the engine not loaded, not read, each question answered",MapLib.loads==0&&n(E,"query")==0&&shape==0&&all>2&&l.contains("stopped: the package's map alone, by the setting")&&l.contains("osm: goes on alone")&&!new File(c.getFilesDir(),"epp_engine.sum").exists(),all+" answers");}
+  else{ck("the car's own map read, the package's not opened",shape>0&&!l.contains("osm:"),shape+" shapes");
+   MapLib.THROW=1000;MapLib.GTHROW=MapLib.at;n=E.size();for(int i=0;i<16;i++){at(-300);Intent q=q(52,2,300);q.putExtra("to","com.hkmc.telematics.gpm");MapRead.onAsk(q);Thread.sleep(300);}
+   l=o.toString("UTF-8");int late=0;synchronized(E){for(Object[] e:E.subList(n,E.size()))if(e[0].equals("answer"))late++;}for(String x:l.split("\n"))if(x.contains("stopped")||x.contains("osm:")||x.contains("error"))System.out.println("    "+x);
+   if(how.equals("-0"))ck("the engine goes bad: off, nothing goes on",dead()&&l.contains("stopped: ")&&l.contains("osm: off by switch"),late+" answers after");else ck("the engine goes bad: the package's map goes on",!dead()&&l.contains("osm: goes on alone")&&late>1,late+" answers after");}
+  System.out.println(bad==0?"WorkT osm"+how+" ok":"WorkT osm"+how+": "+bad+" WRONG");System.exit(bad==0?0:1);}
  public static void main(String[] z)throws Exception{if(z[0].equals("other"))other();boolean ready=z[0].equals("ready"),rec=z[0].equals("on")||ready;MapRead.places=rec;MapLib.WHERE=new long[]{0,127*360000,37*360000,0,0,300};
   File lib=new File(Context.dir,"engine.so");Context.dir.mkdirs();try(FileOutputStream o=new FileOutputStream(lib)){o.write("made up".getBytes());}
+  if(z[0].startsWith("check"))check(z[0].substring(5),lib);if(z[0].startsWith("osm"))osm(z[0].substring(3),lib);
   if(z[0].startsWith("fail"))fail(z[0].substring(5),lib);
   MapRead.enginePath=lib.getPath();StringBuilder s=new StringBuilder();for(byte b:java.security.MessageDigest.getInstance("SHA-256").digest("made up".getBytes()))s.append(String.format("%02x",b));MapRead.ENGINE=s.toString();
   MapRead.listen(c);Sim.fork(0,90,0,0,0,0);if(ready)ready();

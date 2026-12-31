@@ -21,7 +21,7 @@ struct api {
  void *(*allocator_default)(void); void (*allocator_ctor)(void *,void *);
  void (*entity_ctor)(void *,const void *); void (*entity_dtor)(void *);
  int (*initialize)(void *,u64,u64,u16);
- int (*spawn)(void *,struct array *,u8); void (*array_clear)(struct array *);
+ int (*spawn)(void *,struct array *,u8,u8); void (*array_clear)(struct array *);
  u32 (*overpass)(void *); u32 (*underpass)(void *);
 };
 static void zero(void *p,u32 n){u8 *b=p;while(n--)*b++=0;}
@@ -41,12 +41,14 @@ int stock_graph_bind(struct api *a,resolver find) {
  BIND(entity_ctor,"_ZN11CEntityLinkC2ERK16mEntityAllocator");
  BIND(entity_dtor,"_ZN11CEntityLinkD2Ev");
  BIND(initialize,"_ZN11CEntityLink10InitializeEyyt");
- BIND(spawn,"_ZN11CEntityLink5SpawnEP6mArrayI13stConnectLinkEh");
+ BIND(spawn,engine_v040?"_ZN11CEntityLink5SpawnEP6mArrayI13stConnectLinkEhb":"_ZN11CEntityLink5SpawnEP6mArrayI13stConnectLinkEh");
  BIND(array_clear,"_ZN6mArrayI13stConnectLinkE5clearEv");
  BIND(overpass,"_ZN11CEntityLink15GetAttrOverPassEv");
  BIND(underpass,"_ZN11CEntityLink16GetAttrUnderPassEv");
  return 0;
 }
+static void *component_info(void **vt,void *component);
+static int roads_at(struct api *a,void *entity,struct array *edges,struct array *view,u64 parcel,u64 link,u32 direction);
 /* Execute only inside the stock engine process, on a proven safe engine callback.
  * Caller must verify the exact libExSLNavi.so hash before binding or invoking.
  */
@@ -60,8 +62,7 @@ int stock_graph_current(struct api *a,struct snapshot *out) {
  if(!component){a->position_dtor(&position);return -2;}
  /* Same readiness check used by Navi::VI::CService::GetVehiclePosition. */
  void **vt=*(void ***)component;
- void *(*position_info)(void *)=(void *(*)(void *))vt[0x20/sizeof(void *)];
- void *info=position_info(component);
+ void *info=component_info(vt,component);
  if(!info) {
   a->component_delete(0x7200,component);a->position_dtor(&position);return -3;
  }
@@ -74,14 +75,16 @@ int stock_graph_current(struct api *a,struct snapshot *out) {
  if(a->initialize(&entity,out->parcel,out->link,0)<0){a->entity_dtor(&entity);return -5;}
  out->overpass=a->overpass(&entity);out->underpass=a->underpass(&entity);
  struct array edges;zero(&edges,sizeof(edges));edges.grow=16;edges.module=0x2100;
- a->spawn(&entity,&edges,(u8)out->direction);
- int status=0;
- if(edges.count>32 || (edges.count&&!edges.items))status=-6;
+ struct array view;
+ int status=roads_at(a,&entity,&edges,&view,out->parcel,out->link,out->direction);
+ if(status!=-1 && status!=0);
+ else if(view.count>32 || (view.count&&!view.items))status=-6;
  else {
-  out->count=edges.count;
-  for(u32 i=0;i<edges.count;i++) {
+  status=0;
+  out->count=view.count;
+  for(u32 i=0;i<view.count;i++) {
    /* stConnectLink stride 0x58 confirmed from the engine's own Spawn caller. */
-   u8 *entry=(u8 *)edges.items+i*0x58;
+   u8 *entry=(u8 *)view.items+i*0x58;
    out->edges[i].parcel=*(u64 *)(entry+0);
    out->edges[i].link=*(u64 *)(entry+8);
   }

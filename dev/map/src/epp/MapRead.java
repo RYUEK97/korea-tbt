@@ -29,10 +29,12 @@ import java.util.HashMap;
  * AGPL-3.0): StockGraphNative.collect and the classes it uses, copied into this package. Nothing here needs HMG-API or any
  * other package: the helper library is in MapBlob, the car's position is the broadcast the navigation sends anyway.
  *
- * 0.4.0 (approvals 242, 245): where that engine is another one, or has no answer for a fork, a map of the bigger roads in the package tells whether
- * the way goes over a bridge or into an underpass (OsmFork, OsmUse).
+ * 0.4.0 (approval 242): where that engine cannot be read, a map of the bigger roads in the package tells whether the way goes over a bridge or into
+ * an underpass (OsmFork, OsmUse). 1.2.0 (approval 364): never both: while the car's own map is read the package's is not asked, also not for a fork
+ * the car's map has no answer for (until 1.1.3 it was, approval 245). The setting tbt_osm: see OSM_NONE.
  *
- * Only for the engine file whose SHA-256 is ENGINE (K7 Premier YGPE V039 260902; DN8, DL3 and CK have the same file). Off after
+ * Only for the engine file whose SHA-256 is ENGINE (K7 Premier YGPE V039 260902; DN8, DL3 and CK have the same file), and since 1.2.0 (approval
+ * 357) EngineCheck.ENGINE (DN8 V040), once that one's check has gone well. Off after
  * the app died inside a lookup, or twice after one; switch tbt_map off and on again to clear that. Log tag EPP-MAP; the car's place on
  * the track and lookup lines since 1.7.1 (approval 62).
  */
@@ -186,6 +188,7 @@ final class MapRead {
         }, new IntentFilter(GPS));
         if (off) {
             Guard.forget(c);
+            EngineCheck.forget(c);
             Log.i("EPP-MAP", "off by switch");
             return;
         }
@@ -438,6 +441,7 @@ final class MapRead {
         // the package's goes on. The line above stays as it is: the system log lets it through by its exact form (KorMask)
         Log.i("EPP-MAP", "osm: goes on alone");
         osmOnly();
+        dead = true;
     }
 
     /** no more lookups until the app starts again */
@@ -450,16 +454,18 @@ final class MapRead {
     static final int ERRORS_IN_ROW = 3;
     private static String errorName;
     private static int errors;
+    /** why the car's own map is not read any more, null: it is */
+    static String ended;
 
     /**
      * 1.7.0 (approval 48): one lookup and its answer. A Java exception in it drops that lookup only (no answer: the phone's picture stays),
      * logged; the same one ERRORS_IN_ROW times in a row stops the lookups as until 1.6.9 (false). An Error (out of memory and the like)
-     * still stops them (work()'s caller). The guard flags are let go on the way out (approval 25).
+     * still stops them (work()). 1.2.0 (approval 364): the package's map goes on then (without()). The guard flags are let go on the way out (approval 25).
      */
     static boolean lookup(Ask a) throws Exception {
         try {
             // after a map lookup that went wrong in a way Java can see, go on with the phone's picture
-            float[] r = both(a);
+            float[] r = own(a);
             // 1.1.2 (approval 351): Android Auto takes one answer to a question: it gets the one of the second look
             if (r != null || DIPO.equals(a.to) || again(a) == null) answer(a, r);
             errorName = null;
@@ -472,20 +478,18 @@ final class MapRead {
             errorName = n;
             Log.w("EPP-MAP", "lookup error " + n + " " + errors + KorErr.at(e)); // 0.1.1 (approval 191): and where
             if (errors < ERRORS_IN_ROW) return true;
-            stop("error " + n + " " + errors + " in a row");
+            ended = "error " + n + " " + errors + " in a row";
             return false;
         }
     }
 
-    /** the car's own map, and the package's where that one has no answer (on its own for the tests, which give the answer themselves) */
-    static float[] both(Ask a) throws Exception {
-        declinedId = 0;
+    /** the last lookup had an answer (EngineCheck.looked) */
+    private static boolean ownFound;
+
+    private static float[] own(Ask a) throws Exception {
         float[] f = look(a);
-        // 0.4.0 (approval 245): a fork the car's own map says nothing about
-        // 1.0.99 (approval 304): not one it has seen and left out on purpose (GuideFork.declined)
-        // 1.1.0 (approval 318): nor one it told while the turn was the next one (until 1.0.99 by the next turn's number, which is never this one's)
-        OsmFork.Fork o = osm(a, true, f != null || a.known || declinedId == a.id);
-        return f == null && o != null ? new float[] {o.picture, 0, o.degrees} : f;
+        ownFound = f != null;
+        return f;
     }
 
     /** writes the map helper's library to lib; null, or what went wrong. 1.0.99 (approval 292): not when the very same bytes are there already */
@@ -586,20 +590,27 @@ final class MapRead {
         long from = now();
         String sum = null, helper = null, failed = null;
         File lib = null;
-        try {
+        // 1.2.0 (approval 364): the package's map in place of the car's own: nothing of the engine is looked at, not even its file
+        final boolean alone = osmMode() == OSM_ALONE;
+        if (!alone) try {
             sum = engineSum(new File(enginePath), new File(ctx.getFilesDir(), "epp_engine.sum"), carVersion());
         } catch (Exception e) {
             failed = "map engine not read, " + KorErr.of(e);
         }
-        if (ENGINE.equals(sum)) try {
+        final boolean v040 = EngineCheck.ENGINE.equals(sum);
+        if (ENGINE.equals(sum) || v040) try {
             lib = new File(ctx.getDir("epp_map", 0), "libeppmap.so");
             helper = helper(lib);
         } catch (Exception e) {
             helper = "helper not written, " + KorErr.of(e);
         }
         synchronized (LOCK) {
-            if (ask == null && failed == null) Log.i("EPP-MAP", "prepared in " + (now() - from) + " ms" + (sumKept ? ", the engine file as at the last check" : ""));
+            if (ask == null && failed == null && !alone) Log.i("EPP-MAP", "prepared in " + (now() - from) + " ms" + (sumKept ? ", the engine file as at the last check" : ""));
             while (ask == null) LOCK.wait();
+        }
+        if (alone) {
+            without("the package's map alone, by the setting");
+            return;
         }
         if (failed != null) {
             without(failed);
@@ -615,10 +626,10 @@ final class MapRead {
             without(why);
             return;
         }
-        if (!ENGINE.equals(sum)) {
+        if (!ENGINE.equals(sum)) EngineDiff.start(ctx, enginePath, sum); // 0.4.2 (approval 269), log only
+        if (!ENGINE.equals(sum) && !v040) {
             // 0.1.0 (approval 183): all of it, to tell the engines of other cars apart; the system log's masking (KorMask) lets this line through
             // 0.4.0 (approval 242): then the forks by the map in the package, if there is one
-            EngineDiff.start(ctx, enginePath, sum); // 0.4.2 (approval 269), log only
             without("other map engine " + sum);
             return;
         }
@@ -639,6 +650,10 @@ final class MapRead {
             without(failed);
             return;
         }
+        if (v040 && (failed = checked()) != null) {
+            without(failed);
+            return;
+        }
         guard.active();
         Log.i("EPP-MAP", (guard.picturesOff() ? "ready, enlarged pictures off: the app died with them before" : "ready")
                 + (guard.lanesOff() ? ", lane reads off: the app died in one before" : "")
@@ -647,8 +662,37 @@ final class MapRead {
                 + (guard.namesOff() ? ", road names off: the app died in one before" : "")
                 + (guard.ringsOff() ? ", roundabout reads off: the app died in one before" : "") // 1.1.1 (approval 328)
                 + (guard.streetsOff() ? ", side street reads off: the app died in one before" : ""));
+        ended = null;
+        try {
+            reads();
+        } catch (InterruptedException e) {
+            throw e;
+        } catch (Throwable e) {
+            Log.w("EPP-MAP", "error in the map's thread: " + KorErr.of(e));
+            ended = "error " + e.getClass().getSimpleName();
+        }
+        // 1.2.0 (approval 364): no more of the car's own map in this run of the app: the package's from here on, if there is one
+        if (!dead && ended != null) without(ended);
+    }
+
+    /**
+     * 1.2.0 (approval 357): the V040's engine: its check (EngineCheck), once after the package was installed, with the package's map meanwhile, if there
+     * is one. null: gone well, now or in an earlier start; else why the car's own map is not read
+     */
+    private static String checked() throws InterruptedException {
+        if (!EngineCheck.open(ctx)) return "engine check: " + EngineCheck.why;
+        if (EngineCheck.live) return null;
+        Log.w("EPP-MAP", "stopped: engine check goes on");
+        if (osmOpen()) Log.i("EPP-MAP", "osm: goes on alone");
+        osmOnly();
+        return EngineCheck.live ? null : "engine check: " + EngineCheck.why;
+    }
+
+    /** the lookups in the car's own map, as long as it is read */
+    private static void reads() throws Exception {
+        final boolean v040 = EngineCheck.live;
         int done = 0;
-        while (!dead) {
+        while (!dead && ended == null) {
             Ask a;
             synchronized (LOCK) {
                 // 1.7.1 (approvals 60, 62): between the questions the engine's place and speed about every SAMPLE_MS. 0.3.0 (approvals 194, 196):
@@ -678,6 +722,7 @@ final class MapRead {
             Ask more = again(a);
             long moreAt = now() + AGAIN_MS;
             int ms = (int) (now() - t);
+            if (v040) ended = EngineCheck.looked(ownFound, ms);
             looksMs += ms;
             looksMost = Math.max(looksMost, ms);
             // 1.6.9 (approval 36): the lookups beyond 1200 m on their own, to see what the longer walks cost in the car
@@ -692,17 +737,18 @@ final class MapRead {
                         + ", engine found in " + placeMs / looks + " ms"); // 1.1.1 (approval 330)
                 looks = looksMs = looksMost = farLooks = farMs = farMost = placeMs = 0;
             }
-            try {
+            // these three for the record alone, and never tried on the V040's engine: not there
+            if (!v040) try {
                 lanes();
             } catch (Throwable e) {
                 // a test read only: the lookups go on
             }
-            try {
+            if (!v040) try {
                 names();
             } catch (Throwable e) {
                 // for the record only: the lookups go on
             }
-            try {
+            if (!v040) try {
                 ring(a);
             } catch (Throwable e) {
                 // for the record only: the lookups go on
@@ -724,7 +770,18 @@ final class MapRead {
         }
     }
 
-    // ---- 0.4.0 (approvals 242, 245): forks by the map in the package (OsmFork), switch tbt_osm, on without a line; off with tbt_map too (listen())
+    // ---- 0.4.0 (approval 242): forks by the map in the package (OsmFork), for a car whose own map is not read; off with tbt_map too (listen())
+    /**
+     * 1.2.0 (approval 364): the setting tbt_osm. 0: never; 2: the package's map in place of the car's own, whose engine is left alone then; any other
+     * value and none: only where the car's own map cannot be read. Read when the map's thread starts: a change counts after a restart
+     */
+    static final int OSM_NONE = 0, OSM_AUTO = 1, OSM_ALONE = 2;
+
+    static int osmMode() {
+        String v = setting("tbt_osm=");
+        return "0".equals(v) ? OSM_NONE : "2".equals(v) ? OSM_ALONE : OSM_AUTO;
+    }
+
     static String osmPath = "/data/nemesis/epp/osm.map";
     private static final OsmUse OSM = new OsmUse();
     private static OsmFork osm;
@@ -732,11 +789,11 @@ final class MapRead {
     private static String osmLogged = "";
     private static int osmLooks, osmMs, osmMost;
 
-    /** the map is there and the switch on: looked at once, a change counts after a restart */
+    /** the map is there and not off by the setting: looked at once, a change counts after a restart */
     private static boolean osmOpen() {
         if (osmTried) return osm != null;
         osmTried = true;
-        if (off("tbt_osm=")) {
+        if (osmMode() == OSM_NONE) {
             Log.i("EPP-MAP", "osm: off by switch");
             return false;
         }
@@ -749,20 +806,15 @@ final class MapRead {
         return osm != null;
     }
 
-    /** the fork by the package's map, null none or not asked; after an error it is left alone, the car's own map goes on */
-    private static OsmFork.Fork osm(Ask a, boolean engine, boolean answered) {
+    /** the fork by the package's map, null none or not asked; after an error it is left alone */
+    private static OsmFork.Fork osm(Ask a) {
         if (a.early || a.wait) return null;
         try {
-            boolean asks = OSM.asks(a.id, a.type, a.junction, a.meters, engine, answered, now());
-            // 1.1.0 (approval 317): with the car's own map the roads are read on a thread of their own (OsmFork.near), from the first question on
-            // that map has no answer to; the lookups go on meanwhile, and what was found for this turn stands. Until 1.0.99 they waited for it, 1.0
-            // to 2.8 s about every 5 km
-            boolean soon = engine && !asks && OSM.soon(a.type, a.junction, a.meters);
-            if (!asks && !soon || !osmOpen()) return null;
+            if (!OSM.asks(a.id, a.type, a.junction, a.meters, now()) || !osmOpen()) return null;
             double la, lo, he;
             long at;
             synchronized (LOCK) {
-                if (now() - posAt > POSITION_MS) return asks ? OSM.take(null) : null;
+                if (now() - posAt > POSITION_MS) return OSM.take(null);
                 la = lat;
                 lo = lon;
                 he = heading;
@@ -772,8 +824,6 @@ final class MapRead {
             double on = Math.max(0, kmh()) / 3600.0 * (a.at - at), k = Math.toRadians(he);
             la += on * Math.cos(k) / 111320.0;
             lo += on * Math.sin(k) / 111320.0 / Math.cos(Math.toRadians(la));
-            if (engine && !osm.near(la, lo)) return asks ? OSM.held() : null;
-            if (!asks) return null;
             long t = now();
             OsmFork.Fork f = osm.look(la, lo, he, a.meters, a.type, OSM.passed());
             int ms = (int) (now() - t);
@@ -787,7 +837,7 @@ final class MapRead {
             f = OSM.take(f);
             // the picture with its fork, once for each turn: what a wrong one is looked for by
             String s = f == null ? "" : "osm: turn " + a.id + " type " + a.type + " -> " + f.picture + " dir " + f.degrees
-                    + (engine ? " (the car's map gave none)" : " road type " + f.type + " link " + f.link);
+                    + " road type " + f.type + " link " + f.link;
             if (f != null && !s.equals(osmLogged)) {
                 osmLogged = s;
                 Log.i("EPP-MAP", s + " fork " + f.metres + " m from it, m " + (int) a.meters + at());
@@ -825,10 +875,11 @@ final class MapRead {
         }
     }
 
-    /** a car whose own map is not known: the package's alone, nothing of the engine is touched */
+    /** the car's own map is not read: the package's alone. While the V040's engine is being checked (EngineCheck) that goes on here too, also without the package's map */
     private static void osmOnly() throws InterruptedException {
         roadType = roadLink = -1;
-        while (!dead && osm != null) {
+        final boolean checking = EngineCheck.on;
+        while (!dead && (checking ? EngineCheck.on : osm != null)) {
             Ask a;
             synchronized (LOCK) {
                 while (ask == null) LOCK.wait();
@@ -837,7 +888,7 @@ final class MapRead {
             }
             if (now() - a.at > REQUEST_MS) continue;
             long t = now();
-            OsmFork.Fork f = osm(a, false, false);
+            OsmFork.Fork f = osm(a);
             int[] in = f != null || a.early || a.wait || a.junction != 0 || a.meters > ROAD_M || !GuideFork.grade(a.type) && a.type != ROAD_ONLY ? null : osmRoad(a);
             if (in != null) {
                 // 1.1.2 (approval 337): no such fork, but the way to the turn is a motorway: its near picture comes up at 1050 m
@@ -851,10 +902,10 @@ final class MapRead {
                 tgtLink = f.link;
                 answer(a, new float[] {f.picture, 0, f.degrees});
             } else if (!DIPO.equals(a.to)) answer(a, null); // 0.4.2 (approval 264): Android Auto waits for an answer, and long after none (epp/KorMap); CarPlay does not
+            EngineCheck.step(a, f == null ? "none" : f.picture + " dir " + f.degrees); // 1.2.0 (approval 357)
             long w = t + GAP_MS - now();
             if (w > 0) Thread.sleep(w);
         }
-        dead = true;
     }
 
     /** the place for the record (sample()), when it is time for the next one */
@@ -974,13 +1025,6 @@ final class MapRead {
             early(a);
             try {
                 f = fork(a, a.type, road, lo, la);
-                // said by each lookup anew (both() lets it go first), so that it never stands for a later turn that comes with the same number
-                // (Android Auto's numbers start again with a guidance); the package's map keeps for itself that a turn was answered (OsmUse)
-                if (GuideFork.declined) declinedId = a.id;
-                if (GuideFork.declined && declinedLogged != a.id) {
-                    declinedLogged = a.id;
-                    Log.i("EPP-MAP", "osm: not asked for turn " + a.id + ", the car's map left its fork out: " + GuideFork.why);
-                }
             } finally {
                 GuideFork.early(0, 0, -1);
             }
@@ -1062,7 +1106,8 @@ final class MapRead {
         long[] g = StockMapLookahead.find(geometry(road), (int) road[3], lo, la, a.meters, a.id, kind, reader);
         String why = StockMapLookahead.lastReason + StockMapLookahead.unread + StockMapLookahead.bend;
         // 1.0.99 (approval 299): the walk could not read on: its junction is confirmed as a provisional one (MapJunctionDisplay)
-        boolean cut = StockMapLookahead.unread.length() > 0;
+        // 1.2.0 (approval 361): and one that was picked where the way parts
+        boolean cut = StockMapLookahead.unread.length() > 0, branch = "matched-branch".equals(StockMapLookahead.lastReason);
         if (g == null) missed(0, "turn " + a.id + " type " + a.type, a.meters);
         // 1.7.7 (approval 100): the walk's own distance to the junction it found (StockMapLookahead.frame), for the record
         double gm = g != null && g.length > 5 && (g[0] == 3 || g[0] == 5 || g[0] == 8) ? g[5] : -1;
@@ -1079,6 +1124,7 @@ final class MapRead {
             if (f != null && f[0] == 13) {
                 sel = StockMapJunction.out();
                 note(a.id, "streets turn " + a.id + " type " + a.type + " ", StockMapJunction.streets());
+                note(a.id, "bend turn " + a.id + " type " + a.type + " ", StockMapJunction.bend()); // 1.2.0 (approval 362)
                 f = streets(a, f);
             }
             String refused = f == null ? StockMapJunction.refused() : null;
@@ -1114,9 +1160,9 @@ final class MapRead {
             why += " / still on the old road";
         }
         f = DISPLAY.apply(String.valueOf(a.id), StockMapJunction.node(), f, now(), a.meters, a.limit, lo, la, cut,
-                f != null && f[0] == 13 && a.junction == 0 && !a.early && gm >= 0 && Math.abs(gm - a.meters) <= Math.min(QUICK_M, Math.max(8, a.meters * 0.08))); // 1.1.1 (approval 329), 8 % since 1.1.2 (approval 341)
+                f != null && f[0] == 13 && a.junction == 0 && !a.early && gm >= 0 && Math.abs(gm - a.meters) <= Math.min(QUICK_M, Math.max(8, a.meters * 0.08)), branch); // 1.1.1 (approval 329), 8 % since 1.1.2 (approval 341)
         point(a, StockMapJunction.node(), gm);
-        if (places() && f != null && f[0] == 13 && enters(a.type) && DISPLAY.node() != null && !"confirming-node".equals(DISPLAY.state))
+        if (places() && !shadowed && f != null && f[0] == 13 && enters(a.type) && DISPLAY.node() != null && !"confirming-node".equals(DISPLAY.state))
             TurnCheck.shown(a.id, a.route, a.place, a.reroutes, DISPLAY.node(), Math.round(f[2] / 7.5f), now());
         if (f != null && stable()) {
             if (sel != null && f[0] == 13) nameLater(a, sel[0], sel[1]);
@@ -1444,8 +1490,6 @@ final class MapRead {
      */
     private static final MapJunctionDisplay AHEAD = new MapJunctionDisplay();
     private static int preId, preNear, preDir, preFar, preSeen;
-    /** 1.0.99 (approval 304): the turn whose coded fork the car's map left out on purpose (GuideFork.declined), 0 none */
-    private static int declinedId, declinedLogged;
     private static long preAt = -100000L, preAsked = -100000L;
     private static String preNode = "", preLogged = "";
     /** 1.5.9.11: the kind of the road into the next turn (as tgt... for the turn ahead), found with its picture */
@@ -1608,7 +1652,7 @@ final class MapRead {
         long[] g = StockMapLookahead.findFrom(reader.read(outRoad.parcel, outRoad.link, outDir), outDir, a.nm, a.nid, 0, reader);
         String why = StockMapLookahead.lastReason + StockMapLookahead.unread + StockMapLookahead.bend;
         // 1.0.99 (approval 299): a junction of a walk that could not read on is not one of the two that make the answer
-        boolean cut = StockMapLookahead.unread.length() > 0;
+        boolean cut = StockMapLookahead.unread.length() > 0, branch = "matched-branch".equals(StockMapLookahead.lastReason);
         if (g == null) missed(1, "next " + a.nid + " type " + a.ntype, a.nm);
         float[] f = null;
         String node = null;
@@ -1622,7 +1666,10 @@ final class MapRead {
                 f = StockMapJunction.drawTarget(s.toString(), now(), lo, la, 0, "", a.ntype, 0, a.nhas, a.nexit, a.nm, (int) (a.meters + a.nm) + 100, a.nid);
                 why += " / " + StockMapJunction.diagnostic();
                 if (f == null) note(a.nid, "refused next " + a.nid + " type " + a.ntype, StockMapJunction.refused());
-                else note(a.nid, "streets next " + a.nid + " type " + a.ntype + " ", StockMapJunction.streets());
+                else {
+                    note(a.nid, "streets next " + a.nid + " type " + a.ntype + " ", StockMapJunction.streets());
+                    note(a.nid, "bend next " + a.nid + " type " + a.ntype + " ", StockMapJunction.bend());
+                }
                 node = StockMapJunction.node();
                 if (f != null && ((int) f[0] != 13 || (int) f[1] <= 0 || node == null)) {
                     why += " / not a plain junction " + (int) f[0];
@@ -1638,7 +1685,8 @@ final class MapRead {
             shSeen = f == null || cut ? 0 : 1;
         }
         // 1.1.2 (approval 353): read once is enough (54 of 54 shapes in the records were the same the second time)
-        if (shSeen >= 1) {
+        // 1.2.0 (approval 361): but where it was picked at a parting of the way
+        if (shSeen >= (branch ? 2 : 1)) {
             shDone = true;
             shRoads = roads;
             shDir = dir;
@@ -2215,6 +2263,57 @@ final class MapRead {
             if (!no) break;
         }
         bigNone = none == ways.length;
+    }
+
+    // ---- 1.2.0 (approval 357): a lookup of the V040's check, beside the package's map: what it finds is for the record only. What the
+    // lookups keep for answer() is swapped with the screen's own before and after, so that nothing of it reaches a picture
+    private static final int[] other = {0, 0, -1, -1, 0, 0, 0, 0, 0, -1, -1};
+
+    private static void swap() {
+        int[] was = {tgtId, tgtHow, tgtRoad, tgtLink, entId, preId, shId, tooId, bigId, roadType, roadLink};
+        int sure = sureId;
+        tgtId = other[0];
+        tgtHow = other[1];
+        tgtRoad = other[2];
+        tgtLink = other[3];
+        entId = other[4];
+        preId = other[5];
+        shId = other[6];
+        tooId = other[7];
+        bigId = other[8];
+        roadType = other[9];
+        roadLink = other[10];
+        sureId = otherSure;
+        otherSure = sure;
+        System.arraycopy(was, 0, other, 0, was.length);
+    }
+
+    private static int otherSure;
+
+    /** in such a lookup: what it finds is no arrow that was shown */
+    private static boolean shadowed;
+
+    static float[] shadow(Ask a) throws Exception {
+        swap();
+        shadowed = true;
+        try {
+            return look(a);
+        } finally {
+            shadowed = false;
+            swap();
+        }
+    }
+
+    /** {lat, lon} the navigation's last place, null when it is old */
+    static double[] placed() {
+        synchronized (LOCK) {
+            return now() - posAt > POSITION_MS ? null : new double[] {lat, lon, heading};
+        }
+    }
+
+    /** the last lookup knew the car's road */
+    static boolean knewRoad() {
+        return onRoad;
     }
 
     private static float[] done(Ask a, float[] f, String why) {

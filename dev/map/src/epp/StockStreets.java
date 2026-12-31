@@ -146,6 +146,12 @@ final class StockStreets {
         if (Math.abs(StockMapJunction.angle(chosen - p.chosen)) > 45) return no("another way out");
         roads = bits;
         direction = PhoneJunction.displayAngle(out.bit);
+        if (p.bend != 0) {
+            // 1.2.0 (approval 362): the way turns before the junction: added to all of them, after the choice; where one has no sector then, the caller's stand
+            roads = StockMapJunction.bent(angles, p.bend, true);
+            if (roads == 0) return no("a road without a sector with the bend");
+            direction = PhoneJunction.displayAngle(PhoneJunction.roadBit((int) Math.round(chosen + p.bend)));
+        }
         return this;
     }
 

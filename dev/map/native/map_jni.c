@@ -1,10 +1,12 @@
 /* From HMG_Phone_Projection_TBT 1.0.12 (ch0iiih, AGPL-3.0), navigation-api/native/stock_graph_jni.c; only the JNI class name is changed, guide_codes.c added, and the engine's
  * functions are looked up once (road_bind) instead of at every call. */
 #include <jni.h>
+static int engine_v040;
 #include "stock_graph_probe.c"
 #include "stock_graph_resolver.c"
 #include "stock_graph_geometry.c"
 #include "guide_codes.c"
+#include "v040.c"
 JNIEXPORT jlongArray JNICALL Java_epp_MapLib_query(JNIEnv *env,jclass cls,jlongArray ranges) {
  (void)cls;
  struct snapshot s;zero(&s,sizeof(s));

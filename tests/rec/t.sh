@@ -320,11 +320,13 @@ echo 4 > $W/car/.why; rm -f /tmp/rt/ap; echo tbt_record=0 > $W/settings; RT_ROOM
 unset RT_ROOM; rm $B/app_process
 
 echo "-- 0.1.1 (approvals 189, 192, 193): the settings in log.txt, the one-phone lines, Android Auto's turns counted"
-S1="settings tbt=1 tbt_map=1 tbt_osm=1 tbt_lane_words=1 tbt_angle=1 tbt_record=1 tbt_offset=0"
+S1="settings tbt=1 tbt_map=1 tbt_lane_words=1 tbt_angle=1 tbt_osm=1 tbt_auto=0 tbt_one=0 tbt_record=1 tbt_offset=0"
 fresh; { nav 10:00:00.000 1; } > $W/feed; run
 ok "189 no line in the file but the recorder's: the defaults, once" '[ "$(grep "^settings" $W/car/*/log.txt)" = "$S1" ]'
 fresh; printf 'tbt_record=1\ntbt_offset=2\ntbt_units=1\ntbt_osm=0\nother_secret=x\ncarplay_scale=1\n' > $W/settings; mkdir -p $W/switches; echo 'choices=80%|90%|100%' > $W/switches/carplay_scale; { nav 10:00:00.000 1; } > $W/feed; run
 ok "189 the ones that are set, a size in percent, nothing of other packages" 'grep -qx "settings tbt=1 .*tbt_osm=0 .*tbt_offset=2 carplay_scale=90" $W/car/*/log.txt && ! grep -q "tbt_units\|secret\|has_" $W/car/*/log.txt'
+fresh; printf 'tbt_record=1\ntbt_one=1\n' > $W/settings; printf 'AA:00:00:00:00:01\ntbt_name=secret *\n' > $W/tbt-one; { nav 10:00:00.000 1; } > $W/feed; run
+ok "366 the registered phone is not in the record" 'grep -q "^settings tbt=1.*tbt_one=1 " $W/car/*/log.txt && ! grep -q "secret\|one_\|AA:00" $W/car/*/log.txt'
 fresh; : > $W/feed; { sleep 1; echo tbt_offset=3 >> $W/settings; nav 10:00:00.000 1; } > $W/late &
 printf '%s\n' '#!/bin/sh' "tail -f $W/late --pid=\$\$ 2>/dev/null & sleep 4; kill \$!" > /tmp/rt/lc; chmod 755 /tmp/rt/lc; cp $B/logcat /tmp/rt/lc0; cp /tmp/rt/lc $B/logcat; LOOPS=5 run; cp /tmp/rt/lc0 $B/logcat; wait
 ok "189 changed since the recorder started: both" 'grep -q "^settings tbt=1.*tbt_offset=3$" $W/car/*/log.txt && grep -q "^settings when the recorder started tbt=1.*tbt_offset=0$" $W/car/*/log.txt'
@@ -333,6 +335,8 @@ ok "189 without the script: said so, the record goes on" 'grep -qx "settings not
 fresh; { line 09:00:00.000 EPP-MAP "ready"; line 09:00:01.000 EPP-ONE "another phone's wireless CarPlay closed, 1 of 3"; line 09:00:02.000 EPP-ONE "own phone's asked for"
   for i in $(seq 1 60); do line 09:01:$(printf %02d $((i % 60))).$(printf %03d $i) EPP-STOCK "camera all car $i"; done; nav 09:02:00.000 1; line 09:03:00.000 EPP-ONE "gave up waiting"; } > $W/feed; run
 ok "192 long before the guidance: at the head of its folder; during it: where it came" '[ "$(sed -n 2p $W/car/*/turns.txt | grep -c "closed, 1 of 3")" = 1 ] && [ "$(tail -1 $W/car/*/turns.txt | grep -c "gave up waiting")" = 1 ] && [ $(cat $W/car/*/turns.txt | wc -l) = 45 ]'
+fresh; { line 09:00:01.000 EPP-AUTO "carplay: opened, 2100 ms after the link"; nav 09:02:00.000 1; line 09:03:00.000 EPP-AUTO "carplay: link gone"; } > $W/feed; run
+ok "279 the opener's lines, from before a guidance too" '[ $(ndirs) = 1 ] && [ $(grep -c "EPP-AUTO" $W/car/*/turns.txt) = 2 ]'
 fresh; { line 09:00:01.000 EPP-ONE "another phone's wireless CarPlay closed, 1 of 3"; } > $W/feed; run
 ok "192 alone it opens no folder" '[ $(ndirs) = 0 ]'
 fresh; { line 10:00:00.000 EPP-TBT "aa guidance 1"; line 10:00:00.100 EPP-TBT 'aa turn event 4 side 1 angle -1 number -1 road name "turn 9 type 1"'

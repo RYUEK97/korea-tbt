@@ -13,15 +13,15 @@ import java.util.zip.Inflater;
 /**
  * Korea TBT. AGPL-3.0, see LICENSE and NOTICE.md. Written for this package.
  *
- * 0.4.0 (approvals 242, 245): at a fork that is told straight on or keep left / right, whether the way taken goes over a bridge or into an underpass,
+ * 0.4.0 (approval 242): at a fork that is told straight on or keep left / right, whether the way taken goes over a bridge or into an underpass,
  * or runs beside one, by a map of the bigger roads made from OpenStreetMap (dev/osm/make.py; map data (c) OpenStreetMap contributors, ODbL). For the
- * cars whose own map cannot be read, and for a fork the car's own map says nothing about (MapRead.osm). No left or right turns, no exits.
+ * cars whose own map cannot be read (MapRead.osm). No left or right turns, no exits.
  *
  * The way is followed from the car's place straight ahead. A fork counts from BEFORE metres before the phone's point (OpenStreetMap parts the
  * roads where they begin to part, Naver Map where they have parted: 67 to 190 m on one road) to a little after it, the nearest to that point first. Each of its
  * ways is followed for BEYOND metres, a slip road only while it is one: the crossing road's bridge after it is not the fork's.
  *
- * On MapRead's thread only, but for the reading of the roads ahead of a lookup (near()). Nothing thrown is caught here: MapRead leaves the map alone after an error.
+ * On MapRead's thread only. Nothing thrown is caught here: MapRead leaves the map alone after an error.
  */
 final class OsmFork {
     private static final double BEFORE = 200, BEYOND = 400, OVER_ONLY = 1200, PASSED = 100;
@@ -57,7 +57,7 @@ final class OsmFork {
     /** ms the reading of the roads in use took, until a lookup has told it (read) */
     private long took;
 
-    /** 1.1.0 (approval 317): such roads as they were read, whole before anybody sees them; ms: how long it took */
+    /** such roads as they were read; ms: how long it took */
     private static final class Roads {
         int row, column, points;
         long[] key;
@@ -82,52 +82,6 @@ final class OsmFork {
         flags = n.flags;
         name = n.name;
         took = n.ms;
-    }
-
-    /** one reading on a thread of its own: its roads, or what went wrong */
-    private static final class Reading {
-        volatile Roads roads;
-        volatile Throwable failed;
-    }
-
-    private Reading reading;
-    /** for a test with a clock of its own: near() reads at once, on the caller's thread */
-    static boolean atOnce;
-
-    /**
-     * 1.1.0 (approval 317): whether the roads around this place are here, so that look() reads none. If not, they are read on a thread of their own,
-     * one reading at a time, and this says false until that is done; then the lookups go on with them. What went wrong in it is thrown here
-     */
-    boolean near(double lat, double lon) throws IOException {
-        final int r = tile(lat), c = tile(lon);
-        if (atOnce) {
-            if (r != row || c != column) use(roads(r, c));
-            return true;
-        }
-        if (reading != null) {
-            if (reading.failed != null) throw new IOException("roads not read, " + KorErr.of(reading.failed));
-            Roads n = reading.roads;
-            if (n == null) return false;
-            reading = null;
-            if (n.row == r && n.column == c) use(n);
-        }
-        if (r == row && c == column) return true;
-        final Reading now = new Reading();
-        Thread t = new Thread(new Runnable() {
-            @Override
-            public void run() {
-                try {
-                    now.roads = roads(r, c);
-                } catch (Throwable e) {
-                    now.failed = e;
-                }
-            }
-        }, "epp-osm");
-        t.setPriority(Thread.MIN_PRIORITY);
-        t.setDaemon(true);
-        reading = now;
-        t.start();
-        return false;
     }
 
     private static int tile(double degrees) {
@@ -231,8 +185,8 @@ final class OsmFork {
         took = 0;
     }
 
-    /** the roads of tile r, c and the eight around it; one reading at a time: the file has one place */
-    private synchronized Roads roads(int r, int c) throws IOException {
+    /** the roads of tile r, c and the eight around it */
+    private Roads roads(int r, int c) throws IOException {
         long t = System.nanoTime();
         HashMap<Long, Integer> ids = new HashMap<Long, Integer>();
         HashMap<Long, Integer> known = new HashMap<Long, Integer>();
@@ -531,7 +485,7 @@ final class OsmFork {
         }
         if (own != 0) {
             // over the bridge or into the underpass
-            f.picture = (own & TUNNEL) != 0 ? 46 : 44;
+            f.picture = (own & TUNNEL) != 0 ? right ? 45 : 46 : right ? 43 : 44;
             f.degrees = right ? 90 : 270;
             return f;
         }

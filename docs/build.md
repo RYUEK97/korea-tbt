@@ -24,12 +24,12 @@ bash dev/build.sh          # dev/pkg/ 가 패키지 폴더
 
 | 폴더 | 내용 |
 | --- | --- |
-| `dev/kor/` | 카플레이 표시 (`head.java`에서 `gen.py`가 `KorTbt.java`를 만듦), 차로 |
+| `dev/kor/` | 카플레이 표시 (`head.java`에서 `gen.py`가 `KorTbt.java`를 만듦), 차로, 등록한 폰 |
 | `dev/aa/` | 안드로이드 오토 표시 |
 | `dev/map/`, `dev/stk/` | 차 지도 읽기, 순정 내비 쪽 코드 |
 | `dev/osm/` | OpenStreetMap에서 고가와 지하차도 지도를 만드는 도구, 자동차전용도로 표시를 고친 길 번호 |
 | `dev/lane/` | 카플레이 차로 메시지를 살리는 도구 |
-| `dev/wifi/` | 무선 받기 화면, 시스템 로그 가리기 |
+| `dev/wifi/` | 무선 받기 화면, 시스템 로그 가리기, 폰 화면 자동 전환 |
 | `dev/package/` | 패키지에 그대로 들어가는 파일 |
 | `tests/` | 차 없이 하는 시험. 지명과 시각은 지어낸 것입니다 |
 
@@ -44,6 +44,7 @@ bash dev/build.sh          # dev/pkg/ 가 패키지 폴더
 | `tests/replay/` | 주행 기록 재생. 기록 파일은 저장소에 없습니다 |
 | `tests/settings/` | NEMESIS Manager 설정 화면 |
 | `tests/rec/` | 주행 기록기 |
-| `tests/wifi/` | 무선 받기 화면, 시스템 로그 가리기 |
+| `tests/wifi/` | 무선 받기 화면, 시스템 로그 가리기. `pack.sh`는 로그를 묶는 도중 전원이 꺼진 경우 |
+| `tests/auto/` | 폰 프로젝션 자동 전환 |
 
 각 시험은 실패하면 0이 아닌 값으로 끝납니다. 필요한 환경 변수는 각 스크립트의 머리말에 있습니다.

@@ -100,6 +100,8 @@ public final class KorAa {
     private static int route;
     private static Turn turn;
     private static int index, metres = -1;
+    /** 1.2.0 (approval 363): the turn's own distance from before a name change, -1 none */
+    private static int ownBase = -1;
     private static long metresAt;
     /** the next distance is the first of a new turn; the distance before a jump that may be the next turn's */
     private static boolean first;
@@ -332,6 +334,11 @@ public final class KorAa {
         }
         if (event == NAME_CHANGE) {
             if (change != null) {
+                // 1.2.0 (approval 355): the camera's notice is over and the very name that is ahead is back: the same point, not another one
+                if (cameraAt >= 0 && !camera(t.text) && t.like(turn) && t.text.equals(turn.text)) {
+                    unhold();
+                    return;
+                }
                 if (!camera(t.text)) cameraAt = -1;
                 else if (cameraAt < 0) cameraAt = now;
                 // 1.1.2 (approval 335): the fee in place of the toll gate's name while the notice waits: still the gate
@@ -359,6 +366,9 @@ public final class KorAa {
                 heldTurn = null;
                 heldText = null;
             }
+            // 1.2.0 (approval 363): the metres that came with a name change were another point's: the turn's own from before it
+            if (change != null && !passed && t.like(turn) && metres >= LOW_FROM_M && changeBase > metres) ownBase = changeBase;
+            else ownBase = -1;
             turnAt = now;
             passed = false;
             change = null;
@@ -450,7 +460,7 @@ public final class KorAa {
             return;
         }
         if (sameText == null) {
-            sameBase = metres;
+            sameBase = Math.max(metres, ownBase);
             pendAt = now;
         }
         sameText = t.text;
@@ -512,7 +522,10 @@ public final class KorAa {
                 follow(renamed(turn, sameText));
                 first = false;
                 isFirst = true;
-            } else turn.text = sameText;
+            } else {
+                turn.text = sameText;
+                if (m > metres) metres = m; // no more than before the name change (ownBase)
+            }
             sameText = null;
         }
         boolean up = !isFirst && metres >= 0 && m > metres + WOBBLE_M;
@@ -565,7 +578,9 @@ public final class KorAa {
     /** a low distance in between, as some phones give one with a voice prompt while a name change is held: not used */
     private static boolean low(int m, long now) {
         // also without a name change: some phones send the other point's distance a second before its message
-        boolean waiting = change == null ? turnAt >= 0 && turn.event >= SLIGHT_TURN && turn.event <= STRAIGHT && sameText == null && metres >= LOW_FROM_M && m < metres / 2 && now - movedAt < STALE_MS : (held || changeBase >= 0) && turnAt >= 0 && !over(now);
+        // 1.2.0 (approval 354): from 1,000 m on the distance changes in steps of 100 m: in slow traffic the same one comes again for longer than STALE_MS,
+        // and it is as good as new each time. Nearer, one that does not change for so long is no measure any more (movedAt)
+        boolean waiting = change == null ? turnAt >= 0 && turn.event >= SLIGHT_TURN && turn.event <= STRAIGHT && sameText == null && metres >= LOW_FROM_M && m < metres / 2 && now - (metres >= 1000 ? metresAt : movedAt) < STALE_MS : (held || changeBase >= 0) && turnAt >= 0 && !over(now);
         if (!waiting || metres < 0 || metres - m <= (metres >= 1000 ? 120 : SLACK_M) + SPEED * Math.max(0L, now - metresAt) / 1000L) {
             lowAt = -1;
             return false;
@@ -587,7 +602,9 @@ public final class KorAa {
      * the distance to a later point for a moment and then the turn ahead again (a straight picture for 3 s, twice in one drive). Held for HIGH_MS
      */
     private static boolean high(int m, long now) {
-        boolean waiting = turnAt >= 0 && !passed && (change == null ? sameText == null && turn.event >= SLIGHT_TURN && turn.event <= STRAIGHT && metres < GOES_ON_M && now - movedAt < STALE_MS
+        // 1.2.0 (approval 355): a name alone is ahead (a tunnel): a camera's farther distance comes up to a second before its notice there as well
+        boolean named = change == null && turn.event == NAME_CHANGE && sameText == null && now - metresAt < STALE_MS;
+        boolean waiting = named || turnAt >= 0 && !passed && (change == null ? sameText == null && turn.event >= SLIGHT_TURN && turn.event <= STRAIGHT && metres < GOES_ON_M && now - movedAt < STALE_MS
                 : !over(now) && (change.text.equals(turn.text) || ahead(now)));
         if (!waiting || metres <= HIGH_FROM_M || m <= metres + SLACK_M) {
             highAt = -1;

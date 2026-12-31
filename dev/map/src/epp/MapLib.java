@@ -38,6 +38,12 @@ final class MapLib {
      */
     static native long[] outs(long parcel, long link, int direction);
 
+    /** 1.2.0 (approval 357): {status, 1 the V040 engine f85b0704, 1 its Spawn is where the car's record has it}; looks names up, runs nothing of the engine */
+    static native long[] begin(long[] ranges);
+
+    /** 1.2.0 (approval 357): {junctions whose roads came as they must, at a square's edge, not so, how the last was not, how many roads it had, and should} */
+    static native long[] checks();
+
     /** 0.3.0 (approval 219), read only: {status (-50 the road has no name), the engine's language number, then one 16-bit letter each}: a road's name */
     static native long[] name(long parcel, long link);
 }

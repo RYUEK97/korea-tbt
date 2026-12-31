@@ -39,7 +39,8 @@ import java.util.zip.*;
  * the system log; /syslog.zip and the POSTs /syslog/... and /delete-got are gone. 0.4.1 (approval 254): POST /road/... is gone.
  * 1.0.0 (approval 274): the page no longer asks the car for P (0.4.2, approval 262, K7Gear): the windows go by the clock again.
  * 1.1.0 (approvals 323, 324): of the settings the page has the one for the records alone (tbt_record); the others are in NEMESIS Manager's page
- * (scripts/settings.sh). The registration of a phone (/one/...) and the 5 minutes for every phone are gone from this package.
+ * (scripts/settings.sh). The registration of a phone (/one/...) and the 5 minutes for every phone are gone from here; since 1.2.0 (approval 366) a phone
+ * is registered in NEMESIS Manager's page (scripts/phone.sh).
  * K7Logs <port> <record folder> <control folder> [interface] [version] [svc/logs.sh]
  */
 public final class K7Logs {
@@ -1128,6 +1129,11 @@ public final class K7Logs {
         if (why.startsWith("the app died")) return "\uaebc\uc9d0 (\uc21c\uc815 \ub0b4\ube44 \uc571\uc774 \uc9c0\ub3c4 \uc870\ud68c " + (why.contains("twice") ? "\ub4a4 \ub450 \ubc88" : "\uc911\uc5d0")
                 + " \uc885\ub8cc\ub418\uc5b4 " + (why.contains("twice") ? "\ub2e4\uc74c \uc2dc\ub3d9\uae4c\uc9c0 \uaebc \ub460" : "\uaebc \ub460." + again) + ")"; // 0.4.1 (approval 256)
         if (why.startsWith("error ") && why.endsWith("in a row")) return "\uaebc\uc9d0 (\uc870\ud68c \uc624\ub958\uac00 3\ubc88 \uc774\uc5b4\uc838 \ub2e4\uc74c \uc2dc\ub3d9\uae4c\uc9c0 \uaebc \ub460)";
+        // 1.2.0 (approvals 357, 364): the V040's check after the package was installed, going on or not gone well; the package's map alone by the setting.
+        // 확인 중 (설치 뒤 처음 한 번, 차의 지도를 바르게 읽는지 확인하는 동안) / 꺼짐 (이 차의 지도를 바르게 읽는지 확인하지 못함) / 쓰지 않음 (설정에서 보충 지도만 쓰기로 함)
+        if (why.startsWith("engine check goes on")) return "\ud655\uc778 \uc911 (\uc124\uce58 \ub4a4 \ucc98\uc74c \ud55c \ubc88, \ucc28\uc758 \uc9c0\ub3c4\ub97c \ubc14\ub974\uac8c \uc77d\ub294\uc9c0 \ud655\uc778\ud558\ub294 \ub3d9\uc548)";
+        if (why.startsWith("engine check: ")) return "\uaebc\uc9d0 (\uc774 \ucc28\uc758 \uc9c0\ub3c4\ub97c \ubc14\ub974\uac8c \uc77d\ub294\uc9c0 \ud655\uc778\ud558\uc9c0 \ubabb\ud568)";
+        if (why.startsWith("the package's map alone")) return "\uc4f0\uc9c0 \uc54a\uc74c (\uc124\uc815\uc5d0\uc11c \ubcf4\ucda9 \uc9c0\ub3c4\ub9cc \uc4f0\uae30\ub85c \ud568)";
         if (why.startsWith("other map engine")) return "\uaebc\uc9d0 (\ucc28\uc758 \uc9c0\ub3c4 \uc5d4\uc9c4\uc774 \ub2e4\ub978 \ubc84\uc804)";
         if (why.startsWith("map engine not loaded")) return "\uaebc\uc9d0 (\ucc28\uc758 \uc9c0\ub3c4 \uc5d4\uc9c4\uc774 \uc62c\ub77c\uc624\uc9c0 \uc54a\uc74c, \ub2e4\uc74c \uc2dc\ub3d9\uae4c\uc9c0)";
         // 1.1.0 (approval 321): the rest of what epp/MapRead can say; until then in its own English words, with where it went wrong (that is in the record)

@@ -10,11 +10,13 @@ final class CompoundJunction {
  static long[] out;
  /** 1.8.0 (approvals 107 to 109): as StockMapJunction.streets(), refused(); (approval 112): the plain junction just drawn, else null */
  static String streets,refused;
+ /** 1.2.0 (approval 362): as StockMapJunction.bend() */
+ static String bend;
  static Plain plain;
  /** 0.3.0 (approval 219): as StockMapJunction.arms() */
  static long[][] ways;
  /** the road into it (parcel, link, travel direction), its direction, and how the way out was chosen */
- static final class Plain {long parcel,link;int direction;double approach,requested,chosen;boolean left,right,hasExit;}
+ static final class Plain {long parcel,link;int direction;double approach,requested,chosen,bend;boolean left,right,hasExit;}
  static double angle(double a){return StockMapJunction.angle(a);}
  static double bearing(long[] a,long[] b){return StockMapJunction.bearing(b[0]-a[0],b[1]-a[1],(a[1]+b[1])/720000.0);}
  static final class Arm {String id;double road;int bit;long[] way;Arm(String i,double r,double d){id=i;road=r;bit=PhoneJunction.roadBit((int)Math.round(d));}}
@@ -84,7 +86,7 @@ final class CompoundJunction {
   out.distance=g.distance-in.raw[3];ring.add(in.id);return out;
  }
  static float[] draw(long[] data,int target,double lon,double lat,int type,int junction,boolean hasExit,int exit,float meters,int limit,double heading){
-  reason="compound-invalid";node=null;out=null;streets=refused=null;plain=null;ways=null;CompoundGeometry.Graph g=CompoundGeometry.decode(data);
+  reason="compound-invalid";node=null;out=null;bend=null;streets=refused=null;plain=null;ways=null;CompoundGeometry.Graph g=CompoundGeometry.decode(data);
   if(g==null||g.target!=target)return fail("compound-target-or-format");
   boolean rotary=junction==1||type==6||type==7;
   double tolerance=Math.max(15,Math.min(40,meters*.10));
@@ -158,13 +160,21 @@ final class CompoundJunction {
   double radius=0;
   for(String key:vertices){String[] xy=key.split(":");radius=Math.max(radius,StockMapJunction.distance(centre[0]/360000.0,centre[1]/360000.0,Long.parseLong(xy[0])/360000.0,Long.parseLong(xy[1])/360000.0));}
   node=g.edges.get(g.incoming).raw[0]+":"+centre[0]+":"+centre[1]+":"+(int)Math.ceil(radius);
-  refused=null;
+  refused=null;double turned=0;
+  if(!rotary&&!ramp&&(left||right)){
+   // 1.2.0 (approval 362): as at a plain junction; the roads of a merged one share a sector as before
+   CompoundGeometry.Edge in=g.edges.get(g.incoming);
+   double before=StockMapLookahead.bend(target,in.raw[0],in.raw[1],g.x,g.y,g.approach);turned=StockMapJunction.bend(before,selected.road,requested);
+   int bent=turned==0?0:StockMapJunction.bent(angles,turned,true);if(bent==0)turned=0;
+   else{roads=bent;selectedDirection=PhoneJunction.displayAngle(PhoneJunction.roadBit((int)Math.round(selected.road+turned)));}
+   bend=StockMapJunction.bendLine(turned,before,selected.road);
+  }
   if(!rotary){
    out=selected.way; // 1.7.0 (approval 46): not a roundabout
    streets=StockMapJunction.streets(roads,selectedDirection,angles,chosen,requested);
    CompoundGeometry.Edge in=g.edges.get(g.incoming);
    plain=new Plain();plain.parcel=in.raw[0];plain.link=in.raw[1];plain.direction=in.directionFrom(in.other(g.root));plain.approach=g.approach;
-   plain.requested=requested;plain.chosen=selected.road;plain.left=left;plain.right=right;plain.hasExit=hasExit;
+   plain.requested=requested;plain.chosen=selected.road;plain.bend=turned;plain.left=left;plain.right=right;plain.hasExit=hasExit;
   }
   reason=rotary?"physical-rotary-arms":entryCorrected?"physical-compound-entry-corrected":"physical-island-arms";
   return new float[]{rotary?32:13,roads,selectedDirection,meters,0,0,0,0,0};
