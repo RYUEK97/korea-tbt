@@ -1,7 +1,7 @@
 package epp;
 import java.io.*;import java.util.*;
 /** 1.1.0 (approval 306): two more refusals of a fork with a guidance code are an answer of the car's own map (as approval 304's), so the package's
- *  map (OsmFork) is not asked: beyond 1,200 m a fork whose picture is no way in, and two forks with different pictures within 20 m of each other.
+ *  map (OsmFork) is not asked: beyond 1,200 m a fork whose picture is no way in (since 1.1.2, approval 336, shown from there: the road beside an underpass), and two forks with different pictures within 20 m of each other.
  *  318: nor for a turn the car's map has told while it was the next one ("known"). Made-up roads; both maps, the package's one says "underpass". */
 public class MapT306{
  static int bad;static void ck(String what,boolean ok,String got){System.out.println((ok?"  ok   ":"  WRONG ")+what+"  ["+got+"]");if(!ok)bad++;}
@@ -12,10 +12,10 @@ public class MapT306{
  public static void main(String[] z)throws Exception{MapRead.Guard g=MapRead.Guard.open(Sim.c);g.begin();g.active();Sim.set("guard",g);Sim.set("ctx",MapT168.c);Sim.set("started",true);KorTbt.heading(0);MapT168.gap=420;
   String p=System.getProperty("eppdir")+"/x.map";new File(System.getProperty("eppdir")).mkdirs();MapT304.road(T,1,0,0,0,10);MapT304.file(p);MapRead.osmPath=p;System.setProperty("withosm","true");
   int idx=40;String s;
-  // beside the underpass on the left by the car's map (its code): no way in, so nothing beyond 1,200 m
+  // beside the underpass on the left by the car's map (its code)
   roads();MapLib.L in=MapLib.road("m0","m1"),l=MapLib.road("m1","L"),u=MapLib.road("m1","U");MapLib.code(in,l,3,9);MapLib.code(in,u,1,18);under(p);
   s=MapT168.drive(idx,13,2800,1300,r->r);System.out.println("   why: "+GuideFork.why);
-  ck("a coded fork beyond 1,200 m that is no way in: the phone's picture, the package's map is not asked",GuideFork.why.startsWith("far, not a way in")&&GuideFork.declined&&!s.contains("91@"),s);
+  ck("a coded fork beyond 1,200 m, beside the underpass: the car's own picture 85, not the package's map's 91",s.contains("85@")&&!s.contains("91@"),s);
   // the same roads without a code: the package's map answers, as before
   roads();MapLib.road("m0","m1");MapLib.road("m1","L");MapLib.road("m1","U");under(p);
   idx+=3;s=MapT168.drive(idx,13,2800,1300,r->r);ck("the same fork without a code: the package's map shows its underpass as before",s.contains("91@"),s);

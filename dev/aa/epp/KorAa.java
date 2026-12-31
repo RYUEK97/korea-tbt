@@ -58,6 +58,8 @@ public final class KorAa {
     /** and one up by more than SLACK this far before the turn */
     private static final int HIGH_FROM_M = 30;
     private static final long HIGH_MS = 3000L;
+    /** 1.1.2 (approval 334): the same with no notice waiting: the notice of the turn after a U-turn comes up to a second after its distance */
+    private static final long NOTICE_MS = 1500L;
     /**
      * 1.0.2 (approval 281): TMAP stops at the destination without a word: its last 37 m stood for the rest of the drive. The destination ahead, at most so
      * far, and no distance for QUIET_MS: arrived once the car has gone on as far as was left, else (a light, or parked just before it) after LEFT_MS
@@ -332,6 +334,8 @@ public final class KorAa {
             if (change != null) {
                 if (!camera(t.text)) cameraAt = -1;
                 else if (cameraAt < 0) cameraAt = now;
+                // 1.1.2 (approval 335): the fee in place of the toll gate's name while the notice waits: still the gate
+                if (cameraAt < 0 && t.like(change) && KorWords.toll(change.text) && KorWords.fee(t.text)) return;
                 change = t;
                 return;
             }
@@ -583,18 +587,19 @@ public final class KorAa {
      * the distance to a later point for a moment and then the turn ahead again (a straight picture for 3 s, twice in one drive). Held for HIGH_MS
      */
     private static boolean high(int m, long now) {
-        boolean waiting = change != null && turnAt >= 0 && !over(now) && !passed && (change.text.equals(turn.text) || ahead(now));
+        boolean waiting = turnAt >= 0 && !passed && (change == null ? sameText == null && turn.event >= SLIGHT_TURN && turn.event <= STRAIGHT && metres < GOES_ON_M && now - movedAt < STALE_MS
+                : !over(now) && (change.text.equals(turn.text) || ahead(now)));
         if (!waiting || metres <= HIGH_FROM_M || m <= metres + SLACK_M) {
             highAt = -1;
             return false;
         }
         if (highAt < 0) highAt = now;
-        if (now - highAt >= HIGH_MS) {
+        if (now - highAt >= (change == null ? NOTICE_MS : HIGH_MS)) {
             highAt = -1;
             return false;
         }
         oddAt = now;
-        if (!held) hold();
+        if (!held && change != null) hold();
         return true;
     }
 

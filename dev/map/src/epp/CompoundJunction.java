@@ -139,7 +139,7 @@ final class CompoundJunction {
    if(n==0)ways=null;
   }
   // A divided physical road may have a paired entrance/exit in the same sector.
-  if(selected==null||best>(hasExit?35:60)||(!hasExit&&(left||right)&&choices.size()!=1))return fail("compound-no-route-arm");
+  if(selected==null||best>(hasExit?35:60)||(!hasExit&&(left||right)&&!StockMapJunction.one(choices.size(),best,second)))return fail("compound-no-route-arm");
   if(second-best<15){
    for(Arm arm:arms)if(arm!=selected&&Math.abs(angle(arm.road-requested))-best<15
        &&arm.bit!=selected.bit)return fail("compound-ambiguous-route-arm");

@@ -9,6 +9,8 @@ import java.util.HashSet;
 public final class StockMapJunction {
  private static final double SCALE=360000.0, EARTH=6371000.0;
  private StockMapJunction() {}
+ // 1.1.2 (approval 343): several roads on the turn's side: the one nearest the asked angle, by 15 degrees at least
+ static boolean one(int choices,double best,double second){return choices==1||choices>1&&second-best>=15;}
  private static final ThreadLocal<String> DIAGNOSTIC=new ThreadLocal<String>();
  private static final ThreadLocal<String> NODE=new ThreadLocal<String>();
  // Added here (K7 package): the road the matched turn takes, {parcel, link, node x, node y}, for the lookup of the turn after it.
@@ -145,12 +147,12 @@ public final class StockMapJunction {
      double error=ramp&&!hasExit?((left&&relative< -12)||(right&&relative>12)?0:999):Math.abs(angle(relative-requested));
      if(error<best){second=best;best=error;selected=PhoneJunction.displayAngle(bit);selectedRoad=r;chosen=angles.size()-1;}else if(error<second)second=error;
     }
-    if(overlapping||count<3||roads==0||best>(hasExit?30:60)||second-best<15||(!hasExit&&(left||right)&&coarseChoices!=1))
+    if(overlapping||count<3||roads==0||best>(hasExit?30:60)||second-best<15||(!hasExit&&(left||right)&&!one(coarseChoices,best,second)))
      REFUSED.set((overlapping?" overlap":"")+(count<3?" few":"")+(best>(hasExit?30:60)?" far":"")+(second-best<15?" close":"")
        +(!hasExit&&(left||right)&&coarseChoices!=1?" sides "+coarseChoices:"")+" roads "+count+" asked "+Math.round(requested)
        +" best "+Math.round(best)+" second "+Math.round(second)+" arms "+arms(angles,chosen));
     if(overlapping){DIAGNOSTIC.set("road-arms-overlap-display-sector");continue;}
-    if(count<3||roads==0||best>(hasExit?30:60)||second-best<15||(!hasExit&&(left||right)&&coarseChoices!=1)){
+    if(count<3||roads==0||best>(hasExit?30:60)||second-best<15||(!hasExit&&(left||right)&&!one(coarseChoices,best,second))){
      DIAGNOSTIC.set("no-unambiguous-turn-branch");if(!ways.isEmpty())ARMS.set(ways.toArray(new long[0][]));continue;
     }
     float[] candidate={13,roads,(float)((selected+360)%360),meters,0,0,0,0,0};

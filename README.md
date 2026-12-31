@@ -1,7 +1,7 @@
-# ⚠️ 차 세 대에서만 달려 봤습니다
+# ⚠️ 차 몇 대에서만 달려 봤습니다
 
 > [!CAUTION]
-> **1.1.0은 PC 시험만 마쳤고, 아직 차에서 달려 보지 못했습니다.** 1.0.99, 1.0.3, 1.0.2는 기아 K7 프리미어에서 카플레이로 짧게 한 번씩(1.0.99는 안내가 나온 시간이 1분쯤, 나머지는 10분쯤), 1.0.1은 안드로이드 오토로 한 번(25분쯤) 달려 봤고, 0.4.2는 기아 K7 프리미어(카플레이)와 니로 플러그인 하이브리드(안드로이드 오토)에서 한 번씩 달려 봤고, 쏘렌토 하이브리드에서 카플레이로 5분쯤 달려 본 제보가 있습니다. [차종별 확인표](docs/cars.md)
+> **1.1.2는 PC 시험만 마쳤고, 아직 차에서 달려 보지 못했습니다.** 1.1.1은 기아 K7 프리미어에서 카플레이로 두 번(20분쯤, 5분쯤), 1.1.0은 니로 플러그인 하이브리드와 쏘나타 하이브리드에서 안드로이드 오토로 한 번씩 달려 봤습니다. 1.0.99, 1.0.3, 1.0.2는 기아 K7 프리미어에서 카플레이로 짧게 한 번씩(1.0.99는 안내가 나온 시간이 1분쯤, 나머지는 10분쯤), 1.0.1은 안드로이드 오토로 한 번(25분쯤) 달려 봤고, 0.4.2는 기아 K7 프리미어(카플레이)와 니로 플러그인 하이브리드(안드로이드 오토)에서 한 번씩, 1.0.3은 니로에서 한 번(30분쯤) 더 달려 봤고, 쏘렌토 하이브리드에서 카플레이로 5분쯤 달려 본 제보가 있습니다. [차종별 확인표](docs/cars.md)
 >
 > - 틀린 안내가 나오거나, 계기판·HUD·순정 내비가 이상하게 동작할 수 있습니다.
 > - 안내가 표지판이나 실제 도로와 다르면 **반드시 표지판과 도로를 따르세요.**
@@ -9,7 +9,7 @@
 >
 > 바탕이 된 개인용 버전은 기아 K7 프리미어 한 대에서만 테스트했습니다.
 >
-> **1.1.0 has only been tested on a PC, not in a car yet.** Guidance may be wrong. Always follow the road and its signs. Use at your own risk.
+> **1.1.2 has only been tested on a PC, not in a car yet.** Guidance may be wrong. Always follow the road and its signs. Use at your own risk.
 
 > [!IMPORTANT]
 > **설치하기 전에 아래 세 가지가 차에 있어야 합니다.**
@@ -65,8 +65,9 @@ flowchart LR
 
 | 차 | 헤드유닛 펌웨어 | 카플레이 | 안드로이드 오토 | 차 지도 |
 | --- | --- | --- | --- | --- |
-| 기아 K7 프리미어 (국내형) | V039 260902 | 0.3.3 네 번, 0.3.4 두 번, 0.4.0, 0.4.2, 1.0.2, 1.0.3, 1.0.99 한 번씩 주행 | 확인 전 | 읽힘 |
-| 기아 니로 플러그인 하이브리드 (국내형) | V039 260902 | 확인 전 | 0.3.3 세 번, 0.4.2 한 번 주행 | 읽힘 |
+| 기아 K7 프리미어 (국내형) | V039 260902 | 0.3.3 네 번, 0.3.4 두 번, 0.4.0, 0.4.2, 1.0.2, 1.0.3, 1.0.99 한 번씩, 1.1.1 두 번 주행 | 확인 전 | 읽힘 |
+| 기아 니로 플러그인 하이브리드 (국내형) | V039 260902 | 확인 전 | 0.3.3 세 번, 0.4.2, 1.0.3, 1.1.0 한 번씩 주행 | 읽힘 |
+| 현대 쏘나타 하이브리드 (DN8, 국내형) | V040 261103 | 확인 전 | 1.1.0 한 번 주행 | 못 읽음 |
 | 기아 쏘렌토 하이브리드 (MQ4, 2022년식) | V040 | 0.4.2 한 번 주행 (제보) | 확인 전 | 모름 |
 | 차종을 확인하지 못한 차 | V039 | 확인 전 | 1.0.1 한 번 주행 | 읽힘 |
 
@@ -147,6 +148,6 @@ Korea TBT는 먼저 길을 열어 주신 분들 덕분에 만들 수 있었습�
 <details>
 <summary>English summary</summary>
 
-Korea TBT is a [NEMESIS](https://github.com/xwtk/hmg_nemesis) package for Korean-market Hyundai, Kia and Genesis Gen5W head units. It shows CarPlay and Android Auto turn-by-turn guidance on the instrument cluster and the HUD the way the built-in navigation does. **Version 1.1.0 has passed the tests on a PC and has not been driven yet. 1.0.2, 1.0.3 and 1.0.99 have been driven once each in a Kia K7 Premier (CarPlay, short drives) and 1.0.1 once with Android Auto. 0.4.2 has been driven once each in the K7 and a Kia Niro Plug-in Hybrid (Android Auto), and one owner reports a drive of about five minutes in a Kia Sorento Hybrid.** Start the guidance after CarPlay has connected: one started before does not reach the car. It cannot be installed together with ccNC Gen5W LivePatch. The install of 0.3.4 stopped on a car with firmware V040; 0.4.0 has a fix for that, and 0.4.2 is reported to install and work on a Sorento Hybrid with V040; see the [car list](docs/cars.md) (Korean). Guidance may be wrong, so always follow the road and its signs. It was made by vibe coding: the owner directs and approves, and an AI (Claude) writes the code. Use it at your own risk. Installing HMG-API 1.1.0 alongside it is not recommended: with `projection.carplay-aa` 1.0.27 present, installing or uninstalling HMG-API can stop halfway ([#477](https://github.com/Open-HMG/HMG-API/issues/477)). Licensed under AGPL-3.0; the map data in the install file is © OpenStreetMap contributors, under the ODbL. See [NOTICE.md](NOTICE.md) for the projects it builds on.
+Korea TBT is a [NEMESIS](https://github.com/xwtk/hmg_nemesis) package for Korean-market Hyundai, Kia and Genesis Gen5W head units. It shows CarPlay and Android Auto turn-by-turn guidance on the instrument cluster and the HUD the way the built-in navigation does. **Version 1.1.2 has passed the tests on a PC and has not been driven yet. 1.1.1 has been driven twice in a Kia K7 Premier (CarPlay), 1.1.0 once each in a Kia Niro Plug-in Hybrid and a Hyundai Sonata Hybrid (Android Auto). 1.0.2, 1.0.3 and 1.0.99 have been driven once each in a Kia K7 Premier (CarPlay, short drives) and 1.0.1 once with Android Auto. 0.4.2 has been driven once each in the K7 and a Kia Niro Plug-in Hybrid (Android Auto), and one owner reports a drive of about five minutes in a Kia Sorento Hybrid.** Start the guidance after CarPlay has connected: one started before does not reach the car. It cannot be installed together with ccNC Gen5W LivePatch. The install of 0.3.4 stopped on a car with firmware V040; 0.4.0 has a fix for that, and 0.4.2 is reported to install and work on a Sorento Hybrid with V040; see the [car list](docs/cars.md) (Korean). Guidance may be wrong, so always follow the road and its signs. It was made by vibe coding: the owner directs and approves, and an AI (Claude) writes the code. Use it at your own risk. Installing HMG-API 1.1.0 alongside it is not recommended: with `projection.carplay-aa` 1.0.27 present, installing or uninstalling HMG-API can stop halfway ([#477](https://github.com/Open-HMG/HMG-API/issues/477)). Licensed under AGPL-3.0; the map data in the install file is © OpenStreetMap contributors, under the ODbL. See [NOTICE.md](NOTICE.md) for the projects it builds on.
 
 </details>

@@ -400,20 +400,11 @@ final class OsmFork {
         leaves = Math.toDegrees(Math.atan2(ex - x[n], ey - y[n]));
     }
 
-    /**
-     * the fork the phone means: type its kind (3 straight on, 13, 49, 52 to the left, 14, 50, 53 to the right), metres its distance; null: none with a
-     * bridge or an underpass on one of its ways only
-     */
-    Fork look(double lat, double lon, double heading, double metres, int type) throws IOException {
-        return look(lat, lon, heading, metres, type, 0);
-    }
+    private int onP, onQ, onW;
+    private double onAt;
 
-    /** skip: the point of a fork just passed (OsmUse.passed), not looked at while the car seems up to PASSED metres before it; 0 none */
-    Fork look(double lat, double lon, double heading, double metres, int type, long skip) throws IOException {
-        load(lat, lon);
-        if (metres > MOST || points == 0) return null;
-        double cx = (lon / STEP - column * TILE) * UNIT * Math.cos(Math.toRadians((row + .5) * TILE * STEP)), cy = (lat / STEP - row * TILE) * UNIT;
-        // the road the car is on
+    /** the road the car is on: from onP to onQ by way onW, onAt metres from onP; false: none */
+    private boolean onto(double cx, double cy, double heading) {
         int p = -1, q = -1, w = -1;
         double least = 1e9, on = 0;
         for (int i = 0; i < points; i++) {
@@ -431,7 +422,50 @@ final class OsmFork {
                 on = f * Math.sqrt(l);
             }
         }
-        if (p < 0) return null;
+        onP = p;
+        onQ = q;
+        onW = w;
+        onAt = on;
+        return p >= 0;
+    }
+
+    /** 1.1.2 (approval 337): whether the way straight ahead is a motorway (no slip road) as far as the turn: BEFORE metres before the phone's point at the latest, and here */
+    boolean motorway(double lat, double lon, double heading, double metres) throws IOException {
+        load(lat, lon);
+        if (points == 0) return false;
+        double cx = (lon / STEP - column * TILE) * UNIT * Math.cos(Math.toRadians((row + .5) * TILE * STEP)), cy = (lat / STEP - row * TILE) * UNIT;
+        if (!onto(cx, cy, heading)) return false;
+        int p = onP, q = onQ, w = onW;
+        double d = metres(p, q) - onAt;
+        for (int k = 0; k < 600; k++) {
+            if ((flags[w] & 15) != 0) return false;
+            if (d >= metres - BEFORE) return true;
+            int s = straight(p, q, w, true);
+            if (s < 0) return false;
+            p = q;
+            q = next[s];
+            w = way[s];
+            d += metres(p, q);
+        }
+        return false;
+    }
+
+    /**
+     * the fork the phone means: type its kind (3 straight on, 13, 49, 52 to the left, 14, 50, 53 to the right), metres its distance; null: none with a
+     * bridge or an underpass on one of its ways only
+     */
+    Fork look(double lat, double lon, double heading, double metres, int type) throws IOException {
+        return look(lat, lon, heading, metres, type, 0);
+    }
+
+    /** skip: the point of a fork just passed (OsmUse.passed), not looked at while the car seems up to PASSED metres before it; 0 none */
+    Fork look(double lat, double lon, double heading, double metres, int type, long skip) throws IOException {
+        load(lat, lon);
+        if (metres > MOST || points == 0) return null;
+        double cx = (lon / STEP - column * TILE) * UNIT * Math.cos(Math.toRadians((row + .5) * TILE * STEP)), cy = (lat / STEP - row * TILE) * UNIT;
+        if (!onto(cx, cy, heading)) return null;
+        int p = onP, q = onQ, w = onW;
+        double on = onAt;
         // straight ahead, every fork about the phone's distance
         double after = Math.max(45, Math.min(100, metres * .15)), d = metres(p, q) - on, near = 1e9;
         Fork best = null;

@@ -596,6 +596,17 @@ public final class KorTbt {
                 i.putExtra("place", jKey);
                 i.putExtra("reroutes", reroutes);
                 if (askType != ROAD_ONLY && jRoad.length() > 0) i.putExtra("name", jRoad);
+                // 1.1.1 (approval 328): a roundabout ahead (6: Kakao Navi's, without its way out; 28 to 46: Naver Map's), and the phone's next two
+                // turns: the map tries to tell its way out, for the drive record alone (epp/MapRead.ring); no answer comes back
+                if (jType == 6 || jType >= 28 && jType <= 46) {
+                    i.putExtra("ring", jType);
+                    boolean one = nextOf == jKey && nextType > 0 && nextDist > 0;
+                    i.putExtra("rtype1", one ? nextType : 0);
+                    i.putExtra("rm1", one ? nextDist : 0);
+                    boolean two = one && thirdOf == jKey && thirdType > 0 && thirdDist > 0;
+                    i.putExtra("rtype2", two ? thirdType : 0);
+                    i.putExtra("rm2", two ? thirdDist : 0);
+                }
             }
             if (pId != 0) {
                 i.putExtra("nid", pId);

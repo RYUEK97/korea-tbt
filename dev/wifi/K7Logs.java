@@ -1157,7 +1157,7 @@ public final class K7Logs {
                 + "li a{padding:8px 14px;border-radius:10px;border:1px solid #0a5fd0;color:#0a5fd0;text-decoration:none;white-space:nowrap}"
                 + ".t{font-size:13px;border-radius:6px;padding:1px 7px;margin-left:6px;background:#8883}.t.f{background:#0a5fd0;color:#fff}"
                 + "button{font:inherit;padding:8px 14px;border-radius:10px;border:1px solid #c33;color:#c33;background:none;white-space:nowrap}li div{display:flex;gap:8px}"
-                + "button.w{display:block;width:100%;padding:12px;margin:0 0 18px}#u,#x,#y{border-top:1px solid #8884;margin-top:22px;padding-top:8px}#u button,#y button{border-color:#0a5fd0;color:#0a5fd0;margin-top:10px}"
+                + "button.w{display:block;width:100%;padding:12px;margin:0 0 18px;white-space:normal;word-break:keep-all}#u,#x,#y{border-top:1px solid #8884;margin-top:22px;padding-top:8px}#u button,#y button{border-color:#0a5fd0;color:#0a5fd0;margin-top:10px}"
                 + "input{font:inherit;padding:8px;border-radius:10px;border:1px solid #8888;width:100%;box-sizing:border-box}"
                 + "#k{display:none;position:fixed;left:0;right:0;top:0;z-index:9;padding:14px 18px;padding-top:max(14px,env(safe-area-inset-top));background:#0a5fd0;color:#fff;box-shadow:0 2px 10px #0006}"
                 + "#k.ok{background:#1a7f37}#k.bad{background:#c33}#k b{display:block;font-size:24px}#k span{font-size:15px}#k i{display:block;height:6px;border-radius:3px;background:#fff;margin-top:8px;width:0}</style><div id=k></div>"

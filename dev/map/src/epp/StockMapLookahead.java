@@ -113,9 +113,51 @@ final class StockMapLookahead {
   double distance=first.get(0).length;if(distance<=0)return fail("vehicle-off-current-polyline");
   return walk(initial,direction,distance,target,token,kind,reader);
  }
+ // 1.1.2 (approval 342): at a fork on the way with nothing found before it, every way on is read; the one junction that fits the turn counts.
+ // Approval 344: a junction without a road on the side of the turn is not the one: it does not count, the walk goes on
+ static final double BRANCH_MAX=60;static final int BRANCH_READS=40,BRANCH_DEPTH=3;
+ /** the side the turn goes to: -1 left, 1 right, 0 not known (then no branches) */
+ static int side;
+ private static int reads,depth;private static long until;
+ /** can the turn be at this junction: a road on its side */
+ private static boolean fits(long[] f,int kind,Reader reader){
+  List<Row> d=frameRows(f);if(d==null)return true;
+  Row in=d.get(0);
+  for(int e=0;e<2;e++){long[] node=in.points[e==0?0:in.points.length-1],before=in.points[e==0?1:in.points.length-2];boolean all=true;double lat=node[1]/SCALE;boolean yes=false;
+   for(int i=1;i<d.size();i++){Row q=d.get(i);long[] a=q.points[0],b=q.points[1];if(!Arrays.equals(a,node)){a=q.points[q.points.length-1];b=q.points[q.points.length-2];}if(!Arrays.equals(a,node)){all=false;break;}
+    double t=Math.toDegrees(Math.atan2(dx(a[0],b[0],lat),dy(a[1],b[1]))-Math.atan2(dx(before[0],node[0],lat),dy(before[1],node[1])));t%=360;if(t>180)t-=360;if(t<-180)t+=360;t*=side;
+    if(t>=30&&t<=150)yes=true;}
+   if(all&&yes)return true;}
+  return CompoundRoadGraph.expand(f,kind,reader)!=null;
+ }
+ private static long[] branches(List<Row> data,Row in,long[] node,double ix,double iy,double il,double distance,float target,int token,int kind,Reader reader,Set<String> visited){
+  if(depth>=BRANCH_DEPTH)return fail("ambiguous-forward-continuation");
+  String n0=nodes,b0=bend;double r0=reached;long[] one=null;String how="";int fit=0;boolean open=false;
+  depth++;
+  for(int i=1;i<data.size();i++){
+   Row r=data.get(i);int from=-1,near=-1,dir=0;
+   if(Arrays.equals(r.points[0],node)){from=0;near=1;dir=1;}else if(Arrays.equals(r.points[r.points.length-1],node)){from=r.points.length-1;near=from-1;}
+   if(from<0||r.length<=0)continue;double lat=node[1]/SCALE;
+   double ox=dx(r.points[from][0],r.points[near][0],lat),oy=dy(r.points[from][1],r.points[near][1]),ol=Math.hypot(ox,oy);if(ol==0)continue;
+   double a=Math.toDegrees(Math.acos(Math.max(-1,Math.min(1,(ix*ox+iy*oy)/(il*ol)))));if(a>BRANCH_MAX)continue;
+   if(reads++>=BRANCH_READS||System.nanoTime()>until){open=true;how+=" budget";break;}
+   nodes=bend=unread="";long[] f=walk(reader.read(r.parcel,r.link,dir),dir,distance+r.length,target,token,kind,reader,new HashSet<String>(visited));
+   String why=lastReason;boolean yes=f!=null&&fits(f,kind,reader);
+   how+=" "+Math.round(a)+":"+(f==null?why:yes?"fit":"nofit");
+   if(yes){fit++;one=f;}
+   else if(f==null&&!why.equals("target-distance-not-found")&&!why.equals("dead-end")&&!why.equals("no-branch"))open=true;
+   if(unread.length()>0)open=true;
+  }
+  depth--;nodes=n0;reached=r0;unread="";bend=b0+" branches"+how;
+  if(fit==1&&!open){lastReason="matched-branch";return one;}
+  return fail(fit==0&&!open?"no-branch":"ambiguous-forward-continuation");
+ }
  private static long[] walk(long[] initial,int direction,double distance,float target,int token,int kind,Reader reader) {
-  bend="";
-  long[] current=initial;Set<String> visited=new HashSet<String>();long deadline=System.nanoTime()+800000000L;
+  bend="";reads=depth=0;until=System.nanoTime()+800000000L;
+  return walk(initial,direction,distance,target,token,kind,reader,new HashSet<String>());
+ }
+ private static long[] walk(long[] initial,int direction,double distance,float target,int token,int kind,Reader reader,Set<String> visited) {
+  long[] current=initial;long deadline=until;
   double tolerance=Math.max(15,Math.min(40,target*.1));
   long[] candidate=null,alternate=null;double candidateError=999,secondError=999;
   for(int hop=0;hop<32 && System.nanoTime()<deadline;hop++) {
@@ -130,7 +172,7 @@ final class StockMapLookahead {
    boolean gradeBoundary=false;
    for(Row r:data)if(r.over!=in.over||r.under!=in.under)gradeBoundary=true;
    if(data.size()>=3||gradeBoundary)nodes+=" "+Math.round(distance)+"/"+data.size()+(gradeBoundary?"g":"");
-   if((data.size()>=3||gradeBoundary) && Math.abs(distance-target)<=tolerance){
+   if((data.size()>=3||gradeBoundary) && Math.abs(distance-target)<=tolerance && (kind==1||side==0||fits(frame(current,distance,token),kind,reader))){
     double error=Math.abs(distance-target);
     if(error<2){lastReason="matched-hop-"+hop;return frame(current,distance,token);}
     if(error<candidateError){alternate=candidate;secondError=candidateError;candidateError=error;candidate=frame(current,distance,token);}
@@ -155,6 +197,7 @@ final class StockMapLookahead {
    boolean bent=kind!=1&&candidate==null&&bestRow!=null&&best>30&&best<=BEND_MAX&&second-best>=BEND_CLEAR&&bestRow.length>0;
    if(bestRow!=null&&(best>30||second-best<15))bend+=" bend "+Math.round(best)+"/"+(second>360?"-":""+Math.round(second))+(bent?"":" stop");
    if(!bent&&(bestRow==null||best>30||second-best<15||bestRow.length<=0)){
+    if(kind!=1&&candidate==null&&side!=0)return bestRow==null||best>BRANCH_MAX?fail(depth>0?"dead-end":"ambiguous-forward-continuation"):branches(data,in,node,ix,iy,il,distance,target,token,kind,reader,visited);
     if(kind==1&&distance>0&&distance<=target+tolerance&&target-distance<=1200){
      long[] ring=CompoundRoadGraph.expand(frame(current,distance,token),kind,reader);
      if(ring!=null){lastReason="rotary-entrance-physical-cycle";return ring;}
@@ -162,6 +205,7 @@ final class StockMapLookahead {
     return candidate==null?fail("ambiguous-forward-continuation"):finishCompound(candidate,alternate,candidateError,secondError,kind,reader);
    }
    distance+=bestRow.length;direction=bestDir;
+   if(depth>0&&reads++>=BRANCH_READS)return cut("budget","search-budget-or-hop-limit",candidate,alternate,candidateError,secondError,kind,reader);
    current=reader.read(bestRow.parcel,bestRow.link,direction);
   }
   return cut("budget","search-budget-or-hop-limit",candidate,alternate,candidateError,secondError,kind,reader);

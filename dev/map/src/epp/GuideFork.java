@@ -21,6 +21,8 @@ final class GuideFork {
     static String node;
     /** 1.7.7 (approval 100): the map's own distance from the car along the roads to the fork found (node), -1 none; for the record only */
     static double nodeAt = -1;
+    /** 1.1.2 (approval 350): the fork taken is one with the stock's own code, on the straightest way (no bend) */
+    static boolean plainCode;
     static int reads;
     /**
      * the fork found: {parcel, link, direction} of the road to it and {parcel, link} of the one to take, or null. One found by the roads' own
@@ -302,6 +304,17 @@ final class GuideFork {
         return a > 180 ? a - 360 : a <= -180 ? a + 360 : a;
     }
 
+    /** a road by its numbers, for MapRead (approval 341) */
+    static Road roadOf(Reader in, long parcel, long link, int dir, long now) {
+        reads = 0;
+        return road(in, parcel, link, dir, now);
+    }
+
+    /** the point a road is left at when read this way */
+    static long[] endOf(Road r, int dir) {
+        return r.p[dir == 1 ? r.p.length - 1 : 0];
+    }
+
     /** which end of a road meets a point: 1 its first point, 0 its last, -1 neither */
     private static int end(Road r, long[] at) {
         double lat = at[1] / SCALE;
@@ -484,7 +497,7 @@ final class GuideFork {
 
     private static float[] walk(Road first, int dir, double left, int type, int exit, float meters, long now, Reader in, int entry, boolean only) {
         node = null;
-        declined = false;
+        declined = plainCode = false;
         nodeAt = -1;
         pairs = null;
         out = null;
@@ -725,7 +738,8 @@ final class GuideFork {
             // 1.7.0 (approval 41): also a motorway exit (164, 165) at the phone's keep or fork (13, 14, 52, 53): the stock showed 164 from
             // 1.4 km where the phone said keep right (K7)
             boolean exitFar = (pic == EXIT_LEFT || pic == EXIT_RIGHT) && (type == 13 || type == 14 || type == 52 || type == 53);
-            if (pic != 91 && pic != 90 && pic != 88 && pic != 87 && !exitFar) {
+            // 1.1.2 (approval 336): the ways beside an overpass or underpass too, not only the ways onto one
+            if (!(pic >= 81 && pic <= 91) && !exitFar) {
                 declined = entry == 0;
                 return no("far, not a way in: " + pic + " " + how);
             }
@@ -740,6 +754,7 @@ final class GuideFork {
         }
         take(foundWay, found, foundPair, foundExit);
         why = "picture " + pic + " " + how + " reads " + reads;
+        plainCode = foundWay.bends == 0;
         // 1.7.0 (approval 49): the plain forks about the phone's point beside the coded one taken (their distance off it, the coded
         // one's own), numbers only: whether a plain fork nearer the phone's point should hold the picture back is judged on these later
         plainNote = entry == 0 && grade && pic >= 81 && pic <= 91 ? "plain forks " + plainNear + (plainNear > 0 ? " off" + plainOff : "")

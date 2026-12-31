@@ -12,8 +12,8 @@ public class M269{static int bad;
  static File lib(int base,Object... f)throws IOException{int n=f.length/2;ByteBuffer b=ByteBuffer.allocate(8192).order(ByteOrder.LITTLE_ENDIAN);
   int va=0x10000,dyn=0x100,hash=0x200,sym=0x600,str=0xa00,at=0x1000+base;
   b.putInt(0,0x464c457f).put(4,(byte)1).put(5,(byte)1).putShort(18,(short)40).putInt(28,52).putShort(44,(short)2);
-  int[] p={1,0,va,va,8192,8192,5,4096,2,dyn,va+dyn,va+dyn,40,40,6,4};for(int i=0;i<16;i++)b.putInt(52+4*i,p[i]);
-  int[] d={4,va+hash,5,va+str,6,va+sym,0,0};for(int i=0;i<8;i++)b.putInt(dyn+4*i,d[i]);
+  int[] p={1,0,va,va,8192,8192,5,4096,2,dyn,va+dyn,va+dyn,48,48,6,4};for(int i=0;i<16;i++)b.putInt(52+4*i,p[i]);
+  int[] d={4,va+hash,5,va+str,6,va+sym,10,0x600,0,0};for(int i=0;i<10;i++)b.putInt(dyn+4*i,d[i]);
   int buckets=3;b.putInt(hash,buckets).putInt(hash+4,n+1);int s=str+1;
   for(int i=0;i<n;i++){String nm=(String)f[2*i];byte[] c=(byte[])f[2*i+1];b.position(s);b.put(nm.getBytes("US-ASCII"));int y=sym+16*(i+1);
    b.putInt(y,s-str).putInt(y+4,va+at|1).putInt(y+8,c.length).put(y+12,(byte)0x12).putShort(y+14,(short)1);b.position(at);b.put(c);s+=nm.length()+1;at+=c.length+4;
@@ -29,7 +29,9 @@ public class M269{static int bad;
   ck("another library: the counts",l.get(0),"of 5 functions same 2 (constants differ 1) other size 1 other code 1 not there 1");
   ck("and which",l.subList(1,l.size()),"["+n[0]+" not there, "+n[1]+" other code, size 16, "+n[2]+" size 20, K7 16]");
   File kept=File.createTempFile("engine",".txt");kept.deleteOnExit();
-  List<String> x=EngineDiff.lines(kept,o.getPath(),"sum1");ck("worked out",x.size(),EngineList.K7.length+1);
+  List<String> x=EngineDiff.lines(kept,o.getPath(),"sum1");ck("worked out: each function, the count, and how many names begin with Spawn (1.1.2, approval 338)",x.size()+" "+x.get(x.size()-1),EngineList.K7.length+2+" names like CEntityLink::Spawn 0");
+  String sp=EngineDiff.SPAWN;File w=lib(0,sp+"Eyyt",code(1,0x100,5,false),"X"+sp+"Eb",code(2,0x100,5,false),n[0],code(3,0x100,5,false),sp+"Eyytb",code(4,0x100,5,true));
+  ck("338 the names that begin so, with size and place, and where a known one lies",EngineDiff.places(w.getPath(),new String[]{n[0]+" 16 0 0 0",n[1]+" 16 0 0 0"}),"[names like CEntityLink::Spawn 2, "+sp+"Eyyt size 16 at 11001, "+sp+"Eyytb size 20 at 1103d, "+n[0]+" at 11029]");
   ck("the next start: as kept, the library not read",EngineDiff.lines(kept,"/nowhere","sum1"),x);
   try{EngineDiff.lines(kept,"/nowhere","sum2");ck("another engine: anew","kept","read");}catch(IOException e){ck("another engine: anew","read","read");}
   try{EngineDiff.compare("/bin/sh",t);ck("no 32-bit ARM library","read","refused");}catch(IOException e){ck("no 32-bit ARM library","refused","refused");}

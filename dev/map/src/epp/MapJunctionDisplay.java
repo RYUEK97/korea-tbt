@@ -33,13 +33,24 @@ final class MapJunctionDisplay {
  /** a node is confirmed, but only by walks that could not read on */
  boolean provisional(){return accepted!=null&&provisional;}
  void clear(){token=null;node=null;accepted=null;candidateAt=0;candidateSeen=0;lastAccepted=0;missed=false;over=false;state="none";
-  full=provisional=replaced=false;other=null;otherSeen=0;}
+  full=provisional=replaced=false;other=null;otherSeen=0;first=true;}
  float[] apply(String turnToken,String candidateNode,float[] candidate,long now,float distance,
          int threshold,double longitude,double latitude) {
   return apply(turnToken,candidateNode,candidate,now,distance,threshold,longitude,latitude,false);
  }
  float[] apply(String turnToken,String candidateNode,float[] candidate,long now,float distance,
          int threshold,double longitude,double latitude,boolean partial) {
+  return apply(turnToken,candidateNode,candidate,now,distance,threshold,longitude,latitude,partial,false);
+ }
+ /**
+  * 1.1.1 (approval 329) quick: a plain junction (1.1.2, approvals 350, 353: a coded fork too, and what is read ahead of the next turn), read whole, whose distance by the map is the phone's: its shape is given out with the first lookup
+  * that finds it, while the state is still confirming-node (nothing else goes by it before the second). Until 1.1.0 it waited for the second lookup, 0.7
+  * to 1 s; of 125 such first answers in the drive records 124 were the one confirmed. Only the turn's first node: another one waits as before, so
+  * that two nodes in turn do not make the picture change to and fro.
+  */
+ private boolean first=true;
+ float[] apply(String turnToken,String candidateNode,float[] candidate,long now,float distance,
+         int threshold,double longitude,double latitude,boolean partial,boolean quick) {
   replaced=false;
   if(turnToken==null || !turnToken.equals(token) || distance>lastDistance+40
       || (Float.isNaN(distance)||Float.isInfinite(distance)) || distance<0 || distance>threshold) {
@@ -67,7 +78,8 @@ final class MapJunctionDisplay {
    if(stale||!candidateNode.equals(node)) {node=candidateNode;candidateAt=now;accepted=null;missed=false;over=false;full=false;}
    if(!partial)full=true;
    candidateSeen=now;lastDistance=distance;
-   if(now-candidateAt<350){state="confirming-node";return null;}
+   boolean may=first;first=false;
+   if(now-candidateAt<350){state="confirming-node";return may&&quick&&!partial?candidate.clone():null;}
    if(accepted==null)over=missed;
    accepted=candidate.clone();lastAccepted=now;minDistance=distance;
    provisional=!full;if(!provisional){other=null;otherSeen=0;}
