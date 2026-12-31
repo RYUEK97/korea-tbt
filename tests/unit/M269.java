@@ -20,6 +20,9 @@ public class M269{static int bad;
    int q=hash+8+4*(hash(nm)%buckets);while(b.getInt(q)!=0)q=hash+8+4*buckets+4*b.getInt(q);b.putInt(q,i+1);}
   File o=File.createTempFile("lib",".so");o.deleteOnExit();try(FileOutputStream w=new FileOutputStream(o)){w.write(b.array());}return o;}
  static String[] table(File l,String... names)throws IOException{EngineDiff.Engine e=new EngineDiff.Engine(l.getPath());try{String[] t=new String[names.length];for(int i=0;i<t.length;i++)t[i]=String.join(" ",e.of(names[i]));return t;}finally{e.close();}}
+ static String logged(android.content.Context c,File l,String sum)throws Exception{PrintStream was=System.out;ByteArrayOutputStream o=new ByteArrayOutputStream();System.setOut(new PrintStream(o,true));try{EngineDiff.start(c,l.getPath(),sum);
+   for(int i=0;i<500;i++){boolean on=false;for(Thread t:Thread.getAllStackTraces().keySet())on|=t.getName().equals("epp-engine");if(!on)break;Thread.sleep(10);}}finally{System.setOut(was);}return o.toString();}
+ static class EngineDiffLines{static List<String> of(File f,String[] k){try{return EngineDiff.places(f.getPath(),k);}catch(IOException e){throw new RuntimeException(e);}}}
  public static void main(String[] a)throws Exception{
   String[] n={"_ZN1A1aEv","_ZN1A1bEv","_ZN1A2ccEv","_ZN1B1dEi","_ZN1B2eeEv"};
   File k7=lib(0,n[0],code(1,0x100,5,false),n[1],code(2,0x200,6,false),n[2],code(3,0x300,7,false),n[3],code(4,0x400,8,false),n[4],code(5,0x500,9,false));
@@ -32,6 +35,16 @@ public class M269{static int bad;
   List<String> x=EngineDiff.lines(kept,o.getPath(),"sum1");ck("worked out: each function, the count, and how many names begin with Spawn (1.1.2, approval 338)",x.size()+" "+x.get(x.size()-1),EngineList.K7.length+2+" names like CEntityLink::Spawn 0");
   String sp=EngineDiff.SPAWN;File w=lib(0,sp+"Eyyt",code(1,0x100,5,false),"X"+sp+"Eb",code(2,0x100,5,false),n[0],code(3,0x100,5,false),sp+"Eyytb",code(4,0x100,5,true));
   ck("338 the names that begin so, with size and place, and where a known one lies",EngineDiff.places(w.getPath(),new String[]{n[0]+" 16 0 0 0",n[1]+" 16 0 0 0"}),"[names like CEntityLink::Spawn 2, "+sp+"Eyyt size 16 at 11001, "+sp+"Eyytb size 20 at 1103d, "+n[0]+" at 11029]");
+  // 1.2.0 (360): the code under each such name against the K7's, which stands under another one there
+  String mine=sp+"EP6mArrayI13stConnectLinkEh";String[] st=table(lib(0,mine,code(1,0x100,5,false)),mine);
+  File v=lib(32,mine+"b",code(1,0x7f0,5,false),sp+"Ei",code(1,0x7f0,6,false),sp+"El",code(2,0x7f0,5,false),sp+"Em",code(1,0x100,5,true));
+  java.util.function.Function<String,String> has=k->{for(String q:EngineDiffLines.of(v,st))if(q.startsWith(k+" "))return q.substring(k.length()+1).replaceAll(" at [0-9a-f]+","").replaceAll("check [0-9a-f]+","check #");return "none";};
+  ck("360 the renamed one: the K7's code; its constants, its code or its size are others",has.apply(mine+"b")+" | "+has.apply(sp+"Ei")+" | "+has.apply(sp+"El")+" | "+has.apply(sp+"Em"),"size 16, code as the K7's | size 16, code as the K7's, constants differ | size 16, other code than the K7's, check # | size 20, other code than the K7's, check #");
+  // 1.2.0 (356): the first start after an update: all of the new lines in the log, though the record has opened with the old ones; the next start the counts alone
+  android.content.Context cx=new android.content.Context();File kf=new File(cx.getFilesDir(),"epp_engine.txt");try(FileWriter fw=new FileWriter(kf)){fw.write("sum9 "+(EngineList.VERSION-1)+"\nold line\nend\n");}
+  String first=logged(cx,v,"sum9"),second=logged(cx,v,"sum9");List<String> now=EngineDiff.lines(kf,"/nowhere","sum9");boolean all=true;for(String q:now)all&=first.contains("EPP-MAP engine compare: "+q+"\n");
+  ck("356 worked out anew: every line in the log, the old ones nowhere",all&&!first.contains("old line")&&first.split("\n").length==now.size()&&now.size()>60,true);
+  ck("  the next start: the counts alone",second.split("\n").length==1&&second.contains("engine compare: "+now.get(0)),true);
   ck("the next start: as kept, the library not read",EngineDiff.lines(kept,"/nowhere","sum1"),x);
   try{EngineDiff.lines(kept,"/nowhere","sum2");ck("another engine: anew","kept","read");}catch(IOException e){ck("another engine: anew","read","read");}
   try{EngineDiff.compare("/bin/sh",t);ck("no 32-bit ARM library","read","refused");}catch(IOException e){ck("no 32-bit ARM library","refused","refused");}

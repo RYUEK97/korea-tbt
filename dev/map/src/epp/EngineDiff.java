@@ -35,7 +35,13 @@ final class EngineDiff {
             Thread t = new Thread(new Runnable() {
                 @Override public void run() {
                     try {
-                        Log.i(TAG, SAY + lines(new File(c.getFilesDir(), "epp_engine.txt"), path, sum).get(0));
+                        File kept = new File(c.getFilesDir(), "epp_engine.txt");
+                        // 1.2.0 (approval 356): just worked out: all of it goes into the log too. The drive's record takes the kept file as it opens, and
+                        // that can be before the comparison is done: until 1.1.3 it then had the last version's lines, and nothing of the new ones
+                        boolean had = read(kept, head(sum)) != null;
+                        List<String> l = lines(kept, path, sum);
+                        Log.i(TAG, SAY + l.get(0));
+                        for (int i = 1; !had && i < l.size(); i++) Log.i(TAG, SAY + l.get(i));
                     } catch (Throwable e) {
                         Log.w(TAG, SAY + "failed, " + KorErr.of(e));
                     }
@@ -48,9 +54,13 @@ final class EngineDiff {
         }
     }
 
+    private static String head(String sum) {
+        return sum + " " + EngineList.VERSION;
+    }
+
     /** what was kept for this engine, or worked out now and kept */
     static List<String> lines(File kept, String path, String sum) throws IOException {
-        String head = sum + " " + EngineList.VERSION;
+        String head = head(sum);
         List<String> l = read(kept, head);
         if (l != null) return l;
         l = compare(path, EngineList.K7);
@@ -116,7 +126,8 @@ final class EngineDiff {
         return l;
     }
 
-    /** 1.1.2 (approval 338), for the record: the exported functions that begin with CEntityLink's Spawn, and where each of k7's lies in this engine (numbers and names, no code) */
+    /** 1.1.2 (approval 338), for the record: the exported functions that begin with CEntityLink's Spawn, and where each of k7's lies in this engine (numbers and names, no code).
+     *  1.2.0 (approval 360): and whether the code of each such Spawn is the K7's, by the check numbers: on the V040 it stands under another name */
     static final String SPAWN = "_ZN11CEntityLink5Spawn";
 
     static List<String> places(String path, String[] k7) throws IOException {
@@ -125,9 +136,15 @@ final class EngineDiff {
         try {
             List<String> n = e.names(SPAWN);
             l.add("names like CEntityLink::Spawn " + n.size());
-            for (String s : n) l.add(s);
-            for (String k : k7) {
-                String s = k.substring(0, k.indexOf(' '));
+            String[] k = null;
+            for (String s : k7) if (s.startsWith(SPAWN)) k = s.split(" ");
+            for (String s : n) {
+                String[] h = k == null ? null : e.of(s.substring(0, s.indexOf(' ')));
+                l.add(h == null ? s : s + (!h[3].equals(k[3]) ? ", other code than the K7's, check " + h[3]
+                        : ", code as the K7's" + (h[4].equals(k[4]) ? "" : ", constants differ")));
+            }
+            for (String w : k7) {
+                String s = w.substring(0, w.indexOf(' '));
                 if (e.of(s) != null) l.add(s + " at " + Integer.toHexString(e.place));
             }
         } finally {

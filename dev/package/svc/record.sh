@@ -8,7 +8,7 @@
 #   폴더는 길안내(카플레이, 안드로이드 오토, 순정 내비)가 시작될 때만 만든다. 시작 직전의 줄은 PRE줄까지 함께 적는다. 한 폴더 15만 줄,
 #   모두 합쳐 150 MB. 주행 폴더마다 summary.txt(판, 안내 수, 지도 조회 수·평균·최대 ms, 지도 예외 수, 나침반 총 초, 튐 표시 수, 좌우회전이 보여 준 화살표대로였는지).
 #   남기는 것: 폰이 보낸 안내(CarPlay_), 바꾼 그림(EPP-TBT), 순정 내비 값과 이름 칸의 글자(EPP-STOCK), 지도에서 읽은 값(EPP-MAP), 받기
-#    화면의 줄(EPP-LOGS, 숫자만), 다른 폰의 카플레이 연결을 끊는 별도 패키지의 줄(EPP-ONE, 폰 이름과 주소 없이. 1.1.0부터 이 패키지에는 그 기능이 없다, 승인 324), 목적지까지 남은 거리, 차 위치(소수 6자리, 안내 중 1초마다와 안내가 바뀔 때).
+#    화면의 줄(EPP-LOGS, 숫자만), "내 폰만 카플레이"가 다른 폰을 끊은 일(EPP-ONE, 폰 이름과 주소 없이), 자동 전환이 화면을 연 일과 열지 않은 까닭(EPP-AUTO), 목적지까지 남은 거리, 차 위치(소수 6자리, 안내 중 1초마다와 안내가 바뀔 때).
 #    log.txt에는 설치된 패키지와 그때의 설정값.
 #   남기지 않는 것: 목적지 이름, 지금 달리는 도로 이름, 도착 예정 시각, 남은 시간, 폰의 이름과 주소.
 #   안내 문구·다음 도로 이름·차 위치에는 지나간 길이 남으니 공개된 곳에 올리지 마세요. 차 안에도 그대로 남습니다.
@@ -74,7 +74,7 @@ size() { # of a file, 0 when there is none
 
 settings_now() { # 0.1.1 (approval 189): our settings in one line, "name=value" as NEMESIS Manager shows them (a choice by its number, a size in percent)
     local l s=
-    for l in $(sh "$CONF" 2>/dev/null </dev/null); do
+    for l in $(K7_PHONE=0 sh "$CONF" 2>/dev/null </dev/null); do
         case "$l" in tbt=*|tbt_*=*|carplay_scale=*|aa_scale=*) s="$s $l" ;; esac
     done
     print -r -- "${s:- not known}"
@@ -298,7 +298,7 @@ keep() { # the lines of the guidance; the first guidance opens the file
     OUT=; lines=0; was=-1; nav=0; stk=0; aa=0; gd=; pre=; pren=0; diag=; diagn=0
     while IFS= read -r l; do
         case "$l" in
-            *EPP-TBT*|*EPP-MAP*|*EPP-STOCK*|*EPP-LOGS*|*EPP-ONE*|*onLaneGuidanceInformation*) ;;
+            *EPP-TBT*|*EPP-MAP*|*EPP-STOCK*|*EPP-LOGS*|*EPP-ONE*|*EPP-AUTO*|*onLaneGuidanceInformation*) ;;
             *mDestinationName*|*mCurrentRoadName*|*mEstimatedTime*|*mTimeRemaing*|*itemCnt*|*componentId*) continue ;;
             *RouteGuidanceManeuverUpdate\ =\>*|*mLinkedLaneGuidance*|*onRouteGuidanceUpdate\ =\>*|*updateTBTInfo\ m*|*updateTPCrossroadName*|*LaneInformation*|*LaneGuidance*|*InstructionText*|*mRouteGuidanceIndex*) ;;
             *) continue ;;
@@ -327,8 +327,8 @@ keep() { # the lines of the guidance; the first guidance opens the file
             if [ "$nav" = 0 ] && [ "$stk" = 0 ] && [ "$aa" = 0 ]; then
                 # 1.7.2.1 (approval 74): the map helper's lines of its start ("ready ...", with why a read is off) and of its end
                 # ("stopped: ...") come once, long before a guidance: kept apart (the last DIAG of them), they head the folder
-                # 0.1.1 (approval 192): so does another phone's link being closed (a package of its own since 1.1.0, approval 324)
-                case "$l" in *EPP-MAP*"): ready"*|*EPP-MAP*"): stopped: "*|*EPP-ONE*)
+                # 0.1.1 (approval 192): so does another phone's link being closed (epp/KorOne) and what the opener of the phone's screen did (KorAuto)
+                case "$l" in *EPP-MAP*"): ready"*|*EPP-MAP*"): stopped: "*|*EPP-ONE*|*EPP-AUTO*)
                     diag=$diag$l$nl; diagn=$((diagn + 1))
                     [ "$diagn" -gt "$DIAG" ] && { diag=${diag#*"$nl"}; diagn=$DIAG; }
                     continue ;;
@@ -466,7 +466,7 @@ while :; do
     if [ -z "$pipe" ] || ! kill -0 "$pipe" 2>/dev/null; then
         # the reader began anew: what it had stopped for a full disk stays stopped
         [ -z "$REC" ] || [ ! -f "$D/.why" ] || REC=
-        ( logcat -v time -s ${REC:+CarPlay_:V} EPP-TBT:I EPP-STOCK:I EPP-MAP:I EPP-LOGS:I EPP-ONE:I K7TBTREC:S 2>/dev/null </dev/null | keep ) &
+        ( logcat -v time -s ${REC:+CarPlay_:V} EPP-TBT:I EPP-STOCK:I EPP-MAP:I EPP-LOGS:I EPP-ONE:I ${REC:+EPP-AUTO:I} K7TBTREC:S 2>/dev/null </dev/null | keep ) &
         pipe=$!
     fi
     sleep "${K7_STEP:-10}"

@@ -7,6 +7,8 @@ extern void *dlsym(void *,const char *);
 extern int dladdr(const void *,struct stock_dl_info *);
 static int resolve_status;
 static uptr engine_bias;
+/* 1.2.0 (approval 357): 1 for the V040 engine f85b0704..., by where NewComponent lies in it; the places are EngineDiff's of the car's own record. */
+/* engine_v040: map_jni.c */
 static u64 engine_ranges[32];
 static u32 engine_range_count;
 static int stock_same_string(const char *a,const char *b) {
@@ -17,12 +19,12 @@ static void *resolve(const char *name) {
  /* Only this exact SHA-pinned weak template symbol has a fixed-offset fallback.
   * Anchor is a global symbol from the same owner-checked engine, never a map guess. */
  if(!p && engine_bias && stock_same_string(name,"_ZN6mArrayI13stConnectLinkE5clearEv")) {
-  p=(void *)(engine_bias+(uptr)0x246a76d);
+  p=(void *)(engine_bias+(engine_v040?(uptr)0x24aa36d:(uptr)0x246a76d));
  }
  if(!p && engine_bias && stock_same_string(name,"_ZN6mArrayI9mLonLat_tIiEE5clearEv"))
-  p=(void *)(engine_bias+(uptr)0x22138e1);
+  p=(void *)(engine_bias+(engine_v040?(uptr)0x2252571:(uptr)0x22138e1));
  if(!p && engine_bias && stock_same_string(name,"_ZN6mArrayI13stRgGuideListE5clearEv"))
-  p=(void *)(engine_bias+(uptr)0x250c8e9);
+  p=(void *)(engine_bias+(engine_v040?(uptr)0x254c5f1:(uptr)0x250c8e9));
  if(!p){resolve_status=-21;return 0;}
  struct stock_dl_info info;zero(&info,sizeof(info));
  u64 address=(u64)(uptr)p & ~(u64)1;
@@ -38,6 +40,9 @@ static void *resolve(const char *name) {
   uptr pointer=(uptr)p;
   if(pointer>=(uptr)0x24513dd && ((pointer-(uptr)0x24513dd)&4095)==0)
    engine_bias=pointer-(uptr)0x24513dd;
+  if(pointer>=(uptr)0x249106d && ((pointer-(uptr)0x249106d)&4095)==0) {
+   engine_bias=pointer-(uptr)0x249106d;engine_v040=1;
+  }
  }
  return p;
 }

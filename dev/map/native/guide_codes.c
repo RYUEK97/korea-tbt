@@ -78,13 +78,14 @@ static int road_read(u64 parcel,u64 link,u32 direction,jlong *out) {
  g->points_clear(&points);
  if(out[1]){a->entity_dtor(&entity);return ROAD_HEAD;}
  struct array edges;zero(&edges,sizeof(edges));edges.grow=16;edges.module=0x2100;
- a->spawn(&entity,&edges,(u8)direction);
- if(edges.count<=ROAD_OUTS && (edges.items||!edges.count)) {
-  for(u32 i=0;i<edges.count;i++) {
-   u8 *entry=(u8 *)edges.items+i*0x58;
+ struct array view;
+ int spawned=roads_at(a,&entity,&edges,&view,parcel,link,direction);
+ if((spawned==0 || spawned==-1) && view.count<=ROAD_OUTS && (view.items||!view.count)) {
+  for(u32 i=0;i<view.count;i++) {
+   u8 *entry=(u8 *)view.items+i*0x58;
    out[n++]=(jlong)*(u64 *)(entry+0);out[n++]=(jlong)*(u64 *)(entry+8);
   }
-  out[8]=edges.count;
+  out[8]=view.count;
  }
  a->array_clear(&edges);
  u64 id=q->guide_id(&entity,(u8)direction);
@@ -119,7 +120,7 @@ JNIEXPORT jlongArray JNICALL Java_epp_MapLib_place(JNIEnv *env,jclass cls) {
   if(!component)out[0]=-2;
   else {
    void **vt=*(void ***)component;
-   void *info=((void *(*)(void *))vt[0x20/sizeof(void *)])(component);
+   void *info=component_info(vt,component);
    if(!info)out[0]=-3;
    else {
     a->display_position(info,&position,0);
@@ -166,7 +167,7 @@ JNIEXPORT jlongArray JNICALL Java_epp_MapLib_where(JNIEnv *env,jclass cls) {
   if(!component)out[0]=-2;
   else {
    void **vt=*(void ***)component;
-   void *info=((void *(*)(void *))vt[0x20/sizeof(void *)])(component);
+   void *info=component_info(vt,component);
    if(!info)out[0]=-3;
    else {
     struct st_position p;
@@ -334,9 +335,11 @@ static int outs_read(u64 parcel,u64 link,u32 direction,jlong *out) {
  out[1]=(jlong)outs_fn.abs_id(&entity);out[2]=q->kind[5](&entity)&0xffff;out[3]=a->underpass(&entity);
  out[4]=outs_fn.nation?(jlong)outs_fn.nation(0):-1;
  struct array edges;zero(&edges,sizeof(edges));edges.grow=16;edges.module=0x2100;
- int status=a->spawn(&entity,&edges,(u8)direction)==-1?-33:edges.count>ROAD_OUTS || (edges.count && !edges.items)?-6:0;
- for(u32 i=0;status==0 && i<edges.count;i++) {
-  u8 *entry=(u8 *)edges.items+i*0x58;jlong *r=out+OUTS_HEAD+i*OUTS_ROW;
+ struct array view;
+ int status=roads_at(a,&entity,&edges,&view,parcel,link,direction);
+ status=status==-1?-33:status?status:view.count>ROAD_OUTS || (view.count && !view.items)?-6:0;
+ for(u32 i=0;status==0 && i<view.count;i++) {
+  u8 *entry=(u8 *)view.items+i*0x58;jlong *r=out+OUTS_HEAD+i*OUTS_ROW;
   union storage from,road;zero(&from,sizeof(from));zero(&road,sizeof(road));
   r[0]=(jlong)*(u64 *)entry;r[1]=(jlong)*(u64 *)(entry+8);r[3]=entry[0x40]!=0;r[4]=entry[0x4d]&1;
   a->allocator_ctor(&from,a->allocator_default());a->entity_ctor(&road,&from);
@@ -354,7 +357,10 @@ static int outs_read(u64 parcel,u64 link,u32 direction,jlong *out) {
   }
   a->entity_dtor(&road);
  }
- if(status==0)out[5]=edges.count;
+ /* 1.2.0 (approval 357): every road must have its end at the one junction, or the "begins here" byte is read wrong */
+ for(u32 i=1;engine_v040 && status==0 && i<view.count;i++)
+  if(out[OUTS_HEAD+i*OUTS_ROW+7]!=out[OUTS_HEAD+7] || out[OUTS_HEAD+i*OUTS_ROW+8]!=out[OUTS_HEAD+8])status=-62;
+ if(status==0)out[5]=view.count;
  a->array_clear(&edges);a->entity_dtor(&entity);
  return status;
 }

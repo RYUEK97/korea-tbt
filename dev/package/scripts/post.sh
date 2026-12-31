@@ -29,14 +29,25 @@ summary=카플레이의 차로 안내를 좌회전 2,3차로 모양으로 도로
 default=1
 package=korea.tbt
 applies=restart" || exit 1
+addsw tbt_auto "name=폰 프로젝션 자동 전환
+summary=폰이 연결되면 안드로이드 오토나 카플레이 화면을 자동으로 엽니다. 순정 내비나 홈 화면이 떠 있을 때만, 연결마다 한 번 바뀝니다. 켜면 바로 적용됩니다.
+default=0
+package=korea.tbt
+applies=now" || exit 1
+addsw tbt_one "name=내 폰만 카플레이
+summary=아래에서 등록한 폰만 무선 카플레이에 붙습니다. 다른 폰은 음악과 통화만 됩니다. 등록한 폰이 없으면 모든 폰이 붙습니다. 폰을 바꿨으면 끄고 새 폰을 연결한 뒤 등록하세요.
+default=0
+package=korea.tbt
+applies=connect" || exit 1
 addsw tbt_map "name=차 지도의 교차로 모양
 summary=차 지도에서 읽은 옆길, 지하차도, 고가를 안내 그림에 보여 줍니다. 지도를 읽다가 내비 앱이 종료되면 저절로 꺼집니다. 다시 쓰려면 끄고 재시동한 뒤 켜고 한 번 더 재시동하세요.
 default=1
 package=korea.tbt
 applies=restart" || exit 1
 addsw tbt_osm "name=고가와 지하차도 보충 지도
-summary=차 지도를 읽을 수 없는 차에서, 또는 차 지도의 답이 없는 갈림길에서만 패키지에 든 OpenStreetMap 지도로 고가와 지하차도 그림을 고릅니다. 지도 자료 © OpenStreetMap 기여자(ODbL). 차 지도의 교차로 모양을 끄면 함께 꺼집니다.
+summary=차 지도를 읽을 수 없는 차에서 패키지에 든 OpenStreetMap 지도로 고가와 지하차도 그림을 고릅니다. 자동: 차 지도를 읽는 차는 차 지도만, 못 읽는 차는 이 지도를 씁니다. 이 지도만: 차 지도를 읽는 차도 차 지도 대신 이 지도를 씁니다(교차로의 옆길은 나오지 않습니다). 지도 자료 © OpenStreetMap 기여자(ODbL). 차 지도의 교차로 모양을 끄면 함께 꺼집니다.
 default=1
+choices=쓰지 않음|자동|이 지도만
 package=korea.tbt
 applies=restart" || exit 1
 addsw tbt_angle "name=회전 각도 보내기 (AR HUD용)
@@ -51,17 +62,25 @@ package=korea.tbt
 applies=restart" || exit 1
 S=$D/settings
 # 0.4.0 (approval 247): three settings are gone. What was chosen for them goes too: the distances are always in the car's unit, the side streets of a
-# merged junction in the stock's order, the crossroad ahead's lanes go with tbt_lane_words. tbt_syslog never stood in the file. 1.1.0 (approval 325): tbt_auto with its function.
-# tbt_one, tbt_offer and the registered phone (approval 324) stay as they are, for the package that has them now
-if grep -q '^tbt_units=' $S 2>/dev/null || grep -q '^tbt_side=' $S 2>/dev/null || grep -q '^tbt_lane_ahead=' $S 2>/dev/null || grep -q '^tbt_auto=' $S 2>/dev/null; then
+# merged junction in the stock's order, the crossroad ahead's lanes go with tbt_lane_words. tbt_syslog never stood in the file.
+if grep -q '^tbt_units=' $S 2>/dev/null || grep -q '^tbt_side=' $S 2>/dev/null || grep -q '^tbt_lane_ahead=' $S 2>/dev/null; then
     while IFS= read -r l || [ -n "$l" ]; do
-        case $l in tbt_units=*|tbt_side=*|tbt_lane_ahead=*|tbt_auto=*) ;; *) print -r -- "$l" || exit 1 ;; esac
+        case $l in tbt_units=*|tbt_side=*|tbt_lane_ahead=*) ;; *) print -r -- "$l" || exit 1 ;; esac
     done < $S > $S.new && chmod 644 $S.new && mv $S.new $S || exit 1
 fi
-rm -f $D/switches/tbt_units $D/switches/tbt_side $D/switches/tbt_lane_ahead $D/switches/tbt_auto
-# 1.1.0 (approvals 324, 326): nothing here notes the phone that has the link, lets every phone in for 5 minutes or opens the page at the first link any more: what
-# older versions left of that goes (the note has the phone's address), unless the package for one phone is there and uses it
-[ -d /data/nemesis/apps/korea.onephone ] || rm -f $D/tbt-one-all $D/tbt-one-all.new /data/data/com.daudio.app.dipo/files/tbt-now /data/data/com.daudio.app.dipo/files/tbt-now.new
+rm -f $D/switches/tbt_units $D/switches/tbt_side $D/switches/tbt_lane_ahead
+# tbt_one is off without a line (approval 278). A car with a registered phone and no line had it on (until 1.0.0): it stays on
+if ! grep -q '^tbt_one=' $S 2>/dev/null; then
+    a=; [ ! -f $D/tbt-one ] || IFS= read -r a < $D/tbt-one
+    case $a in ??:??:??:??:??:??*)
+        {
+            [ ! -f $S ] || while IFS= read -r l || [ -n "$l" ]; do print -r -- "$l" || exit 1; done < $S
+            print -r -- "tbt_one=1" || exit 1
+        } > $S.new && chmod 644 $S.new && mv $S.new $S || exit 1 ;;
+    esac
+fi
+# 1.1.0 (approvals 324, 326): nothing lets every phone in for 5 minutes or opens the page at the first link any more: what older versions left of that goes
+rm -f $D/tbt-one-all $D/tbt-one-all.new
 rm -f /data/nemesis/tbt-record/.first-link
 # 0.4.1 (approval 254): the roads registered by name are not read any more
 rm -f $D/tbt-roads $D/tbt-roads.new

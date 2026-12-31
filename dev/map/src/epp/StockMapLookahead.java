@@ -113,6 +113,46 @@ final class StockMapLookahead {
   double distance=first.get(0).length;if(distance<=0)return fail("vehicle-off-current-polyline");
   return walk(initial,direction,distance,target,token,kind,reader);
  }
+ // 1.2.0 (approval 362): the roads the walk came along, for the way's direction before the junction it found (bend())
+ private static ArrayList<Row> way=new ArrayList<Row>();
+ private static ArrayList<Integer> wayDir=new ArrayList<Integer>();
+ /** the way's direction is taken as far as this before the junction (TurnCheck's stretch ends there too), over this much of it */
+ static final double BEFORE_M=60,OVER_M=20;private static final double LEAST_M=25;
+ /** {direction, metres of way read} for each turn and road into its junction: the car on the last road has no way before it any more, and the arrow is not to change for that */
+ private static final LinkedHashMap<String,double[]> FAR=new LinkedHashMap<String,double[]>(){@Override protected boolean removeEldestEntry(Map.Entry<String,double[]> e){return size()>32;}};
+ /**
+  * 1.2.0 (approval 362): by how many degrees the way turns just before the junction at x, y, that is entered by this road in the direction approach: right
+  * positive, 0 not known. The engine gives a road's first two and last two points: what lies between is a straight line here, and counts only when it is
+  * short or the road's length says that it is straight
+  */
+ static double bend(int token,long parcel,long link,long x,long y,double approach){
+  double[] f=far(parcel,link,x,y);String k=token+":"+parcel+":"+link+":"+x+":"+y;double[] was=FAR.get(k);
+  if(f!=null&&(was==null||f[1]>was[1]))FAR.put(k,was=f);
+  return was==null?0:StockMapJunction.angle(approach-was[0]);
+ }
+ private static double[] far(long parcel,long link,long x,long y){
+  int at=way.size()-1;while(at>=0&&(way.get(at).parcel!=parcel||way.get(at).link!=link))at--;
+  ArrayList<double[]> p=new ArrayList<double[]>();ArrayList<Boolean> ok=new ArrayList<Boolean>();double lat=y/SCALE,all=0;long[] end={x,y};p.add(new double[]{0,0});
+  for(;at>=0&&all<BEFORE_M;at--){
+   Row r=way.get(at);boolean on=wayDir.get(at)==1;int n=r.points.length;double sum=0;
+   if(!Arrays.equals(r.points[on?n-1:0],end))break;
+   for(int i=1;i<n;i++)sum+=Math.hypot(dx(r.points[i-1][0],r.points[i][0],lat),dy(r.points[i-1][1],r.points[i][1]));
+   for(int i=1;i<n&&all<BEFORE_M;i++){
+    long[] a=r.points[on?n-i:i-1],b=r.points[on?n-i-1:i];double[] l=p.get(p.size()-1);double ex=dx(a[0],b[0],lat),ey=dy(a[1],b[1]),m=Math.hypot(ex,ey);
+    p.add(new double[]{l[0]+ex,l[1]+ey});ok.add(n<4||i!=2||m<=BEFORE_M||sum>=r.length*.98-1);all+=m;
+   }
+   end=r.points[on?0:n-1];
+  }
+  double to=Math.min(BEFORE_M,all);if(to<LEAST_M)return null;
+  double[] a=on(p,ok,to),b=on(p,ok,to-OVER_M);if(a==null||b==null||Math.hypot(b[0]-a[0],b[1]-a[1])<OVER_M/4)return null;
+  return new double[]{Math.toDegrees(Math.atan2(b[0]-a[0],b[1]-a[1])),to};
+ }
+ /** the point m metres back along these, null where the way is not known */
+ private static double[] on(ArrayList<double[]> p,ArrayList<Boolean> ok,double m){
+  for(int i=1;i<p.size();i++){double[] a=p.get(i-1),b=p.get(i);double l=Math.hypot(b[0]-a[0],b[1]-a[1]);
+   if(m<=l||i==p.size()-1){double u=l==0?0:Math.min(1,m/l);return ok.get(i-1)?new double[]{a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u}:null;}m-=l;}
+  return null;
+ }
  // 1.1.2 (approval 342): at a fork on the way with nothing found before it, every way on is read; the one junction that fits the turn counts.
  // Approval 344: a junction without a road on the side of the turn is not the one: it does not count, the walk goes on
  static final double BRANCH_MAX=60;static final int BRANCH_READS=40,BRANCH_DEPTH=3;
@@ -133,6 +173,7 @@ final class StockMapLookahead {
  private static long[] branches(List<Row> data,Row in,long[] node,double ix,double iy,double il,double distance,float target,int token,int kind,Reader reader,Set<String> visited){
   if(depth>=BRANCH_DEPTH)return fail("ambiguous-forward-continuation");
   String n0=nodes,b0=bend;double r0=reached;long[] one=null;String how="";int fit=0;boolean open=false;
+  int been=way.size();ArrayList<Row> oneWay=null;ArrayList<Integer> oneDir=null;
   depth++;
   for(int i=1;i<data.size();i++){
    Row r=data.get(i);int from=-1,near=-1,dir=0;
@@ -144,15 +185,17 @@ final class StockMapLookahead {
    nodes=bend=unread="";long[] f=walk(reader.read(r.parcel,r.link,dir),dir,distance+r.length,target,token,kind,reader,new HashSet<String>(visited));
    String why=lastReason;boolean yes=f!=null&&fits(f,kind,reader);
    how+=" "+Math.round(a)+":"+(f==null?why:yes?"fit":"nofit");
-   if(yes){fit++;one=f;}
+   if(yes){fit++;one=f;oneWay=new ArrayList<Row>(way);oneDir=new ArrayList<Integer>(wayDir);}
    else if(f==null&&!why.equals("target-distance-not-found")&&!why.equals("dead-end")&&!why.equals("no-branch"))open=true;
    if(unread.length()>0)open=true;
+   while(way.size()>been){way.remove(way.size()-1);wayDir.remove(wayDir.size()-1);}
   }
   depth--;nodes=n0;reached=r0;unread="";bend=b0+" branches"+how;
-  if(fit==1&&!open){lastReason="matched-branch";return one;}
+  if(fit==1&&!open){lastReason="matched-branch";way=oneWay;wayDir=oneDir;return one;}
   return fail(fit==0&&!open?"no-branch":"ambiguous-forward-continuation");
  }
  private static long[] walk(long[] initial,int direction,double distance,float target,int token,int kind,Reader reader) {
+  way.clear();wayDir.clear();
   bend="";reads=depth=0;until=System.nanoTime()+800000000L;
   return walk(initial,direction,distance,target,token,kind,reader,new HashSet<String>());
  }
@@ -167,7 +210,7 @@ final class StockMapLookahead {
     unread=" unread "+(current==null||current.length<2?"none":""+current[1]);
     return candidate==null?fail("incomplete-forward-node"):finishCompound(candidate,alternate,candidateError,secondError,kind,reader);
    }
-   Row in=data.get(0);
+   Row in=data.get(0);way.add(in);wayDir.add(direction);
    if(!visited.add(in.parcel+":"+in.link+":"+direction))return cut("cycle","cycle",candidate,alternate,candidateError,secondError,kind,reader);
    boolean gradeBoundary=false;
    for(Row r:data)if(r.over!=in.over||r.under!=in.under)gradeBoundary=true;

@@ -6,13 +6,15 @@ final class MapLib{
  static void node(String n,double e,double north){N.put(n,new double[]{e,north});}
  static long id=10;static L road(String a,String b,int o,int u,int c,int k){L l=new L(id++,a,b,o,u,c,k);R.add(l);return l;}
  static L road(String a,String b){return road(a,b,0,0,0,0);}
- static long[] pt(String n){double[] d=N.get(n);double lat=37+d[1]/6371000*180/Math.PI;return new long[]{Math.round((127+d[0]/(6371000*Math.cos(Math.toRadians(37)))*180/Math.PI)*360000),Math.round(lat*360000)};}
- static double len(L l){double[] a=N.get(l.a),b=N.get(l.b);return Math.hypot(a[0]-b[0],a[1]-b[1]);}
+ static long[] pt(String n){return pt(N.get(n));}static long[] pt(double[] d){double lat=37+d[1]/6371000*180/Math.PI;return new long[]{Math.round((127+d[0]/(6371000*Math.cos(Math.toRadians(37)))*180/Math.PI)*360000),Math.round(lat*360000)};}
+ /** 1.2.0 (approval 362): the points of a road between its ends, {east, north} each, from a to b; none: straight */
+ static Map<Long,double[][]> MID=new HashMap<>();
+ static double len(L l){double[] a=N.get(l.a),b=N.get(l.b);double s=0;if(MID.containsKey(l.id))for(double[] m:MID.get(l.id)){s+=Math.hypot(a[0]-m[0],a[1]-m[1]);a=m;}return s+Math.hypot(a[0]-b[0],a[1]-b[1]);}
  /** 1.7.2 test (MapT172): the car's road is an overpass, an underpass; 0 unless a test sets it */
  static long OVER,UNDER;static int queries;
  static boolean DEAD;static long[] query(long[] r){calls++;queries++;if(DEAD)return new long[]{-1,0,0,0,0,0,0};return new long[]{0,7,at,dir,OVER,UNDER,0};}
  static String resolutionDiagnostic(){return"";}
- static void put(long[] v,int i,L l){long[] a=pt(l.a),b=pt(l.b);long[] x={7,l.id,0,Math.round(len(l)),2,a[0],a[1],b[0],b[1],a[0],a[1],b[0],b[1],l.over,l.under,l.car,l.con};System.arraycopy(x,0,v,i,17);}
+ static void put(long[] v,int i,L l){long[] a=pt(l.a),b=pt(l.b);long[] x={7,l.id,0,Math.round(len(l)),2,a[0],a[1],b[0],b[1],a[0],a[1],b[0],b[1],l.over,l.under,l.car,l.con};double[][] m=MID.get(l.id);if(m!=null){long[] p=pt(m[0]),q=pt(m[m.length-1]);x[4]=2+m.length;x[7]=p[0];x[8]=p[1];x[9]=q[0];x[10]=q[1];}System.arraycopy(x,0,v,i,17);}
  /** 1.7.3 test (MapT173): a geometry read of this road throws; 0 none */
  static long GTHROW;
  static long[] queryGeometry(long[] q){calls++;slow();if(GTHROW!=0&&q[2]==GTHROW)throw new IllegalStateException("test");L me=null;for(L l:R)if(l.id==q[2])me=l;String n=q[3]==1?me.b:me.a;List<L> m=new ArrayList<>();for(L l:R)if(l.a.equals(n)||l.b.equals(n))m.add(l);
@@ -49,4 +51,6 @@ final class MapLib{
  /** 0.3.0 (approval 219): {status, language, letters} of a road's name; none (-50) unless a test sets one */
  static Map<Long,String> NAMES=new HashMap<>();static int names;static long[] name(long p,long link){names++;String s=NAMES.get(link);if(s==null)return new long[]{-50};long[] v=new long[2+s.length()];v[1]=3;for(int i=0;i<s.length();i++)v[i+2]=s.charAt(i);return v;}
  private static int type(L l){Integer t=TYPE.get(l.id);return t==null?0:t;}
+ /** trial (357) */
+ static long[] BEGIN={0,1,1},CHECKS={5,0,0,0,0,0};static long[] begin(long[] r){return BEGIN.clone();}static long[] checks(){return CHECKS.clone();}
 }

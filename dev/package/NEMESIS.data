@@ -4,18 +4,19 @@ id=korea.tbt
 name=Korea TBT
 favicon=files/icon.png
 type=application,service
-package-version=1.1.3
+package-version=1.2.0
 short-desc="카플레이와 안드로이드 오토의 길안내를 계기판과 HUD에 보여 줍니다."
-detailed-desc="K7과 쏘렌토(카플레이), 니로(안드로이드 오토)에서 확인, 다른 차는 시험용입니다.
+detailed-desc="K7과 쏘렌토(카플레이), 니로와 쏘나타 DN8(안드로이드 오토)에서 확인, 다른 차는 시험용
 - 다음 회전, 거리, 도착, 차로 안내
-- 순정 지도에서 읽은 교차로 모양 (엔진이 같은 차만)
+- 순정 지도에서 읽은 교차로 모양 (엔진이 맞는 차만)
+- 내 폰만 카플레이, 폰 화면 자동 전환
 - 무선 받기 화면: 관리자에서 실행하면 5분
-앱이 맞지 않는 차에서는 설치를 멈추고 아무것도 바꾸지 않습니다. 차로 라이브러리나 지도 엔진만 다르면 그 기능만 빠집니다.
-먼저 지울 것: Turn-by-Turn, K7 TBT, Enhanced Phone Projection"
-changelog="회전 직후 앞 교차로가 나오던 문제를 카플레이에서도 고침. 지하차도 그림이 중간에 끊기지 않음"
+앱이 맞지 않는 차에서는 설치를 멈춥니다.
+먼저 지울 것: Turn-by-Turn, K7 TBT, Enhanced Phone Projection, 내 폰만 카플레이"
+changelog="내 폰만 카플레이와 자동 전환이 돌아옴. 쏘나타 DN8의 차 지도를 읽음. 교차로 화살표 각도 고침"
 os=any
 models=any
-depends=usb-handler@>=1.18.0,projection.carplay-aa@>=1.0.0,!projection.turn-by-turn,!enhanced.projection@<=3.99,!k7.tbt
+depends=usb-handler@>=1.18.0,projection.carplay-aa@>=1.0.0,!projection.turn-by-turn,!enhanced.projection@<=3.99,!k7.tbt,!korea.onephone
 preinstall=scripts/pre.sh
 postinstall=scripts/post.sh
 preuninstall=scripts/preun.sh
@@ -42,6 +43,14 @@ uid=root
 name=syslog
 kind=sh
 path=svc/syslog.sh
+uid=root
+mode=restart
+
+; Opens the CarPlay or Android Auto screen when the phone is connected, off until tbt_auto=1 (svc/auto.sh)
+[service.2]
+name=auto
+kind=sh
+path=svc/auto.sh
 uid=root
 mode=restart
 
@@ -124,12 +133,77 @@ applies=restart
 show-if=tbt=1
 
 [setting.3]
+key=tbt_auto
+type=checkbox
+title=폰 프로젝션 자동 전환
+summary=폰이 연결되면 안드로이드 오토나 카플레이 화면을 자동으로 엽니다. 순정 내비나 홈 화면이 떠 있을 때만, 연결마다 한 번 바뀝니다. 켜면 바로 적용됩니다.
+default=0
+applies=now
+
+[setting.4]
+key=p_one
+type=page
+title=내 폰만 카플레이
+summary=고른 폰만 무선 카플레이에 붙게 하기. 아이폰이 두 대 이상 등록된 차에서 씁니다.
+
+[setting.5]
+key=tbt_one
+type=checkbox
+title=내 폰만 카플레이
+summary=아래에서 등록한 폰만 무선 카플레이에 붙습니다. 다른 폰은 음악과 통화만 됩니다. 등록한 폰이 없으면 모든 폰이 붙습니다. 폰을 바꿨으면 끄고 새 폰을 연결한 뒤 등록하세요.
+default=0
+applies=connect
+page=p_one
+
+[setting.6]
+key=one_reg
+type=info
+title=등록된 폰
+summary=이 화면을 다시 열면 나옵니다.
+page=p_one
+
+[setting.7]
+key=one_now
+type=info
+title=지금 무선 카플레이에 연결된 폰
+summary=이 화면을 다시 열면 나옵니다.
+page=p_one
+
+[setting.8]
+key=one_allow
+type=button
+title=지금 연결된 폰을 등록
+summary=위에 보이는 폰만 카플레이에 붙게 합니다. 내 폰만 카플레이가 함께 켜집니다.
+button=이 폰만 허용
+run=scripts/phone.sh
+show-if=one_can=1
+page=p_one
+
+[setting.9]
+key=one_clear
+type=button
+title=폰 등록 지우기
+button=등록 해제
+run=scripts/phone.sh
+confirm=등록을 해제할까요? 다시 등록할 때까지 모든 폰이 카플레이에 붙을 수 있습니다.
+show-if=one_has=1
+page=p_one
+
+[setting.10]
+key=one_has
+type=hidden
+
+[setting.11]
+key=one_can
+type=hidden
+
+[setting.12]
 key=p_turn
 type=page
 title=교차로와 회전 그림
 summary=차 지도의 교차로 모양, 고가와 지하차도 보충 지도, 회전 각도
 
-[setting.4]
+[setting.13]
 key=tbt_map
 type=checkbox
 title=차 지도의 교차로 모양
@@ -138,17 +212,18 @@ default=1
 applies=restart
 page=p_turn
 
-[setting.5]
+[setting.14]
 key=tbt_osm
-type=checkbox
+type=choice
 title=고가와 지하차도 보충 지도
-summary=차 지도를 읽을 수 없는 차에서, 또는 차 지도의 답이 없는 갈림길에서만 패키지에 든 OpenStreetMap 지도로 고가와 지하차도 그림을 고릅니다. 지도 자료 © OpenStreetMap 기여자(ODbL). 차 지도의 교차로 모양을 끄면 함께 꺼집니다.
+summary=차 지도를 읽을 수 없는 차에서 패키지에 든 OpenStreetMap 지도로 고가와 지하차도 그림을 고릅니다. 자동: 차 지도를 읽는 차는 차 지도만, 못 읽는 차는 이 지도를 씁니다. 이 지도만: 차 지도를 읽는 차도 차 지도 대신 이 지도를 씁니다(교차로의 옆길은 나오지 않습니다). 지도 자료 © OpenStreetMap 기여자(ODbL). 차 지도의 교차로 모양을 끄면 함께 꺼집니다.
+choices=1:자동|2:이 지도만|0:쓰지 않음
 default=1
 applies=restart
 show-if=tbt_map=1
 page=p_turn
 
-[setting.6]
+[setting.15]
 key=tbt_angle
 type=checkbox
 title=회전 각도 보내기 (AR HUD용)
@@ -157,26 +232,26 @@ default=1
 applies=restart
 page=p_turn
 
-[setting.7]
+[setting.16]
 key=has_scale
 type=hidden
 
-[setting.8]
+[setting.17]
 key=has_carplay_scale
 type=hidden
 
-[setting.9]
+[setting.18]
 key=has_aa_scale
 type=hidden
 
-[setting.10]
+[setting.19]
 key=p_size
 type=page
 title=화면 크기
 summary=카플레이와 안드로이드 오토의 글자와 단추 크기
 show-if=has_scale=1
 
-[setting.11]
+[setting.20]
 key=carplay_scale
 type=slider
 title=카플레이
@@ -190,7 +265,7 @@ applies=restart
 show-if=has_carplay_scale=1
 page=p_size
 
-[setting.12]
+[setting.21]
 key=aa_scale
 type=slider
 title=안드로이드 오토
@@ -204,13 +279,13 @@ applies=restart
 show-if=has_aa_scale=1
 page=p_size
 
-[setting.13]
+[setting.22]
 key=p_logs
 type=page
 title=문제 기록
 summary=주행 기록과 시스템 로그. 문제를 찾을 때만 씁니다.
 
-[setting.14]
+[setting.23]
 key=tbt_record
 type=checkbox
 title=문제 기록
@@ -219,7 +294,7 @@ default=0
 applies=restart
 page=p_logs
 
-[setting.15]
+[setting.24]
 key=logs_clear
 type=button
 title=기록 모두 지우기

@@ -242,9 +242,9 @@ m_=t.rindex('\nM ',0,q)+1; line=t[m_:t.index('\n',m_)]; y=line.split(' '); asser
 t=t[:q]+'H %d %d %d %d %s 2\ninvoke-static {v0}, Lepp/KorLanes;->say(Ljava/lang/String;)Ljava/lang/String;\nmove-result-object v0\n'%(i,i,i-2,i+2,hh)+t[q:]
 t=t[:m_]+' '.join(y[:3]+['22'])+t[m_+len(line):]
 once('R Lepp/KorLanes; end(I)V\n','R Lepp/KorLanes; end(I)V\nR Lepp/KorLanes; say(Ljava/lang/String;)Ljava/lang/String;\n')
-# ---- 1.0.3 (approval 287): the iAP2 link is up (e/a.connected): KorTbt.ready. ../one.delta holds the call, its references and those of epp/KorTbt as NEMESIS's porter writes
-# them (Fp.delta) for the K7's stock app (V039). projection.carplay-aa and Button Mapper do not edit this method. Until 1.0.99 epp/KorOne stood here
-# (one phone alone on CarPlay, offering it again); 1.1.0 (approval 324): out, and e/a.disconnected is left alone
+# ---- the calls into epp/KorOne from the iAP2 listener (e/a.connected, e/a.disconnected): only the registered phone on wireless CarPlay (approval 91; 1.2.0,
+# approval 366) and, with each link, KorTbt.ready (approval 287). ../one.delta holds them, their references and those of epp/KorTbt as NEMESIS's porter
+# writes them (Fp.delta) for the K7's stock app (V039). projection.carplay-aa and Button Mapper edit neither method
 o=open(D+'/one.delta',encoding='utf-8',newline='').read(); assert '\r' not in o
 j=o.index('\nD ')+1; ea=o[:j]; refs=o[j:].rstrip('\n').split('\n')
 assert ea.startswith('C Lcom/daudio/app/dipo/e/a;\n') and ea.endswith('\nE\n') and ea.count('\nC ')==0 and 'korSong' not in o and 'C Lcom/daudio/app/dipo/e/a;' not in t
@@ -252,5 +252,8 @@ t=ea+t
 have=set(t.split('\n')); d=[x for x in refs if x.startswith('D ') and x not in have]; r=[x for x in refs if x.startswith('R ') and x not in have]
 assert len(d)+len(r)<=len(refs) and all(x[:2] in ('D ','R ') for x in refs)
 i=t.index('\nD ')+1; j=t.index('\nR ',i)+1; assert '\nD ' not in t[j:]
+# one.delta is not made by this build: every member the classes epp/KorOne* use of each other and of the app must be among its references
+for f in sorted(glob.glob(D+'/kor/smali/epp/KorOne*.smali')):
+    for c,m in re.findall(r'(L(?:epp/KorOne[A-Za-z$0-9]*|com/daudio/[^;]+);)->(\S+)',open(f,encoding='utf-8').read()): assert 'R %s %s'%(c,m) in refs,(f,c,m)
 t=t[:i]+''.join(x+'\n' for x in d)+t[i:j]+''.join(x+'\n' for x in r)+t[j:]
 open(P,'w',encoding='utf-8',newline='').write(t)

@@ -27,6 +27,9 @@ final class MapJunctionDisplay {
  // the first was confirmed and held to the turn's end, also after later walks had read on and found the second). A node confirmed by such
  // walks alone is provisional: a walk that read to its end and finds the same node makes it certain; one that finds another node, twice the
  // same one with no third between, puts that one in its place (replaced, for the record). A certain node is held as before.
+ // 1.2.0 (approval 361): the same for a junction picked where the way parts (StockMapLookahead.branches; branch here): which way fits can turn over
+ // from one lookup to the next (K7: the wrong one stood for 26 s, the right one found all the while). It is drawn at once as before, is provisional
+ // however often it is found, and another one, also of such a walk, takes its place after two finds without the old one between.
  private boolean full,provisional;
  private String other;
  private int otherSeen;
@@ -42,7 +45,11 @@ final class MapJunctionDisplay {
  }
  float[] apply(String turnToken,String candidateNode,float[] candidate,long now,float distance,
          int threshold,double longitude,double latitude,boolean partial) {
-  return apply(turnToken,candidateNode,candidate,now,distance,threshold,longitude,latitude,partial,false);
+  return apply(turnToken,candidateNode,candidate,now,distance,threshold,longitude,latitude,partial,false,false);
+ }
+ float[] apply(String turnToken,String candidateNode,float[] candidate,long now,float distance,
+         int threshold,double longitude,double latitude,boolean partial,boolean quick) {
+  return apply(turnToken,candidateNode,candidate,now,distance,threshold,longitude,latitude,partial,quick,false);
  }
  /**
   * 1.1.1 (approval 329) quick: a plain junction (1.1.2, approvals 350, 353: a coded fork too, and what is read ahead of the next turn), read whole, whose distance by the map is the phone's: its shape is given out with the first lookup
@@ -52,7 +59,7 @@ final class MapJunctionDisplay {
   */
  private boolean first=true;
  float[] apply(String turnToken,String candidateNode,float[] candidate,long now,float distance,
-         int threshold,double longitude,double latitude,boolean partial,boolean quick) {
+         int threshold,double longitude,double latitude,boolean partial,boolean quick,boolean branch) {
   replaced=false;
   if(turnToken==null || !turnToken.equals(token) || distance>lastDistance+40
       || (Float.isNaN(distance)||Float.isInfinite(distance)) || distance<0 || distance>threshold) {
@@ -65,7 +72,7 @@ final class MapJunctionDisplay {
    if(candidateNode.equals(other))otherSeen++;else{other=candidateNode;otherSeen=1;}
    if(otherSeen>=2) {
     node=candidateNode;accepted=candidate.clone();candidateAt=candidateSeen=lastAccepted=now;lastDistance=minDistance=distance;
-    full=replaced=true;provisional=missed=over=false;other=null;otherSeen=0;
+    full=!branch;provisional=branch;replaced=true;missed=over=false;other=null;otherSeen=0;
     state="matched-stable";return frame(distance,threshold);
    }
   }
@@ -78,13 +85,13 @@ final class MapJunctionDisplay {
    // found again after a miss: only while it is remembered, else it begins anew like another node
    boolean stale=accepted==null&&missed&&!(now>=candidateSeen&&now-candidateSeen<=REMEMBER_MS);
    if(stale||!candidateNode.equals(node)) {node=candidateNode;candidateAt=now;accepted=null;missed=false;over=false;full=false;}
-   if(!partial)full=true;
+   if(!partial&&!branch)full=true;
    candidateSeen=now;lastDistance=distance;
    boolean may=first;first=false;
    if(now-candidateAt<350){state="confirming-node";return may&&quick&&!partial?candidate.clone():null;}
    if(accepted==null)over=missed;
    accepted=candidate.clone();lastAccepted=now;minDistance=distance;
-   provisional=!full;if(!provisional){other=null;otherSeen=0;}
+   provisional=!full;if(!provisional||branch){other=null;otherSeen=0;}
    state="matched-stable";return frame(distance,threshold);
   }
   if(remembers(now)){missed=true;state="no-match";lastDistance=distance;return null;}

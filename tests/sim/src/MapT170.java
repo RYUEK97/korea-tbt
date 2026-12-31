@@ -23,7 +23,7 @@ public class MapT170{static int bad;
   else{MapLib.node("m1",0,0);MapLib.road("m0","m1");}
   MapLib.node("m2",0,500);MapLib.node("R",300,40);MapLib.node("W",-300,0);MapLib.road("m1","m2");MapLib.L r=MapLib.road("m1","R");MapLib.road("m1","W");MapLib.ncode(in(),r,3,13);}
  static int first(String s,int p){return MapT168.firstOf(s,p);}
- static boolean dead()throws Exception{java.lang.reflect.Field d=MapRead.class.getDeclaredField("dead");d.setAccessible(true);return d.getBoolean(null);}
+ static boolean dead()throws Exception{return MapRead.ended!=null;/* 1.2.0 (364): no more of the car's own map; the package's goes on (tests/work) */}
  public static void main(String[] z)throws Exception{MapRead.Guard g=MapRead.Guard.open(Sim.c);g.begin();g.active();Sim.set("guard",g);Sim.set("ctx",MapT168.c);Sim.set("started",true);KorTbt.heading(0);MapT168.gap=Long.getLong("gap",420);
   System.out.println("code from "+KorTbt.class.getProtectionDomain().getCodeSource().getLocation().getPath());String s;int f;int idx=10;int FROM=Integer.getInteger("from",2500);
   System.out.println("-- W1 (42) right turn, the way onto the motorway coded, the next turn a motorway fork (52), from "+FROM+" m");
@@ -65,7 +65,7 @@ public class MapT170{static int bad;
   idx+=3;String seq="";int real=900;
   int[] plan={1,1,0,1,1,1,0};
   for(int p:plan){MapT168.at(-real);MapT168.ask=null;KorTbt.seen(real,real+" m");KorTbt.between(0);KorTbt.trip(-1);KorTbt.turn(71,idx,13,0,0,0,real,1,"","가 방면",null);KorTbt.send(MapT168.c);
-   Sim.wipe();MapLib.THROW=p==1?1000:0;MapRead.Ask a=take();boolean go=a!=null&&MapRead.lookup(a);MapLib.THROW=0;seq+=(p==1?"x":"o")+(go?"+":"-")+(dead()?"D ":" ");real-=10;Thread.sleep(MapT168.gap);}
+   Sim.wipe();MapLib.THROW=p==1?1000:0;MapRead.Ask a=take();boolean go=a!=null&&!dead()&&MapRead.lookup(a);MapLib.THROW=0;seq+=(p==1?"x":"o")+(go?"+":"-")+(dead()?"D ":" ");real-=10;Thread.sleep(MapT168.gap);}
   ck("E1 x x o x x x: on, on, on, on, on, stopped",seq.trim().equals("x+ x+ o+ x+ x+ x-D o-D"),seq.trim());
   System.out.println(bad==0?"MapT170 ok":"MapT170 PROBLEMS "+bad);System.exit(bad==0?0:1);}
 }

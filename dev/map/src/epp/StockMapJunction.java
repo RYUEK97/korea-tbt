@@ -22,6 +22,27 @@ public final class StockMapJunction {
  private static final ThreadLocal<String> STREETS=new ThreadLocal<String>(),REFUSED=new ThreadLocal<String>();
  static String streets(){return STREETS.get();}
  static String refused(){return REFUSED.get();}
+ /**
+  * 1.2.0 (approval 362): the way turns just before the junction (StockMapLookahead.bend) to the side of the turn: with it the arrow is nearer to what the
+  * phone asks for, by the junction's own angle alone it was too slight (K7: 32 degrees for a turn of 111, most of it on the last metres before the
+  * junction). To be added to the arrow and to every side street alike, after the way out is chosen by the junction's angles (approvals 343, 344); else 0
+  */
+ static final double BEND_LEAST=20;
+ static double bend(double before,double chosen,double requested){
+  if(Math.abs(before)<BEND_LEAST||requested==0||before*requested<0||chosen*requested<=0)return 0;
+  double with=chosen+before;return Math.abs(with)<=157.5&&Math.abs(with-requested)<Math.abs(chosen-requested)?before:0;
+ }
+ /** the sectors of these angles with the bend added; 0: one has none of its own there, so no bend */
+ static int bent(java.util.List<Double> angles,double bend,boolean shared){
+  int roads=0;for(double a:angles){int bit=PhoneJunction.roadBit((int)Math.round(angle(a+bend)));if(bit==0||!shared&&(roads&bit)!=0)return 0;roads|=bit;}
+  return roads;
+ }
+ /** for the record: the line about the bend, null none */
+ private static final ThreadLocal<String> BEND=new ThreadLocal<String>();
+ static String bend(){return BEND.get();}
+ static String bendLine(double bend,double before,double chosen){
+  return Math.abs(before)<BEND_LEAST?null:"way turns "+Math.round(before)+" before the junction, "+Math.round(chosen)+" at it, "+(bend==0?"not added":"arrow "+Math.round(chosen+bend));
+ }
  // 0.3.0 (approval 219), for the record only: {parcel, link, angle} of the ways out of a junction where none could be picked, or null
  private static final ThreadLocal<long[][]> ARMS=new ThreadLocal<long[][]>();
  static long[][] arms(){return ARMS.get();}
@@ -55,7 +76,7 @@ public final class StockMapJunction {
  static boolean same(long ax,long ay,long bx,long by){return ax==bx&&ay==by;}
  public static float[] drawTarget(String encoded,long now,double lon,double lat,double heading,
          String app,int type,int junction,boolean hasExit,int exit,float meters,int threshold,int targetId) {
-  DIAGNOSTIC.set("no-node-match");NODE.remove();OUT.remove();STREETS.remove();REFUSED.remove();ARMS.remove();
+  DIAGNOSTIC.set("no-node-match");NODE.remove();OUT.remove();STREETS.remove();REFUSED.remove();ARMS.remove();BEND.remove();
   if(!allowedApp(app)|| threshold<=0 || (Float.isNaN(meters)||Float.isInfinite(meters)) || meters<0 || meters>threshold
       || (Double.isNaN(lon)||Double.isInfinite(lon))||(Double.isNaN(lat)||Double.isInfinite(lat))||(Double.isNaN(heading)||Double.isInfinite(heading))
       || Math.abs(lon)>180 || Math.abs(lat)>90 || heading<0 || heading>=360
@@ -66,7 +87,7 @@ public final class StockMapJunction {
     if(age<0||age>2500)return reject("snapshot-stale");
     long[] a=new long[f.length-1];for(int i=0;i<a.length;i++)a[i]=Long.parseLong(f[i+1]);
     float[] frame=CompoundJunction.draw(a,targetId,lon,lat,type,junction,hasExit,exit,meters,threshold,heading);
-    DIAGNOSTIC.set(CompoundJunction.reason);if(frame!=null){NODE.set(CompoundJunction.node);if(CompoundJunction.out!=null)OUT.set(CompoundJunction.out);}STREETS.set(CompoundJunction.streets);REFUSED.set(CompoundJunction.refused);if(CompoundJunction.ways!=null)ARMS.set(CompoundJunction.ways);return frame; // 1.7.0 (approval 46): the chosen arm is the way out (K7)
+    DIAGNOSTIC.set(CompoundJunction.reason);if(frame!=null){NODE.set(CompoundJunction.node);if(CompoundJunction.out!=null)OUT.set(CompoundJunction.out);}STREETS.set(CompoundJunction.streets);BEND.set(CompoundJunction.bend);REFUSED.set(CompoundJunction.refused);if(CompoundJunction.ways!=null)ARMS.set(CompoundJunction.ways);return frame; // 1.7.0 (approval 46): the chosen arm is the way out (K7)
    }catch(IllegalArgumentException error){return reject("malformed-compound-snapshot");}
   }
   if(junction!=0)return reject("rotary-physical-graph-unavailable");
@@ -155,12 +176,19 @@ public final class StockMapJunction {
     if(count<3||roads==0||best>(hasExit?30:60)||second-best<15||(!hasExit&&(left||right)&&!one(coarseChoices,best,second))){
      DIAGNOSTIC.set("no-unambiguous-turn-branch");if(!ways.isEmpty())ARMS.set(ways.toArray(new long[0][]));continue;
     }
+    String bendLine=null;
+    if((left||right)&&!ramp&&!keep&&forward){
+     double turned=angles.get(chosen),before=StockMapLookahead.bend(targetId,current[0],current[1],x,y,approach),bend=bend(before,turned,requested);
+     int bent=bend==0?0:bent(angles,bend,false);if(bent==0)bend=0;
+     else{roads=bent;selected=PhoneJunction.displayAngle(PhoneJunction.roadBit((int)Math.round(turned+bend)));}
+     bendLine=bendLine(bend,before,turned);
+    }
     float[] candidate={13,roads,(float)((selected+360)%360),meters,0,0,0,0,0};
     float[] mapExit=forward?MapRoadAttributes.exit(rows,current,selectedRoad,x,y,approach,selected,meters,threshold):null;
     if(mapExit!=null)candidate=mapExit;
     if(result!=null){OUT.remove();return reject("ambiguous-endpoints");} // Ambiguous endpoints must not draw a guessed junction.
     result=candidate;NODE.set(current[0]+":"+x+":"+y);OUT.set(new long[]{selectedRoad[0],selectedRoad[1],x,y});
-    if(mapExit==null){STREETS.set(streets(roads,selected,angles,chosen,requested));}
+    if(mapExit==null){BEND.set(bendLine);STREETS.set(streets(roads,selected,angles,chosen,requested));}
    }
    if(result!=null)DIAGNOSTIC.set("matched");
    return result;
