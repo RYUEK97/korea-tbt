@@ -51,7 +51,7 @@ static int T1=2;static double br(){return Math.toRadians(T1==14?30:T1==13?-30:90
   ck("88 A the two places' shapes differ in the map",ra!=rb&&da!=db,a+" | "+b);
   ck("88 A the second place's turn has its own shape from the start, the same as its own answer later",f.equals("near 13/"+rb+"/"+db)&&h.equals(f)&&r[0]==13&&r[1]==rb&&r[2]==db,f+" | "+h+" | "+s(r));
   System.out.println("-- 88 B the turn ahead gets a new number 300 m before it: the next turn's shape is read again and there at the turn");
-  KorTbt.end(MapT168.c);Thread.sleep(2200);world2(300);approach(30,1,300);ra=x("nroads");da=x("ndir");StringBuilder w=new StringBuilder();for(int m=300;m>=20;m-=20){frame(33,2,m,"가길",1,300,"나길");w.append(x("nroads")+"/"+x("ndir")+" ");}
+  KorTbt.end(MapT168.c);Thread.sleep(2200);world2(300);/* 1.1.2 (approval 341): to 100 m only, nearer than 60 m the turn counts as passed */for(int m=640;m>=100;m-=30)MapT173.frame(30,2,m,"가길",1,300,"나길");ra=x("nroads");da=x("ndir");StringBuilder w=new StringBuilder();for(int m=300;m>=20;m-=20){frame(33,2,m,"가길",1,300,"나길");w.append(x("nroads")+"/"+x("ndir")+" ");}
   r=frameE(36,1,5,5,300,"나길");r=frameE(36,1,10,290,300,"나길");ck("88 B shape "+ra+"/"+da+" again after the new number",r[0]==13&&r[1]==ra&&r[2]==da&&ra>0,w+"| "+s(r));
   System.out.println("-- 89 a right turn, 150 m on a keep left / right");
   q=scene("P:plain:into:150:ahead",2,3,"",0);ck("89 plain fork: its near picture 13 at once, no far arrow behind the turn, no underpass picture",firstNear(q,"near 13/")&&noFarBehind(q)&&none4x(q),q);

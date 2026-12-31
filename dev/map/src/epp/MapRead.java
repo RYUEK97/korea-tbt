@@ -102,7 +102,37 @@ final class MapRead {
 
     private MapRead() {}
 
-    static final class Ask {
+    /** 1.1.2 (approval 351): the reader looks a second time by itself at a node found once, so long after the first look (MapJunctionDisplay wants 350 ms) */
+    private static final long AGAIN_MS = 350L;
+
+    /** the question for that second look; null: none */
+    static Ask again(Ask a) {
+        if (a.again || !"confirming-node".equals(DISPLAY.state)) return null;
+        try {
+            Ask b = a.clone();
+            b.again = true;
+            return b;
+        } catch (CloneNotSupportedException e) {
+            return null;
+        }
+    }
+
+    /** the second look begins: the metres the car has gone on since the question are taken off */
+    static void begin(Ask b) {
+        long t = now();
+        b.meters = Math.max(1, b.meters - Math.max(0, kmh()) / 3.6f * Math.min(1000L, t - b.at) / 1000f);
+        b.at = t;
+    }
+
+    static final class Ask implements Cloneable {
+        /** the reader's own second look */
+        boolean again;
+
+        @Override
+        public Ask clone() throws CloneNotSupportedException {
+            return (Ask) super.clone();
+        }
+
         int id, type, junction, exit, limit;
         /** the app that asked, for the answer: DiPO (CarPlay) unless it names itself, as Android Auto's does */
         String to = DIPO;
@@ -426,7 +456,9 @@ final class MapRead {
     static boolean lookup(Ask a) throws Exception {
         try {
             // after a map lookup that went wrong in a way Java can see, go on with the phone's picture
-            answer(a, both(a));
+            float[] r = both(a);
+            // 1.1.2 (approval 351): Android Auto takes one answer to a question: it gets the one of the second look
+            if (r != null || DIPO.equals(a.to) || again(a) == null) answer(a, r);
             errorName = null;
             errors = 0;
             return true;
@@ -640,6 +672,8 @@ final class MapRead {
             if (!fresh) continue;
             long t = now();
             if (!lookup(a)) break;
+            Ask more = again(a);
+            long moreAt = now() + AGAIN_MS;
             int ms = (int) (now() - t);
             looksMs += ms;
             looksMost = Math.max(looksMost, ms);
@@ -669,6 +703,19 @@ final class MapRead {
                 ring(a);
             } catch (Throwable e) {
                 // for the record only: the lookups go on
+            }
+            if (more != null) {
+                synchronized (LOCK) {
+                    for (long w; ask == null && (w = moreAt - now()) > 0;) LOCK.wait(w);
+                    // a question that came meanwhile does as well, but not before its time
+                    for (long w; ask != null && ask.id == a.id && (w = moreAt - now()) > 0;) LOCK.wait(w);
+                    if (ask == null) {
+                        begin(more);
+                        ask = more;
+                        continue;
+                    }
+                }
+                if (ask.id == a.id) continue;
             }
             rest(a, t);
         }
@@ -750,6 +797,31 @@ final class MapRead {
         }
     }
 
+    /** from so far on: the near picture of a motorway comes up at 1050 m */
+    private static final int ROAD_M = 1300;
+
+    /** 1.1.2 (approval 337): {road type, link type} of the road into the turn when the package's map has a motorway there, else null */
+    private static int[] osmRoad(Ask a) {
+        if (osm == null) return null;
+        try {
+            double la, lo, he;
+            long at;
+            synchronized (LOCK) {
+                if (now() - posAt > POSITION_MS) return null;
+                la = lat;
+                lo = lon;
+                he = heading;
+                at = posAt;
+            }
+            double on = Math.max(0, kmh()) / 3600.0 * (a.at - at), k = Math.toRadians(he);
+            la += on * Math.cos(k) / 111320.0;
+            lo += on * Math.sin(k) / 111320.0 / Math.cos(Math.toRadians(la));
+            return osm.motorway(la, lo, he, a.meters) ? new int[] {0, 2} : null;
+        } catch (Throwable e) {
+            return null;
+        }
+    }
+
     /** a car whose own map is not known: the package's alone, nothing of the engine is touched */
     private static void osmOnly() throws InterruptedException {
         roadType = roadLink = -1;
@@ -763,7 +835,14 @@ final class MapRead {
             if (now() - a.at > REQUEST_MS) continue;
             long t = now();
             OsmFork.Fork f = osm(a, false, false);
-            if (f != null) {
+            int[] in = f != null || a.early || a.wait || a.junction != 0 || a.meters > ROAD_M || !GuideFork.grade(a.type) && a.type != ROAD_ONLY ? null : osmRoad(a);
+            if (in != null) {
+                // 1.1.2 (approval 337): no such fork, but the way to the turn is a motorway: its near picture comes up at 1050 m
+                tgtId = a.id;
+                tgtRoad = in[0];
+                tgtLink = in[1];
+                answer(a, null);
+            } else if (f != null) {
                 tgtId = a.id;
                 tgtRoad = f.type;
                 tgtLink = f.link;
@@ -791,7 +870,7 @@ final class MapRead {
      * 0.3.0 (approval 217): FAR_GAP_MS also once this lookup has found the junction confirmed before (of 123 turns with an answer none changed its
      * shape after the first one); not while the way onto a motorway at this turn waits for its second finding (enter()). What is read
      * ahead goes by its own AHEAD_GAP_MS: the next lookup comes as that is over, so as often as before. Another turn's question does not wait
-     * longer than GAP_MS. The places for the record go on meanwhile.
+     * (1.1.2, approval 352; GAP_MS until then). The places for the record go on meanwhile.
      */
     static long gap(Ask a, long since) {
         boolean open = "confirming-node".equals(DISPLAY.state) || DISPLAY.remembers(now());
@@ -805,7 +884,7 @@ final class MapRead {
     }
 
     private static void rest(Ask a, long since) throws InterruptedException {
-        long t = now(), g = gap(a, since), least = Math.max(t + 50L, since + GAP_MS), most = Math.max(t + 50L, since + g);
+        long t = now(), g = gap(a, since), least = t, most = Math.max(t + 50L, since + g);
         while (true) {
             synchronized (LOCK) {
                 t = now();
@@ -856,8 +935,11 @@ final class MapRead {
         if (a.id != onId) {
             beforeP = onP;
             beforeL = onL;
+            passed(a);
             onId = a.id;
         }
+        onM = a.meters;
+        onD = (int) road[3];
         onP = road[1];
         onL = road[2];
         if (a.early && onP == beforeP && onL == beforeL) return done(a, null, "still on the road before");
@@ -918,9 +1000,19 @@ final class MapRead {
             GuideFork.Road o = f == null ? null : GuideFork.out;
             int od = GuideFork.outDir;
             String why = GuideFork.why;
+            boolean plainCode = GuideFork.plainCode;
             String pn2 = GuideFork.node;
             double pm = GuideFork.nodeAt;
-            f = DISPLAY.apply(String.valueOf(a.id), pn2, f, now(), a.meters, a.limit, lo, la);
+            // 1.1.2 (approval 345): a fork found while the car is, for the map, still on the old road counts for nothing either (approval 341 does so for plain junctions)
+            if (f != null && old(a, road)) {
+                note(a.id, "old road turn " + a.id + " ", "over fork " + (int) f[0] + " dir " + f[2]);
+                f = null;
+                o = null;
+                way = null;
+            }
+            // 1.1.2 (approval 350): a coded fork on the straight way goes out with its first look, as a plain junction does (approval 329)
+            f = DISPLAY.apply(String.valueOf(a.id), pn2, f, now(), a.meters, a.limit, lo, la, false, f != null && plainCode && !a.early && a.meters <= GuideFork.FAR_CODE
+                    && pm >= 0 && Math.abs(pm - a.meters) <= Math.max(8, a.meters * 0.05) && !old(a, road));
             point(a, pn2, pm);
             if (f != null && o != null && stable()) {
                 out(a, o, od);
@@ -958,6 +1050,7 @@ final class MapRead {
                 return v;
             }
         };
+        StockMapLookahead.side = a.type == 1 || a.type == 20 || a.type == 47 ? -1 : a.type == 2 || a.type == 21 || a.type == 48 ? 1 : 0;
         long[] g = StockMapLookahead.find(geometry(road), (int) road[3], lo, la, a.meters, a.id, kind, reader);
         String why = StockMapLookahead.lastReason + StockMapLookahead.unread + StockMapLookahead.bend;
         // 1.0.99 (approval 299): the walk could not read on: its junction is confirmed as a provisional one (MapJunctionDisplay)
@@ -1006,8 +1099,14 @@ final class MapRead {
                 why += " / no exit by the code";
             }
         }
+        // 1.1.2 (approval 341): not before the car is on the road the turn before was left by
+        if (f != null && f[0] == 13 && old(a, road)) {
+            note(a.id, "old road turn " + a.id + " ", "over streets " + (int) f[1] + " dir " + f[2]);
+            f = null;
+            why += " / still on the old road";
+        }
         f = DISPLAY.apply(String.valueOf(a.id), StockMapJunction.node(), f, now(), a.meters, a.limit, lo, la, cut,
-                f != null && f[0] == 13 && a.junction == 0 && !a.early && gm >= 0 && Math.abs(gm - a.meters) <= QUICK_M); // 1.1.1 (approval 329)
+                f != null && f[0] == 13 && a.junction == 0 && !a.early && gm >= 0 && Math.abs(gm - a.meters) <= Math.min(QUICK_M, Math.max(8, a.meters * 0.08))); // 1.1.1 (approval 329), 8 % since 1.1.2 (approval 341)
         point(a, StockMapJunction.node(), gm);
         if (places() && f != null && f[0] == 13 && enters(a.type) && DISPLAY.node() != null && !"confirming-node".equals(DISPLAY.state))
             TurnCheck.shown(a.id, a.route, a.place, a.reroutes, DISPLAY.node(), Math.round(f[2] / 7.5f), now());
@@ -1164,6 +1263,68 @@ final class MapRead {
     private static boolean outPlain;
     private static long outAt = -100000L;
 
+    /**
+     * 1.1.2 (approvals 341, 345): the turn before was passed (its last metres PASSED_M at most, this one's more): while the car is, for the map, still on
+     * the road before that turn or on one straight on over it (not the way it was left by), a junction or fork found counts for nothing. OLD_MS at most
+     */
+    private static final long OLD_MS = 8000L;
+    private static final int PASSED_M = 60;
+    private static float onM = -1;
+    private static int onD;
+    private static long oldAt;
+    private static int oldId, oldRoute, oldRe;
+    private static java.util.HashSet<String> oldRoads;
+
+    private static void passed(Ask a) {
+        boolean way = onId == 0 || a.route == oldRoute && a.reroutes == oldRe;
+        oldRoute = a.route;
+        oldRe = a.reroutes;
+        oldId = 0;
+        if (!way || onId == 0 || onM < 0 || onM > PASSED_M || a.meters <= onM + 20 && !a.known) return;
+        oldId = a.id;
+        oldAt = now();
+        oldRoads = new java.util.HashSet<String>();
+        if (outId == onId && outRoad != null) {
+            // straight on over that junction too: the map's place often goes on there a little before it comes over to the way taken
+            String out = outRoad.parcel + ":" + outRoad.link;
+            GuideFork.Road b = GuideFork.roadOf(reader(), beforeP, beforeL, onD, now());
+            if (b != null) oldRoads = after(b, onD, out);
+            oldRoads.removeAll(after(outRoad, outDir, ""));
+        }
+        oldRoads.add(beforeP + ":" + beforeL + ":" + onD);
+    }
+
+    /** the road and those that follow it, up to 300 m on, 16 at most */
+    private static java.util.HashSet<String> after(GuideFork.Road r, int dir, String not) {
+        java.util.HashSet<String> all = new java.util.HashSet<String>();
+        java.util.ArrayList<Object[]> open = new java.util.ArrayList<Object[]>();
+        open.add(new Object[] {r, dir, -r.length}); // counted from its end
+        all.add(r.parcel + ":" + r.link + ":" + dir); // the way too: after a U-turn the car is on the same road
+        for (int i = 0; i < open.size() && i < 16; i++) {
+            GuideFork.Road q = (GuideFork.Road) open.get(i)[0];
+            int d = (Integer) open.get(i)[1];
+            double m = (Double) open.get(i)[2] + q.length;
+            if (m > 300) continue;
+            // the end the car comes to: where the road read the other way begins
+            long[] e = GuideFork.endOf(q, d);
+            for (long[] o : q.outs) {
+                if (o[0] == q.parcel && o[1] == q.link || not.equals(o[0] + ":" + o[1])) continue;
+                GuideFork.Road n = GuideFork.at(reader(), o[0], o[1], e[0], e[1], now());
+                if (n != null && all.add(n.parcel + ":" + n.link + ":" + GuideFork.atDir)) open.add(new Object[] {n, GuideFork.atDir, m});
+            }
+        }
+        return all;
+    }
+
+    private static boolean old(Ask a, long[] road) {
+        if (oldId == 0 || oldId != a.id) return false;
+        if (now() - oldAt > OLD_MS || !oldRoads.contains(road[1] + ":" + road[2] + ":" + road[3])) {
+            oldId = 0;
+            return false;
+        }
+        return true;
+    }
+
     private static void out(Ask a, GuideFork.Road r, int dir) {
         outPlain = false;
         outId = a.id;
@@ -1298,7 +1459,7 @@ final class MapRead {
                 }
                 long[] into = f != null && GuideFork.intoHow == 2 ? kindOk(GuideFork.intoParcel, GuideFork.intoLink) : null;
                 // 1.7.0 (approval 45): the walk ahead as far as the next turn may be (FAR_CODE_MAX beyond 1200 m)
-                f = AHEAD.apply(String.valueOf(a.nid), GuideFork.node, f, now(), a.meters + a.nm, (a.nm > 1200 ? GuideFork.FAR_CODE_MAX : 1300) + NEXT_NEAR, lo, la);
+                f = AHEAD.apply(String.valueOf(a.nid), GuideFork.node, f, now(), a.meters + a.nm, (a.nm > 1200 ? GuideFork.FAR_CODE_MAX : 1300) + NEXT_NEAR, lo, la, false, a.nm <= 1200);
                 if (f != null) {
                     preNear = (int) f[0];
                     preDir = Math.round(f[2] / 7.5f);
@@ -1401,6 +1562,7 @@ final class MapRead {
                 return v;
             }
         };
+        StockMapLookahead.side = a.ntype == 1 || a.ntype == 20 || a.ntype == 47 ? -1 : a.ntype == 2 || a.ntype == 21 || a.ntype == 48 ? 1 : 0;
         long[] g = StockMapLookahead.findFrom(reader.read(outRoad.parcel, outRoad.link, outDir), outDir, a.nm, a.nid, 0, reader);
         String why = StockMapLookahead.lastReason + StockMapLookahead.unread + StockMapLookahead.bend;
         // 1.0.99 (approval 299): a junction of a walk that could not read on is not one of the two that make the answer
@@ -1433,7 +1595,8 @@ final class MapRead {
             shKey = k;
             shSeen = f == null || cut ? 0 : 1;
         }
-        if (shSeen >= 2) {
+        // 1.1.2 (approval 353): read once is enough (54 of 54 shapes in the records were the same the second time)
+        if (shSeen >= 1) {
             shDone = true;
             shRoads = roads;
             shDir = dir;

@@ -3,6 +3,8 @@ package epp;import java.util.*;
  *  same one is found again; another fork begins anew, as does another turn. Real time, MapT168's helpers: the phone's distance is given
  *  beside the car's real one, so a lookup misses when the two are more than the tolerance apart (15 % of the phone's distance, 45 to 100 m;
  *  a miss here: 70 m less at about 420 m). The phone's distance never rises by more than 40 m (that alone would begin anew).
+ *  1.1.2 (approval 350): a coded fork on the straight way is shown with its first find already; the second still confirms it, and while it is
+ *  missed the picture stays (5 s at most).
  *  Each line: what every update's lookup gave (F the map's picture, c being confirmed, - nothing) and the far picture shown. */
 public class MapT177{static int bad;
  static void ck(String what,boolean ok,String got){System.out.println((ok?"  ok   ":"  WRONG ")+what+"  ["+got+"]");if(!ok)bad++;}
@@ -24,21 +26,24 @@ public class MapT177{static int bad;
  /** the car comes on 10 m an update from 500 m; off[i]: what the phone's distance is less than the real one at update i (70: a miss, 40: found) */
  static String run(int k,int[] off,int n)throws Exception{StringBuilder s=new StringBuilder();for(int i=0;i<n;i++){int real=500-10*i;s.append(frame(k,real,real-(i<off.length?off[i]:0))).append(' ');}return s.toString().trim();}
  static int first(String s){String[] t=s.split(" ");for(int i=0;i<t.length;i++)if(t[i].startsWith("F"))return i;return -1;}
+ /** the second time the lookup gives the picture; whether the display never goes back to the phone's arrow */
+ static int second(String s){String[] t=s.split(" ");for(int i=first(s)+1;i<t.length;i++)if(t[i].startsWith("F"))return i;return -1;}
+ static boolean stays(String s){return s.indexOf("/71",s.indexOf("/91"))<0;}
  public static void main(String[] z)throws Exception{MapRead.places=Boolean.TRUE;MapRead.Guard g=MapRead.Guard.open(Sim.c);g.begin();g.active();Sim.set("guard",g);Sim.set("ctx",MapT168.c);Sim.set("started",true);KorTbt.heading(0);MapT168.gap=Long.getLong("gap",420);
   System.out.println("code from "+KorTbt.class.getProtectionDomain().getCodeSource().getLocation().getPath());String s;
-  System.out.println("-- R0 found in every lookup: confirmed at the second, as before");
-  shape(false);s=run(10,new int[0],8);ck("R0 the picture from the second lookup",first(s)==1&&s.contains("F"),s);
+  System.out.println("-- R0 found in every lookup: shown from the first");
+  shape(false);s=run(10,new int[0],8);ck("R0 the picture from the first lookup, and it stays",first(s)==0&&stays(s),s);
   MapT168.rest();System.out.println("-- R1 found, not found, found (until 1.7.6: the picture one lookup later, at the fourth)");
-  shape(false);s=run(20,new int[]{0,70,40,40,40,40,40,40},8);ck("R1 the picture at the third lookup, the second find",first(s)==2,s);
+  shape(false);s=run(20,new int[]{0,70,40,40,40,40,40,40},8);ck("R1 the picture at the first find, confirmed at the second",first(s)==0&&second(s)==2&&stays(s),s);
   MapT168.rest();System.out.println("-- R2 found, three misses (1.3 s), found");
-  shape(false);s=run(30,new int[]{0,70,70,70,40,40,40,40,40},9);ck("R2 the picture at the second find",first(s)==4,s);
+  shape(false);s=run(30,new int[]{0,70,70,70,40,40,40,40,40},9);ck("R2 the picture at the first find, confirmed at the second",first(s)==0&&second(s)==4&&stays(s),s);
   MapT168.rest();System.out.println("-- R3 found, nine misses (3.8 s, longer than it is remembered), found, found");
-  shape(false);s=run(40,new int[]{0,70,70,70,70,70,70,70,70,70,40,40,40,40},14);ck("R3 forgotten: confirmed anew, the picture at the third find",first(s)==11,s);
+  shape(false);s=run(40,new int[]{0,70,70,70,70,70,70,70,70,70,40,40,40,40},14);ck("R3 forgotten: confirmed anew at the third find, the picture stays",first(s)==0&&second(s)==11&&stays(s),s);
   MapT168.rest();System.out.println("-- R4 found, a miss, then the same place under another turn's number: nothing carried over");
   shape(false);s=frame(50,500,500)+" "+frame(50,490,420)+" "+frame(51,480,440)+" "+frame(51,470,430);ck("R4 the new number is confirmed by its own two finds",s.split(" ")[2].startsWith("c")&&s.split(" ")[3].startsWith("F"),s);
   MapT168.rest();System.out.println("-- R5 two forks 38 m apart, the phone's distance at the one, then at the other, in turn (the car stands 370 m before the first)");
-  shape(true);StringBuilder b=new StringBuilder();for(int i=0;i<10;i++)b.append(frame(60,370,i%2==0?370:408)).append(' ');s=b.toString().trim();
-  ck("R5 never a picture: neither fork is found twice with nothing else between (two forks in turn with a miss between them: tests/unit/M177, the phone's distance cannot do that here)",first(s)<0&&!s.contains("/91"),s);
+  shape(true);StringBuilder b=new StringBuilder();for(int i=0;i<16;i++)b.append(frame(60,370,i%2==0?370:408)).append(' ');s=b.toString().trim();
+  ck("R5 the first find's picture, 5 s at most, then the phone's: neither fork is found twice with nothing else between (two forks in turn with a miss between them: tests/unit/M177, the phone's distance cannot do that here)",first(s)==0&&second(s)<0&&s.lastIndexOf("/91")<s.indexOf("/71",7)&&s.indexOf("/71",7)<=13*5+4,s);
   s=frame(60,370,370)+" "+frame(60,370,370);ck("R5 then the first fork twice in a row: confirmed as before",s.contains("F"),s);
   // approval 100: the record's lines of the turn's point (the map's place here is 37 N 127 E, made up)
   MapT168.rest();System.out.println("-- P1 the record of R1's four lookups (approval 100)");

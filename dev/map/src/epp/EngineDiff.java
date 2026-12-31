@@ -54,6 +54,7 @@ final class EngineDiff {
         List<String> l = read(kept, head);
         if (l != null) return l;
         l = compare(path, EngineList.K7);
+        l.addAll(places(path, EngineList.K7));
         File t = new File(kept.getPath() + ".new");
         FileOutputStream o = new FileOutputStream(t);
         try {
@@ -115,11 +116,33 @@ final class EngineDiff {
         return l;
     }
 
+    /** 1.1.2 (approval 338), for the record: the exported functions that begin with CEntityLink's Spawn, and where each of k7's lies in this engine (numbers and names, no code) */
+    static final String SPAWN = "_ZN11CEntityLink5Spawn";
+
+    static List<String> places(String path, String[] k7) throws IOException {
+        List<String> l = new ArrayList<String>();
+        Engine e = new Engine(path);
+        try {
+            List<String> n = e.names(SPAWN);
+            l.add("names like CEntityLink::Spawn " + n.size());
+            for (String s : n) l.add(s);
+            for (String k : k7) {
+                String s = k.substring(0, k.indexOf(' '));
+                if (e.of(s) != null) l.add(s + " at " + Integer.toHexString(e.place));
+            }
+        } finally {
+            e.close();
+        }
+        return l;
+    }
+
     /** a 32-bit ARM library's exported functions, by the tables the car's own loader uses */
     static final class Engine {
         private final RandomAccessFile f;
         private final int[][] load;
-        private int hash = -1, names = -1, symbols = -1;
+        private int hash = -1, names = -1, symbols = -1, namesSize;
+        /** where the function last found by of() lies */
+        int place;
 
         Engine(String path) throws IOException {
             f = new RandomAccessFile(path, "r");
@@ -146,6 +169,7 @@ final class EngineDiff {
                     if (d.getInt(i) == 4) hash = off(d.getInt(i + 4));
                     if (d.getInt(i) == 5) names = off(d.getInt(i + 4));
                     if (d.getInt(i) == 6) symbols = off(d.getInt(i + 4));
+                    if (d.getInt(i) == 10) namesSize = d.getInt(i + 4);
                 }
                 if (hash < 0 || names < 0 || symbols < 0) throw new IOException("no names");
                 ok = true;
@@ -170,6 +194,36 @@ final class EngineDiff {
             throw new IOException("address");
         }
 
+        /** "name size N at PLACE" of each function here whose name begins so, 32 at most; the name table is read a piece at a time */
+        List<String> names(String begin) throws IOException {
+            List<String> l = new ArrayList<String>();
+            java.util.HashSet<Integer> at = new java.util.HashSet<Integer>();
+            byte[] want = ("\0" + begin).getBytes("US-ASCII");
+            final int piece = 65536;
+            for (long from = 0; from < (namesSize & 0xffffffffL); from += piece) {
+                int n = (int) Math.min(piece + want.length - 1, namesSize - from);
+                byte[] b = at(names + from, n).array();
+                next: for (int i = 0; i + want.length <= n; i++) {
+                    for (int k = 0; k < want.length; k++) if (b[i + k] != want[k]) continue next;
+                    at.add((int) from + i + 1);
+                }
+            }
+            if (at.isEmpty()) return l;
+            int count = at(hash, 8).getInt(4);
+            for (int from = 0; from < count && l.size() < 32; from += 4096) {
+                int n = Math.min(4096, count - from);
+                ByteBuffer t = at(symbols + 16L * from, 16 * n);
+                for (int i = 0; i < n && l.size() < 32; i++) {
+                    if (t.getShort(16 * i + 14) == 0 || (t.get(16 * i + 12) & 15) != 2 || !at.contains(t.getInt(16 * i))) continue;
+                    ByteBuffer s = at(names + (long) t.getInt(16 * i), (int) Math.min(256, namesSize - (long) t.getInt(16 * i)));
+                    int e = 0;
+                    while (e < s.capacity() && s.get(e) != 0) e++;
+                    l.add(new String(s.array(), 0, e, "US-ASCII") + " size " + t.getInt(16 * i + 8) + " at " + Integer.toHexString(t.getInt(16 * i + 4)));
+                }
+            }
+            return l;
+        }
+
         /** {name, size, place in a word, code, constants}; null: not there */
         String[] of(String name) throws IOException {
             int h = 0;
@@ -190,6 +244,7 @@ final class EngineDiff {
                 f.readFully(b);
                 if (b[name.length()] != 0 || !new String(b, 0, name.length(), "US-ASCII").equals(name)) continue;
                 int at = y.getInt(4), size = y.getInt(8);
+                place = at;
                 if ((at & 1) == 0) return new String[] {name, String.valueOf(size), "arm", "-", "-"};
                 if (size <= 0 || size > 65536) throw new IOException("size");
                 at &= ~1;

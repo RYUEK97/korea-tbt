@@ -53,7 +53,7 @@ public class WorkT{static int bad;static final List<Object[]> E=Collections.sync
   // a right turn: the first lookup finds the node, the second confirms it
   List<Object[]> r=ask(3,2,300,7000);List<Long> g=gaps(r);
   ck("helper loaded once, before the first lookup",MapLib.loads==1&&E.get(0)[0].equals("load"),MapLib.loads+" "+E.get(0)[0]);
-  ck("two lookups 600 ms apart until the junction is confirmed, then 1500 ms",g.size()>=4&&all(g.subList(0,1),0,590,800)&&all(g,1,1490,1700),g);
+  ck("the second lookup 350 ms after the first (1.1.2, approval 351), then 1500 ms",g.size()>=4&&all(g.subList(0,1),0,345,560)&&all(g,1,1490,1700),g);
   int first=-1,k=0;boolean order=true;String last="answer";for(Object[] e:r){if(e[0].equals("answer")){order&=last.equals("query");k++;if(first<0&&(Integer)e[3]==13)first=k;last="answer";}else if(e[0].equals("query"))last="query";}
   ck("each lookup ends with one answer, the junction from the first on (approval 329)",order&&first==1,"answers "+k+", first with it "+first);
   // another turn's question comes: not the long wait

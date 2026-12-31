@@ -6,7 +6,7 @@ package epp;
  */
 final class EngineList {
     /** goes up with every change here or in EngineDiff.check: what a car has kept is worked out anew */
-    static final int VERSION = 1;
+    static final int VERSION = 2;
     static final String[] K7 = {
         "_ZN11CEntityLink10GetGuideIdEb 20 0 edd078e9 0",
         "_ZN11CEntityLink10InitializeEyyt 344 0 58990dce f154c645",

@@ -32,7 +32,7 @@ public class MapT173{static int bad;static long gap=420;
   System.out.println("-- A right turn, 300 m on a left turn at a crossroads");
   world(300);catchLog();w=approach(10,1,300);log=logged();
   ck("A the answers carry the next turn's junction: 13, side streets, to the left (36)",x("ntype")==13&&x("nroads")>0&&x("ndir")==36&&x("nfar")==0,w);
-  ck("A read twice, taken, then no more readings (one line each, with the time)",count(log,"-> shape 13 streets")==2&&count(log," taken took ")==1&&log.contains("ms turn"),""+count(log,"-> shape 13 streets")+" lines, taken "+count(log," taken took "));
+  ck("A read once (1.1.2, approval 353; twice until 1.1.1), taken, then no more readings (one line each, with the time)",count(log,"-> shape 13 streets")==1&&count(log," taken took ")==1&&log.contains("ms turn"),""+count(log,"-> shape 13 streets")+" lines, taken "+count(log," taken took "));
   ck("A the CarPlay side has it for the next turn",log.contains("EPP-TBT next turn 1+300: shape ahead 13 streets "+x("nroads")+" dir 36"),"");
   int roads=x("nroads");
   catchLog();r=frameE(13,1,5,40,300,"나길");ck("A the left turn comes up with the old 40 m: its near picture with the map's shape at once (1.7.8, approval 103)",r[0]==13&&r[1]==roads&&r[2]==36&&r[3]>0,s(r));
@@ -60,9 +60,11 @@ public class MapT173{static int bad;static long gap=420;
   ck("D given up after 8 lookups, no more after that",count(log," given up took ")==1&&count(log," taken took ")==0,"given up "+count(log," given up took ")+(log.contains("no shape")?" | "+log.substring(log.indexOf("-> no shape"),Math.min(log.length(),log.indexOf("-> no shape")+80)).replace("\n"," "):""));
   r=frameE(43,1,5,40,291,"나길");r=frameE(43,1,10,281,291,"나길");ck("D the turn comes up with the phone's plain shape, as until 1.7.2.2",r[0]==13&&r[3]>0&&!log.contains("shape ahead 13"),s(r));
 
-  MapT168.rest();System.out.println("-- E the next turn is a right turn 250 m on, two ways to the right at its junction: none");
+  MapT168.rest();System.out.println("-- E the next turn is a right turn 250 m on, two ways to the right at its junction, 90 and 70 degrees: the nearest to the right angle (1.1.2, approval 343)");
   world(250);MapLib.node("RS2",350,-280);MapLib.road("R","RS2");catchLog();w=approach(50,2,250);log=logged();
-  ck("E two ways to the turn's side: no shape",x("ntype")==0&&count(log," taken took ")==0,w);
+  ck("E two ways to the turn's side, 20 degrees apart: the one at 90",x("ntype")==13&&x("ndir")==12&&x("nroads")>0&&count(log," taken took ")==1,w);
+  MapT168.rest();world(250);MapLib.node("RS2",300,-284);MapLib.road("R","RS2");catchLog();w=approach(55,2,250);log=logged();
+  ck("E two ways to the turn's side, 10 degrees apart: no shape",x("ntype")==0&&count(log," taken took ")==0,w);
 
   MapT168.rest();System.out.println("-- F the turn ahead is itself the way onto a motorway (161), a plain left turn 300 m after it");
   e=world(300);{MapLib.L in=MapLib.R.get(0);MapLib.ncode(in,e,3,13);}

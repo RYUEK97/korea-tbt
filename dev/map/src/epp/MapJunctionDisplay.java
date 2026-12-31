@@ -43,7 +43,7 @@ final class MapJunctionDisplay {
   return apply(turnToken,candidateNode,candidate,now,distance,threshold,longitude,latitude,partial,false);
  }
  /**
-  * 1.1.1 (approval 329) quick: a plain junction, read whole, whose distance by the map is the phone's: its shape is given out with the first lookup
+  * 1.1.1 (approval 329) quick: a plain junction (1.1.2, approvals 350, 353: a coded fork too, and what is read ahead of the next turn), read whole, whose distance by the map is the phone's: its shape is given out with the first lookup
   * that finds it, while the state is still confirming-node (nothing else goes by it before the second). Until 1.1.0 it waited for the second lookup, 0.7
   * to 1 s; of 125 such first answers in the drive records 124 were the one confirmed. Only the turn's first node: another one waits as before, so
   * that two nodes in turn do not make the picture change to and fro.
