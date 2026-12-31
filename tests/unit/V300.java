@@ -44,5 +44,5 @@ public class V300{static int bad;static long t=9000000;static List<String> ev=ne
   for(boolean on:new boolean[]{true,true,false,false,true,false})KorTbt.guiding(on);T.log=l;System.setOut(o);ck("guidance",w.toString("UTF-8").replace("\n"," ").trim(),"EPP-TBT guidance 1 EPP-TBT guidance 0 EPP-TBT guidance 1 EPP-TBT guidance 0");
   System.out.println("-- 216, 219: with the question only while the recorder is on");
   fresh();up(3,2,300,"","가길");ck("on",ask.getStringExtra("name")+" "+ask.getIntExtra("place",0)+" "+(ask.getIntExtra("route",0)>0),"가길 3 true");
-  KorTbt.places=Boolean.FALSE;up(3,2,280,"","가길");ck("off",ask.getStringExtra("name")+" "+ask.getIntExtra("place",0)+" "+ask.getIntExtra("route",0),"null 0 0");
+  KorTbt.places=Boolean.FALSE;up(3,2,280,"","가길");ck("off (1.1.3, approval 347: the route goes along all the same, MapRead.passed() goes by it)",ask.getStringExtra("name")+" "+ask.getIntExtra("place",0)+" "+(ask.getIntExtra("route",0)>0),"null 0 true");
   System.out.println(bad==0?"V300 ok":"V300 PROBLEMS "+bad);System.exit(bad==0?0:1);}}
