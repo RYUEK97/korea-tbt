@@ -513,6 +513,12 @@ public final class KorTbt {
     // the junction ahead from the car's own map (epp/MapRead in the navigation app): the question, the last answer
     public static final String ASK = "epp.tbt.MAP", ANSWER = "epp.tbt.MAPR";
     private static final long ANSWER_MS = 5000L;
+    /**
+     * 1.1.3 (approval 346) an underpass's or overpass's picture read ahead of the turn stands so long for the map's own answer: the map keeps silent for up to 8 s
+     * after a turn while its place is still on the old road (MapRead.OLD_MS), and one lookup more. aheadId: the turn it stands for, until its own answer
+     */
+    private static final long AHEAD_MS = 9000L;
+    private static int aheadId;
     private static boolean listening;
     private static int askId, askType, askJunction, askExit, askM, askLimit;
     /** 1.6.4 (A2): the turn first asked about as askSince, at askSinceAt: the picture by the lanes waits ANSWER_MS for the map's answer */
@@ -590,11 +596,13 @@ public final class KorTbt {
             i.putExtra("stepage", (int) Math.max(0, Math.min(600000L, t - askStepAt)));
             i.putExtra("step", askStep);
             i.putExtra("chain", askChain);
-            // 0.3.0 (approvals 216, 219), for the drive record alone: which route and where in its list, and the phone's name of the road taken
+            // 1.1.3 (approval 347) not for the record alone: MapRead.passed() goes by the route, and by the phone's metres between the turns, too
+            i.putExtra("route", routeNo + 1);
+            i.putExtra("reroutes", reroutes);
+            i.putExtra("btw", Math.max(0, betweenM));
+            // 0.3.0 (approvals 216, 219), for the drive record alone: where in the route's list, and the phone's name of the road taken
             if (places()) {
-                i.putExtra("route", routeNo + 1);
                 i.putExtra("place", jKey);
-                i.putExtra("reroutes", reroutes);
                 if (askType != ROAD_ONLY && jRoad.length() > 0) i.putExtra("name", jRoad);
                 // 1.1.1 (approval 328): a roundabout ahead (6: Kakao Navi's, without its way out; 28 to 46: Naver Map's), and the phone's next two
                 // turns: the map tries to tell its way out, for the drive record alone (epp/MapRead.ring); no answer comes back
@@ -696,6 +704,7 @@ public final class KorTbt {
         if (tgtId == from) tgtId = to;
         if (entId == from) entId = to;
         if (gaId == from) gaId = to; // 1.7.0 (approval 44)
+        if (aheadId == from) aheadId = to;
         if (!had) return;
         carried = to;
         carriedFrom = from;
@@ -725,6 +734,7 @@ public final class KorTbt {
                     + ", same " + (type == NEAR_TURN && roads == mapRoads && dir == mapDir ? 1 : 0) + " after " + (now - preAt) + " ms");
             preHold = 0;
         }
+        aheadId = 0;
         mapId = current(id);
         mapType = type;
         mapRoads = roads;
@@ -1120,7 +1130,7 @@ public final class KorTbt {
      * for 11 s, the arrow 225 degrees was the phone's plain 270 meanwhile). Anything else runs out as before.
      */
     private static int[] fromMap(int id, int type, int junction, long now) {
-        if (id == 0 || id != mapId || now - mapAt > ANSWER_MS && mapType != NEAR_TURN && !(mapCarry && id == carried)) return null;
+        if (id == 0 || id != mapId || now - mapAt > (aheadId == id ? AHEAD_MS : ANSWER_MS) && mapType != NEAR_TURN && !(mapCarry && id == carried)) return null;
         boolean grade = gradePic(mapType);
         // straight on and "keep": the phone's picture stays unless there is an underpass or overpass
         boolean ramp = mapType == 17 || mapType == 18;
@@ -1562,7 +1572,7 @@ public final class KorTbt {
         KorWay.end();
         angle = -1;
         bar = tg = busy = routeState = askId = mapId = tgtId = 0;
-        entId = pId = paId = tId = taId = gaId = preHold = 0;
+        entId = pId = paId = tId = taId = gaId = preHold = aheadId = 0;
         paKey = paOf = -1;
         paKept = false;
         key = last = putKey = tollKey = -1;
@@ -2527,6 +2537,7 @@ public final class KorTbt {
                             preAt = now;
                         }
                         // 1.7.0 (approval 44): an underpass's or overpass's far picture stands until the map's own answer or the turn's end
+                        aheadId = gradePic(paNear) ? askId : 0;
                         if (gradePic(paNear) && paFar != 0) {
                             gaId = askId;
                             gaFar = paFar;

@@ -16,6 +16,8 @@ final class MapJunctionDisplay {
  boolean over;
  /** the node being confirmed or held, or null */
  String node(){return node;}
+ /** 1.1.3 (approval 347): the node confirmed for this turn, or null */
+ String confirmed(String turn){return accepted!=null&&turn.equals(token)?node:null;}
  /** a node seen, not yet confirmed, and still remembered at this time */
  boolean remembers(long now){return accepted==null&&node!=null&&now>=candidateSeen&&now-candidateSeen<=REMEMBER_MS;}
  private float lastDistance,minDistance;

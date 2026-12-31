@@ -145,6 +145,8 @@ final class MapRead {
         /** 0.3.0 (approval 216): which of the phone's routes, and the turn's place in its list, for TurnCheck alone; 0 not known.
          *  0.3.4 (approval 231): how often the phone has found another way (KorTbt.reroutes) */
         int route, place, reroutes;
+        /** 1.1.3 (approval 347) the phone's metres between the turn before and this one, 0 not told, -1 not sent (Android Auto) */
+        int between = -1;
         /** 1.8.2 (approval 121): asked for the car's speed and road only, by the last metres of the turn before (KorTbt.waitAsk) */
         boolean wait;
         float meters;
@@ -260,6 +262,7 @@ final class MapRead {
         a.route = i.getIntExtra("route", 0);
         a.place = i.getIntExtra("place", 0);
         a.reroutes = i.getIntExtra("reroutes", 0);
+        a.between = i.getIntExtra("btw", -1);
         a.ring = i.getIntExtra("ring", 0);
         a.rtype1 = i.getIntExtra("rtype1", 0);
         a.rm1 = i.getIntExtra("rm1", 0);
@@ -932,16 +935,21 @@ final class MapRead {
         roadLink = kindLink;
         // 1.7.5 (approval 89): asked early (epp/KorTbt, by the distance between the turns): not while the car is, for the map, still on the
         // road the turn before was asked on (the lookup would find the fork just passed)
-        if (a.id != onId) {
-            beforeP = onP;
-            beforeL = onL;
-            passed(a);
-            onId = a.id;
+        // 1.1.3 (approval 347) not by a question asked while the old turn's last metres stand in: the phone gives the new number beside them for up to a second, and passed()
+        // took their distance for the new turn's own (341 stayed off at almost every turn on CarPlay)
+        if (!a.wait) {
+            if (a.id != onId) {
+                beforeP = onP;
+                beforeL = onL;
+                passed(a);
+                onId = a.id;
+            }
+            onM = a.meters;
+            onBetween = a.between;
+            onD = (int) road[3];
+            onP = road[1];
+            onL = road[2];
         }
-        onM = a.meters;
-        onD = (int) road[3];
-        onP = road[1];
-        onL = road[2];
         if (a.early && onP == beforeP && onL == beforeL) return done(a, null, "still on the road before");
         if (a.type == ROAD_ONLY) {
             // 1.8.2 (approval 121): the metres are the turn before's: the road they lead to is not the one into this turn, and into()
@@ -1004,7 +1012,7 @@ final class MapRead {
             String pn2 = GuideFork.node;
             double pm = GuideFork.nodeAt;
             // 1.1.2 (approval 345): a fork found while the car is, for the map, still on the old road counts for nothing either (approval 341 does so for plain junctions)
-            if (f != null && old(a, road)) {
+            if (f != null && (old(a, road) || oldNode(a, pn2, pm))) {
                 note(a.id, "old road turn " + a.id + " ", "over fork " + (int) f[0] + " dir " + f[2]);
                 f = null;
                 o = null;
@@ -1100,7 +1108,7 @@ final class MapRead {
             }
         }
         // 1.1.2 (approval 341): not before the car is on the road the turn before was left by
-        if (f != null && f[0] == 13 && old(a, road)) {
+        if (f != null && f[0] == 13 && (old(a, road) || oldNode(a, StockMapJunction.node(), gm))) {
             note(a.id, "old road turn " + a.id + " ", "over streets " + (int) f[1] + " dir " + f[2]);
             f = null;
             why += " / still on the old road";
@@ -1272,7 +1280,8 @@ final class MapRead {
     private static float onM = -1;
     private static int onD;
     private static long oldAt;
-    private static int oldId, oldRoute, oldRe;
+    private static int oldId, oldRoute, oldRe, oldNodeId, onBetween = -1;
+    private static String oldNode;
     private static java.util.HashSet<String> oldRoads;
 
     private static void passed(Ask a) {
@@ -1280,9 +1289,15 @@ final class MapRead {
         oldRoute = a.route;
         oldRe = a.reroutes;
         oldId = 0;
-        if (!way || onId == 0 || onM < 0 || onM > PASSED_M || a.meters <= onM + 20 && !a.known) return;
-        oldId = a.id;
+        oldNode = null;
+        if (!way || onId == 0 || onM < 0 || onM > PASSED_M) return;
+        // 1.1.3 (approval 347) the junction confirmed for the turn just passed is not this turn's, however close the two are: the phone often goes over to the next turn
+        // while the car is still before the old one. The same turn under a new number has the same metres from the turn before it: not then
+        oldNode = a.between == 0 || a.between > 0 && a.between == onBetween ? null : DISPLAY.confirmed(String.valueOf(onId));
+        oldNodeId = a.id;
         oldAt = now();
+        if (a.meters <= onM + 20 && !a.known) return;
+        oldId = a.id;
         oldRoads = new java.util.HashSet<String>();
         if (outId == onId && outRoad != null) {
             // straight on over that junction too: the map's place often goes on there a little before it comes over to the way taken
@@ -1290,6 +1305,8 @@ final class MapRead {
             GuideFork.Road b = GuideFork.roadOf(reader(), beforeP, beforeL, onD, now());
             if (b != null) oldRoads = after(b, onD, out);
             oldRoads.removeAll(after(outRoad, outDir, ""));
+            // 1.1.3 (approval 347) but the roads up to that junction are the old way even where the new one comes back to them (a block of 100 m)
+            if (b != null) upTo(b, onD, out, 0, 0, new java.util.HashSet<String>());
         }
         oldRoads.add(beforeP + ":" + beforeL + ":" + onD);
     }
@@ -1314,6 +1331,31 @@ final class MapRead {
             }
         }
         return all;
+    }
+
+    /** the roads from this one to the junction the way out begins at, onM + 60 m at most, put among the old ones; whether it was reached */
+    private static boolean upTo(GuideFork.Road q, int d, String out, double m, int n, java.util.HashSet<String> been) {
+        String k = q.parcel + ":" + q.link + ":" + d;
+        if (n > 6 || m > onM + 60 || !been.add(k)) return false;
+        boolean here = false;
+        for (long[] o : q.outs) if (out.equals(o[0] + ":" + o[1])) here = true;
+        long[] e = GuideFork.endOf(q, d);
+        if (!here) for (long[] o : q.outs) {
+            if (o[0] == q.parcel && o[1] == q.link) continue;
+            GuideFork.Road r = GuideFork.at(reader(), o[0], o[1], e[0], e[1], now());
+            int rd = GuideFork.atDir;
+            if (r != null && upTo(r, rd, out, m + (n == 0 ? 0 : q.length), n + 1, been)) {
+                here = true;
+                break;
+            }
+        }
+        if (here) oldRoads.add(k);
+        return here;
+    }
+
+    /** the junction or fork found is the one of the turn just passed (OLD_MS at most), m metres on by the map: the car is still close to it */
+    private static boolean oldNode(Ask a, String node, double m) {
+        return m <= PASSED_M + 40 && node != null && oldNode != null && oldNodeId == a.id && now() - oldAt <= OLD_MS && oldNode.equals(node);
     }
 
     private static boolean old(Ask a, long[] road) {
