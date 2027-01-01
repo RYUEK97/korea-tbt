@@ -713,6 +713,9 @@ public final class KorAaTest {
         go(900);
         go(1000);
         go(600);
+        go(600);
+        go(600);
+        go(600);
         go(310);
         is("nor for the next straight on", c.pic + " " + c.side, "13 1");
     }

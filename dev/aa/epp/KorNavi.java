@@ -227,12 +227,14 @@ final class KorNavi {
         Intent i = new Intent(ASK);
         i.putExtra("to", context == null ? "" : context.getPackageName());
         i.putExtra("id", TURNS | q[1]);
-        i.putExtra("type", plain || fork ? type : ROAD_ONLY);
-        i.putExtra("junction", 0);
+        // 1.2.2 (approval 358): a roundabout with its way out known
+        boolean ring = type != 0 && type != 7 && q[3] == 0 && q[4] == 1 && q[6] != 0 && m <= NEAR_M;
+        i.putExtra("type", plain || fork || ring ? type : ROAD_ONLY);
+        i.putExtra("junction", ring ? 1 : 0);
         i.putExtra("exit", q[5]);
         i.putExtra("has", q[6] != 0);
         i.putExtra("m", m);
-        i.putExtra("limit", plain && m <= NEAR_M ? NEAR_M : plain || grade(type) ? GRADE_M : FAR_M);
+        i.putExtra("limit", (plain || ring) && m <= NEAR_M ? NEAR_M : plain || grade(type) ? GRADE_M : FAR_M);
         // not the turn's own distance: the road it leads to is not the one into this turn
         i.putExtra("wait", q[8] == 0);
         if (step > 0) {
@@ -277,7 +279,7 @@ final class KorNavi {
         int far = far(near, dir);
         if (far != 0) return " " + far + " " + near + " 0 " + dir;
         // a junction without a side street is as good as none
-        if (near == KorRules.NEAR_TURN && streets != 0) return " " + way + " " + near + " " + streets + " " + dir;
+        if ((near == KorRules.NEAR_TURN || near == KorRules.NEAR_ROUNDABOUT_R) && streets != 0) return " " + way + " " + near + " " + streets + " " + dir;
         return " " + way + " 0 0 0";
     }
 

@@ -100,6 +100,17 @@ final class ForkTest {
         return c.big.toString();
     }
 
+    static String prev() {
+        try {
+            java.lang.reflect.Field f = KorTurn.class.getDeclaredField("prev");
+            f.setAccessible(true);
+            KorTurn.Shot x = (KorTurn.Shot) f.get(null);
+            return x.pic + " " + x.streets;
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
     static String said() {
         try {
             java.lang.reflect.Field l = KorFork.class.getDeclaredField("logged");
@@ -293,6 +304,18 @@ final class ForkTest {
         is("5 s without an answer", c.big, "10193 10194;");
         other[0] = 0;
         is("an exit the map knows nothing of", at200(23, "-0 -0 *90"), "10193 10194;");
+        // 1.2.2 (approval 376): a keep left whose other way goes straight on: its side street, and the lanes' enlarged picture stays
+        final String[] side = {" 0 13 16385 45 0 0"};
+        KorMap.test = new KorMap.Link() {
+            @Override public String send(String line) {
+                return line.equals("9") ? null : "2 " + line.split(" ")[1] + side[0] + " 0 5 0 0 0 0 0 0";
+            }
+        };
+        is("the other way straight on: the lanes' picture stays", at200(13, "*0 *0 -90"), "10193 10195;");
+        is("and the side street goes straight on", prev(), "13 16385");
+        side[0] = " 0 0 0 0 0 0";
+        at200(13, "*0 *0 -90");
+        is("else as it was", prev(), "13 16386");
         road = "고속도로";
         fresh();
     }

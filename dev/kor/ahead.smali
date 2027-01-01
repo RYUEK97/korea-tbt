@@ -21,7 +21,12 @@
 
     if-ltz v0, :ah_none
 
-    add-int/2addr v0, p2
+    # 1.2.2 (approvals 379 and 381): without what is only passed by
+    invoke-static {v0, p2}, Lepp/KorTbt;->rowAt(II)I
+
+    move-result v0
+
+    if-ltz v0, :ah_none
 
     invoke-static {p3}, Lcom/daudio/app/dipo/e/c;->count(Lcom/daudio/app/dipo/e/c;)I
 
@@ -46,6 +51,15 @@
 
     move-result v6
 
+    array-length v1, p1
+
+    if-lt p2, v1, :ah_dist
+
+    invoke-static {p2, v6}, Lepp/KorTbt;->rowDist(II)I
+
+    move-result v6
+
+    :ah_dist
     if-lez v6, :ah_none
 
     invoke-static {v9}, Lcom/daudio/app/dipo/e/v;->a(Lcom/daudio/app/dipo/e/v;)I
