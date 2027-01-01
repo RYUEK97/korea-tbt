@@ -1562,7 +1562,7 @@ final class MapRead {
                 String why = GuideFork.why;
                 o = GuideFork.out;
                 od = GuideFork.outDir;
-                both(a, o != null ? o : GuideFork.plainOut);
+                both(a, o != null ? o : GuideFork.plainOut != null ? GuideFork.plainOut : GuideFork.nearOut);
                 // 1.6.9 (approval 40): from a plain fork's way only an underpass or overpass picture
                 if (outPlain && f != null && (f[0] < 43 || f[0] > 46)) {
                     f = null;

@@ -40,6 +40,12 @@ final class GuideFork {
     /** 1.7.0 (approval 42): set by epp/MapRead around its lookup of the turn ahead's way onto a motorway (not the next turn's) */
     static boolean farEnter;
     static Road plainOut;
+    /**
+     * 1.2.1 (approval 372): several forks about the phone's distance: the way on its side at the one nearest to it, at most NEAR_M from it, the
+     * next one CLEAR_M farther from it at least. For an exit's combined picture alone (epp/MapRead.both)
+     */
+    static Road nearOut;
+    static final int NEAR_M = 25, CLEAR_M = 25;
     /** 1.7.0 (approval 49): what walk() saw of plain forks beside the coded underpass or overpass fork it took, "" none */
     static String plainNote = "";
     static int plainNear;
@@ -491,7 +497,9 @@ final class GuideFork {
         pairs = null;
         out = null;
         entered = 0;
-        plainOut = null;
+        plainOut = nearOut = null;
+        double nearBest = 1e9, nearSecond = 1e9;
+        Exit nearPick = null;
         plainNode = null;
         plainNote = "";
         double plainBest = 1e9;
@@ -615,6 +623,11 @@ final class GuideFork {
                     int ways = 0;
                     for (Exit x : exits) if (Math.abs(x.angle) <= 80) ways++;
                     Exit e = ways == 2 ? sidePick(exits, side) : null;
+                    if (off < nearBest) {
+                        nearSecond = nearBest;
+                        nearBest = off;
+                        nearPick = e;
+                    } else nearSecond = Math.min(nearSecond, off);
                     if (ways != 2) plainCount += 2;
                     if (e != null) {
                         plainCount++;
@@ -720,6 +733,7 @@ final class GuideFork {
                 plainOutDir = plainPick.dir;
                 plainNode = plainAt;
             }
+            if (nearPick != null && nearBest <= NEAR_M && nearSecond - nearBest >= CLEAR_M) nearOut = nearPick.r;
             return no((plain.length() > 0 ? "fork without a code: " + plain : "no fork") + (plainOut != null ? " / plain out" : ""));
         }
         if (meters > FAR_CODE) {
