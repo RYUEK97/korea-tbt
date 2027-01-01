@@ -25,7 +25,7 @@ GPL-3.0 코드는 GPL-3.0 제13조와 AGPL-3.0 제13조에 따라 AGPL-3.0 코�
 
 ## 지도 자료
 
-설치 파일의 `files/osm.map`(저장소에서는 `dev/package/files/osm.map`)은 고가와 지하차도 갈림길을 고르는 데 쓰는 큰 도로 지도입니다(0.4.0부터).
+설치 파일의 `files/osm.map`(저장소에서는 `dev/package/files/osm.map`)은 고가와 지하차도 갈림길을 고르는 데 쓰는 큰 도로 지도입니다(0.4.0부터 1.2.2까지). **1.3.0 beta에는 들어 있지 않고**, 읽는 코드와 만드는 도구만 남아 있습니다. 아래는 그 지도가 든 버전에 대한 것입니다.
 
 - 지도 자료 © [OpenStreetMap](https://www.openstreetmap.org/copyright) 기여자. [BBBike](https://data.bbbike.org/osm/pbf/region/asia/)의 한국 추출본(2026-12-27까지의 편집)에서 tertiary 등급 이상 도로와 그 연결로의 모양, 등급, 다리와 지하차도, 일방통행, 자동차전용 여부, 이름이 같은지 비교하는 숫자만 뽑았습니다.
 - 이 파일은 원본 데이터베이스에서 파생된 데이터베이스이며 [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/)을 따릅니다. 전문은 `LICENSES/ODbL-1.0.txt`에 있습니다. 파일을 고쳐 배포하면 같은 라이선스로 공개해야 합니다.

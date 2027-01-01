@@ -44,12 +44,6 @@ summary=차 지도에서 읽은 옆길, 지하차도, 고가를 안내 그림에
 default=1
 package=korea.tbt
 applies=restart" || exit 1
-addsw tbt_osm "name=고가와 지하차도 보충 지도
-summary=차 지도를 읽을 수 없는 차에서 패키지에 든 OpenStreetMap 지도로 고가와 지하차도 그림을 고릅니다. 자동: 차 지도를 읽는 차는 차 지도만, 못 읽는 차는 이 지도를 씁니다. 이 지도만: 차 지도를 읽는 차도 차 지도 대신 이 지도를 씁니다(교차로의 옆길은 나오지 않습니다). 지도 자료 © OpenStreetMap 기여자(ODbL). 차 지도의 교차로 모양을 끄면 함께 꺼집니다.
-default=1
-choices=쓰지 않음|자동|이 지도만
-package=korea.tbt
-applies=restart" || exit 1
 addsw tbt_angle "name=회전 각도 보내기 (AR HUD용)
 summary=회전 그림이 떠 있는 동안 도는 각도를 나침반 값으로 보냅니다. AR HUD가 있는 차를 위한 것이며 차에서 확인하지 않았습니다. 계기판 나침반이 이상하면 끄세요.
 default=1
@@ -61,14 +55,17 @@ default=0
 package=korea.tbt
 applies=restart" || exit 1
 S=$D/settings
+# 1.3.0 beta (approval 390): the map of the forks (OpenStreetMap) and its setting tbt_osm are gone, with what was chosen: epp/MapRead would leave the car's
+# own map alone with tbt_osm=2. Its code stays, and without the map's file does nothing.
 # 0.4.0 (approval 247): three settings are gone. What was chosen for them goes too: the distances are always in the car's unit, the side streets of a
 # merged junction in the stock's order, the crossroad ahead's lanes go with tbt_lane_words. tbt_syslog never stood in the file.
-if grep -q '^tbt_units=' $S 2>/dev/null || grep -q '^tbt_side=' $S 2>/dev/null || grep -q '^tbt_lane_ahead=' $S 2>/dev/null; then
+if grep -q '^tbt_units=' $S 2>/dev/null || grep -q '^tbt_side=' $S 2>/dev/null || grep -q '^tbt_lane_ahead=' $S 2>/dev/null || grep -q '^tbt_osm=' $S 2>/dev/null; then
     while IFS= read -r l || [ -n "$l" ]; do
-        case $l in tbt_units=*|tbt_side=*|tbt_lane_ahead=*) ;; *) print -r -- "$l" || exit 1 ;; esac
+        case $l in tbt_units=*|tbt_side=*|tbt_lane_ahead=*|tbt_osm=*) ;; *) print -r -- "$l" || exit 1 ;; esac
     done < $S > $S.new && chmod 644 $S.new && mv $S.new $S || exit 1
 fi
-rm -f $D/switches/tbt_units $D/switches/tbt_side $D/switches/tbt_lane_ahead
+rm -f $D/switches/tbt_units $D/switches/tbt_side $D/switches/tbt_lane_ahead $D/switches/tbt_osm
+rm -f $D/osm.map $D/osm.map.new
 # tbt_one is off without a line (approval 278). A car with a registered phone and no line had it on (until 1.0.0): it stays on
 if ! grep -q '^tbt_one=' $S 2>/dev/null; then
     a=; [ ! -f $D/tbt-one ] || IFS= read -r a < $D/tbt-one
@@ -84,9 +81,6 @@ rm -f $D/tbt-one-all $D/tbt-one-all.new
 rm -f /data/nemesis/tbt-record/.first-link
 # 0.4.1 (approval 254): the roads registered by name are not read any more
 rm -f $D/tbt-roads $D/tbt-roads.new
-# 0.4.0 (approvals 242, 245): the map of the forks (OpenStreetMap, NOTICE.md) goes where the navigation app can read it. Without room for it the app
-# goes on without that map: the install does not stop for it
-if cat files/osm.map > $D/osm.map.new 2>/dev/null && chmod 644 $D/osm.map.new; then mv $D/osm.map.new $D/osm.map; else rm -f $D/osm.map.new $D/osm.map; fi
 # EPP until 4.1.3 could give CarPlay and Android Auto one size (scale_mode=0: scale_global), and projection.carplay-aa still goes
 # by that: then the two sizes of ours would do nothing. Each gets that size as its own, once, as EPP 4.1.4 does
 if grep -q '^scale_mode=' $S 2>/dev/null || grep -q '^scale_global=' $S 2>/dev/null; then

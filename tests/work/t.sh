@@ -12,6 +12,8 @@ sed 's/static long\[\] query(long\[\] r){/static int loads;static boolean refuse
 sed 's/static long\[\] read(String p){/static boolean odd;static long[] read(String p)throws java.io.IOException{if(odd)throw new java.io.IOException("invalid engine mapping");/' $S/src/LoadedEngineRanges.java > "$O/src/LoadedEngineRanges.java"
 javac -encoding UTF-8 --release 8 -nowarn -Xlint:-options -d "$O/o" "$O"/src/*.java $S/SimClock.java $(find $S/st -name "*.java") \
     $(cd $W/kor/stub && find . -name "*.java" | while read f; do [ -e $S/st/$f ] || echo $W/kor/stub/$f; done) $W/stk/stub/com/mnsoft/navi/NativeCall.java || exit 1
+# 1.3.0 beta (approval 390): the package has no map of the forks, its code is still there and tried with 1.2.2's: OSM=<osm.map>, or from the repository
+[ -n "$OSM" ] || { OSM=$O/osm.map; git -C "$R" show 1a35114:dev/package/files/osm.map > "$OSM" || { echo "WRONG no osm.map: OSM=<the file of 1.2.2>"; exit 1; }; }
 A="on off other ready fail-gone fail-state fail-write fail-load fail-maps check check-alone check-stop check-none check-again osm-0 osm-1 osm-2"
-for x in $A; do ( cd "$O"; java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Deppdir="$O/dir/$x" -Dosm="$W/package/files/osm.map" -cp o epp.WorkT $x > $x.out 2>&1; echo $? > $x.rc ) & done; wait
+for x in $A; do ( cd "$O"; java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Deppdir="$O/dir/$x" -Dosm="$OSM" -cp o epp.WorkT $x > $x.out 2>&1; echo $? > $x.rc ) & done; wait
 for x in $A; do cat "$O/$x.out"; done; [ "$(for x in $A; do cat "$O/$x.rc"; done | tr -d '\n')" = 00000000000000000 ] && ! grep -q "^ *WRONG" "$O"/*.out

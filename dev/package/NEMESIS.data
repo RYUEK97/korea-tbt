@@ -13,7 +13,7 @@ detailed-desc="K7과 쏘렌토(카플레이), 니로와 쏘나타 DN8(안드로�
 - 무선 받기 화면: 관리자에서 실행하면 5분
 앱이 맞지 않는 차에서는 설치를 멈춥니다.
 먼저 지울 것: Turn-by-Turn, K7 TBT, Enhanced Phone Projection, 내 폰만 카플레이"
-changelog="시험판: 모든 교차로의 옆길과 방향을 순정 방식으로 먼저 계산. 달라진 곳은 주행 기록에 남김"
+changelog="시험판: 교차로 옆길과 방향을 순정 방식으로 먼저 계산. OSM 보충 지도를 빼고 순정 지도만 씀"
 os=any
 models=any
 depends=usb-handler@>=1.18.0,projection.carplay-aa@>=1.0.0,!projection.turn-by-turn,!enhanced.projection@<=3.99,!k7.tbt,!korea.onephone
@@ -201,7 +201,7 @@ type=hidden
 key=p_turn
 type=page
 title=교차로와 회전 그림
-summary=차 지도의 교차로 모양, 고가와 지하차도 보충 지도, 회전 각도
+summary=차 지도의 교차로 모양, 회전 각도
 
 [setting.13]
 key=tbt_map
@@ -213,17 +213,6 @@ applies=restart
 page=p_turn
 
 [setting.14]
-key=tbt_osm
-type=choice
-title=고가와 지하차도 보충 지도
-summary=차 지도를 읽을 수 없는 차에서 패키지에 든 OpenStreetMap 지도로 고가와 지하차도 그림을 고릅니다. 자동: 차 지도를 읽는 차는 차 지도만, 못 읽는 차는 이 지도를 씁니다. 이 지도만: 차 지도를 읽는 차도 차 지도 대신 이 지도를 씁니다(교차로의 옆길은 나오지 않습니다). 지도 자료 © OpenStreetMap 기여자(ODbL). 차 지도의 교차로 모양을 끄면 함께 꺼집니다.
-choices=1:자동|2:이 지도만|0:쓰지 않음
-default=1
-applies=restart
-show-if=tbt_map=1
-page=p_turn
-
-[setting.15]
 key=tbt_angle
 type=checkbox
 title=회전 각도 보내기 (AR HUD용)
@@ -232,26 +221,26 @@ default=1
 applies=restart
 page=p_turn
 
-[setting.16]
+[setting.15]
 key=has_scale
 type=hidden
 
-[setting.17]
+[setting.16]
 key=has_carplay_scale
 type=hidden
 
-[setting.18]
+[setting.17]
 key=has_aa_scale
 type=hidden
 
-[setting.19]
+[setting.18]
 key=p_size
 type=page
 title=화면 크기
 summary=카플레이와 안드로이드 오토의 글자와 단추 크기
 show-if=has_scale=1
 
-[setting.20]
+[setting.19]
 key=carplay_scale
 type=slider
 title=카플레이
@@ -265,7 +254,7 @@ applies=restart
 show-if=has_carplay_scale=1
 page=p_size
 
-[setting.21]
+[setting.20]
 key=aa_scale
 type=slider
 title=안드로이드 오토
@@ -279,13 +268,13 @@ applies=restart
 show-if=has_aa_scale=1
 page=p_size
 
-[setting.22]
+[setting.21]
 key=p_logs
 type=page
 title=문제 기록
 summary=주행 기록과 시스템 로그. 문제를 찾을 때만 씁니다.
 
-[setting.23]
+[setting.22]
 key=tbt_record
 type=checkbox
 title=문제 기록
@@ -294,7 +283,7 @@ default=0
 applies=restart
 page=p_logs
 
-[setting.24]
+[setting.23]
 key=logs_clear
 type=button
 title=기록 모두 지우기

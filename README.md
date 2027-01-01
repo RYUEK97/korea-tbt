@@ -38,7 +38,6 @@
 flowchart LR
     P["폰의 내비 앱"] -->|"카플레이 · 안드로이드 오토"| K["Korea TBT<br>(헤드유닛)"]
     M["차에 있는 순정 지도<br>(읽기만 함)"] -->|"옆길 · 지하차도 · 고가"| K
-    O["패키지에 든 OpenStreetMap 지도"] -->|"차 지도를 못 읽을 때<br>지하차도 · 고가"| K
     K --> C["계기판"]
     K --> H["HUD"]
 ```
@@ -50,7 +49,6 @@ flowchart LR
 | 교차로의 옆길 | 됨 | 차 지도를 읽을 수 있을 때만 |
 | 고속도로 갈림과 출구의 확대 그림 | 됨 | 됨 |
 | 차로 안내를 글자로 (예: 좌회전 2,3차로) | 됨 | 안 됨 |
-| 차 지도를 읽을 수 없는 차에서 지하차도, 고가차도 그림 (OpenStreetMap) | 됨 | 됨 |
 | 등록한 폰만 무선 연결 (내 폰만 카플레이, 처음에는 꺼짐) | 됨 | 안 됨 |
 | 폰이 연결되면 폰 화면을 자동으로 열기 (폰 프로젝션 자동 전환, 처음에는 꺼짐, 차에서 확인 전) | 됨 | 됨 |
 
@@ -82,7 +80,7 @@ flowchart LR
 | 다른 것 | 결과 |
 | --- | --- |
 | 순정 앱에서 고칠 자리 | **설치가 멈추고 아무것도 바뀌지 않습니다** |
-| 지도 엔진 파일 (K7의 것과 쏘나타 DN8 V040의 것만 읽음) | 차 지도 없이 폰의 정보로 안내합니다. 지하차도와 고가 그림은 패키지에 든 OpenStreetMap 지도로 고릅니다. 교차로의 옆길은 나오지 않습니다 |
+| 지도 엔진 파일 (K7의 것과 쏘나타 DN8 V040의 것만 읽음) | 차 지도 없이 폰의 정보로 안내합니다. 지하차도와 고가 그림은 폰이 말로 알려 줄 때만 나옵니다. 교차로의 옆길은 나오지 않습니다 |
 | 아이폰 연결 라이브러리 (`libiap2session.so`) | 카플레이 차로 안내만 빠집니다 |
 
 ## 빠른 설치
@@ -103,7 +101,7 @@ NEMESIS Manager의 Korea TBT에서 바꿉니다.
 | --- | --- |
 | 첫 화면 | 길안내 표시, 거리 보정, 차로를 글자로 보여 주기, 폰 프로젝션 자동 전환 |
 | 내 폰만 카플레이 | 켜고 끄기, 등록된 폰, 지금 연결된 폰을 등록, 등록 해제 |
-| 교차로와 회전 그림 | 차 지도의 교차로 모양, 고가와 지하차도 보충 지도, 회전 각도 보내기 (AR HUD용) |
+| 교차로와 회전 그림 | 차 지도의 교차로 모양, 회전 각도 보내기 (AR HUD용) |
 | 화면 크기 | 카플레이, 안드로이드 오토 (지원하는 차에서만) |
 | 문제 기록 | 문제 기록, 기록 모두 지우기 |
 
@@ -114,8 +112,8 @@ NEMESIS Manager의 Korea TBT에서 바꿉니다.
 - 네이버 지도로 가장 많이 시험했습니다. TMAP은 카플레이와 안드로이드 오토로 한 번씩, 카카오내비는 카플레이로 한 번 달려 본 기록이 전부입니다. 카카오내비는 안드로이드 오토로 시험하지 못했습니다.
 - 갈림 바로 뒤에 지하차도 갈림이 또 있으면 1 km 밖에서 틀린 지하차도 그림이 나올 수 있습니다. 1 km 안쪽에서 바로잡힙니다.
 - 회전이 바뀐 뒤에도 폰이 지난 회전의 거리를 2초 넘게 보내면, 잠시 그 거리가 새 회전의 거리로 나올 수 있습니다.
-- OpenStreetMap 지도로 고르는 그림은 PC에서 대구의 주행 기록으로만 견줘 봤습니다. 도로를 나가는 연결로에서는 일부러 고르지 않습니다. 지도는 2026-12-27의 것이고 그 뒤에 바뀐 길은 모릅니다.
-- 쏘나타 DN8(V040)은 설치한 뒤 첫 안내 때 차 지도를 바르게 읽는지 한 번 확인합니다. 그동안과 확인하지 못했을 때는 보충 지도(OpenStreetMap)를 씁니다. 차로, 도로 이름, 회전교차로의 기록용 조회는 이 차에서 하지 않습니다.
+- 차 지도를 읽을 수 없는 차에서는 지하차도와 고가 그림이 폰이 말로 알려 줄 때만 나옵니다. 1.2.2까지 있던 OpenStreetMap 보충 지도는 1.3.0 beta에서 뺐습니다.
+- 쏘나타 DN8(V040)은 설치한 뒤 첫 안내 때 차 지도를 바르게 읽는지 한 번 확인합니다. 그동안과 확인하지 못했을 때는 폰의 정보로만 안내합니다. 차로, 도로 이름, 회전교차로의 기록용 조회는 이 차에서 하지 않습니다.
 - 거리 보정과 회전 각도 보내기는 AR HUD가 있는 차에서 확인하지 않았습니다.
 
 ## 기록과 개인정보
@@ -147,13 +145,13 @@ Korea TBT는 먼저 길을 열어 주신 분들 덕분에 만들 수 있었습�
 
 ## 라이선스와 출처
 
-[AGPL-3.0](LICENSE)입니다. 설치 파일에 든 지도 자료는 © [OpenStreetMap](https://www.openstreetmap.org/copyright) 기여자이며 [ODbL 1.0](LICENSES/ODbL-1.0.txt)을 따릅니다. 어떤 파일을 어느 버전에서 가져와 무엇을 고쳤는지는 [NOTICE.md](NOTICE.md)에 적었습니다.
+[AGPL-3.0](LICENSE)입니다. 어떤 파일을 어느 버전에서 가져와 무엇을 고쳤는지는 [NOTICE.md](NOTICE.md)에 적었습니다.
 
 현대자동차, 기아, 제네시스, Apple, Google과 관계가 없는 비공식 패키지입니다.
 
 <details>
 <summary>English summary</summary>
 
-Korea TBT is a [NEMESIS](https://github.com/xwtk/hmg_nemesis) package for Korean-market Hyundai, Kia and Genesis Gen5W head units. It shows CarPlay and Android Auto turn-by-turn guidance on the instrument cluster and the HUD the way the built-in navigation does. **Version 1.2.0 has passed the tests on a PC and has not been driven yet. 1.1.3 has been driven once each in a Kia K7 Premier (CarPlay) and a Hyundai Sonata Hybrid (Android Auto), 1.1.2 once for two minutes and 1.1.1 twice in the K7, 1.1.0 once in a Kia Niro Plug-in Hybrid and three times in the Sonata (Android Auto). 1.0.2, 1.0.3 and 1.0.99 have been driven once each in a Kia K7 Premier (CarPlay, short drives) and 1.0.1 once with Android Auto. 0.4.2 has been driven once each in the K7 and a Kia Niro Plug-in Hybrid (Android Auto), and one owner reports a drive of about five minutes in a Kia Sorento Hybrid.** Start the guidance after CarPlay has connected: one started before does not reach the car. It cannot be installed together with ccNC Gen5W LivePatch or `korea.onephone`, whose function is part of 1.2.0. The install of 0.3.4 stopped on a car with firmware V040; 0.4.0 has a fix for that, and 0.4.2 is reported to install and work on a Sorento Hybrid with V040; see the [car list](docs/cars.md) (Korean). Guidance may be wrong, so always follow the road and its signs. It was made by vibe coding: the owner directs and approves, and an AI (Claude) writes the code. Use it at your own risk. Installing HMG-API 1.1.0 alongside it is not recommended: with `projection.carplay-aa` 1.0.27 present, installing or uninstalling HMG-API can stop halfway ([#477](https://github.com/Open-HMG/HMG-API/issues/477)). Licensed under AGPL-3.0; the map data in the install file is © OpenStreetMap contributors, under the ODbL. See [NOTICE.md](NOTICE.md) for the projects it builds on.
+Korea TBT is a [NEMESIS](https://github.com/xwtk/hmg_nemesis) package for Korean-market Hyundai, Kia and Genesis Gen5W head units. It shows CarPlay and Android Auto turn-by-turn guidance on the instrument cluster and the HUD the way the built-in navigation does. **Version 1.2.0 has passed the tests on a PC and has not been driven yet. 1.1.3 has been driven once each in a Kia K7 Premier (CarPlay) and a Hyundai Sonata Hybrid (Android Auto), 1.1.2 once for two minutes and 1.1.1 twice in the K7, 1.1.0 once in a Kia Niro Plug-in Hybrid and three times in the Sonata (Android Auto). 1.0.2, 1.0.3 and 1.0.99 have been driven once each in a Kia K7 Premier (CarPlay, short drives) and 1.0.1 once with Android Auto. 0.4.2 has been driven once each in the K7 and a Kia Niro Plug-in Hybrid (Android Auto), and one owner reports a drive of about five minutes in a Kia Sorento Hybrid.** Start the guidance after CarPlay has connected: one started before does not reach the car. It cannot be installed together with ccNC Gen5W LivePatch or `korea.onephone`, whose function is part of 1.2.0. The install of 0.3.4 stopped on a car with firmware V040; 0.4.0 has a fix for that, and 0.4.2 is reported to install and work on a Sorento Hybrid with V040; see the [car list](docs/cars.md) (Korean). Guidance may be wrong, so always follow the road and its signs. It was made by vibe coding: the owner directs and approves, and an AI (Claude) writes the code. Use it at your own risk. Installing HMG-API 1.1.0 alongside it is not recommended: with `projection.carplay-aa` 1.0.27 present, installing or uninstalling HMG-API can stop halfway ([#477](https://github.com/Open-HMG/HMG-API/issues/477)). Licensed under AGPL-3.0. See [NOTICE.md](NOTICE.md) for the projects it builds on.
 
 </details>

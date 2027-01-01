@@ -72,8 +72,8 @@ for app in ("HKMC_DiPO", "HKMC_Navi_ExSL"):
     assert "Gate;->ROUND" not in t and "Gate;->cw" not in t and "tbt_roundabouts" not in t, app
     write(p, t)
 
-# the source inside an install file leaves the map out: it is the same file as files/osm.map beside it (or made anew by osm/make.py)
-assert os.path.exists(D + "/package/files/osm.map"), "copy files/osm.map of the install file to dev/package/files/"
+# 1.3.0 beta (approval 390): no OpenStreetMap map in the package
+assert not os.path.exists(D + "/package/files/osm.map")
 shutil.copytree(D + "/package", ".", dirs_exist_ok=True)
 # approval 132: no function of the maker's as an override; 0.4.0 (approval 244): only the list of the names one app has in V040
 assert [os.path.join(p, f) for p, _, n in os.walk("files/porter/overrides") for f in n] == ["files/porter/overrides/Iap2ServerApp/hyundai_kor_v040.names"]

@@ -14,8 +14,6 @@ git -C dev/up/HMG-API checkout 85263cc4db685c7142b178c8a94ae8a4f9abdee1
 bash dev/build.sh          # dev/pkg/ 가 패키지 폴더
 ```
 
-설치 파일 안의 소스 zip에는 크기 때문에 지도 자료 `dev/package/files/osm.map`이 빠져 있습니다. 설치 파일의 `packages/korea.tbt.zip` 안에 있는 `files/osm.map`을 그 자리에 복사하거나, `dev/osm/make.py`로 다시 만드세요(OpenStreetMap의 `.osm.pbf` 파일과 `pip install osmium`이 필요). 저장소를 그대로 받았다면 이미 들어 있습니다.
-
 설치용 zip은 NEMESIS 저장소의 도구로 만듭니다: `python3 tools/make_nemesis_package.py dev/pkg -o korea.tbt.zip`
 
 `dev/lane/lp-lane`은 `dev/lane/build.py`로 다시 만들 수 있습니다(Android NDK r21e).
@@ -27,7 +25,7 @@ bash dev/build.sh          # dev/pkg/ 가 패키지 폴더
 | `dev/kor/` | 카플레이 표시 (`head.java`에서 `gen.py`가 `KorTbt.java`를 만듦), 차로, 등록한 폰 |
 | `dev/aa/` | 안드로이드 오토 표시 |
 | `dev/map/`, `dev/stk/` | 차 지도 읽기, 순정 내비 쪽 코드 |
-| `dev/osm/` | OpenStreetMap에서 고가와 지하차도 지도를 만드는 도구, 자동차전용도로 표시를 고친 길 번호 |
+| `dev/osm/` | OpenStreetMap에서 고가와 지하차도 지도를 만드는 도구(1.3.0 beta의 패키지에는 이 지도가 없음), 자동차전용도로 표시를 고친 길 번호 |
 | `dev/lane/` | 카플레이 차로 메시지를 살리는 도구 |
 | `dev/wifi/` | 무선 받기 화면, 시스템 로그 가리기, 폰 화면 자동 전환 |
 | `dev/package/` | 패키지에 그대로 들어가는 파일 |

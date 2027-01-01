@@ -3,7 +3,7 @@
 # with NEMESIS 1.18.0's own setting.c. PKG=<built package folder> NEM="<hmg_nemesis v1.18.0>/NEMESIS Source" bash tests/settings/t.sh. Needs gcc, mksh.
 PKG=${PKG:-$(cd "$(dirname "$0")/../../dev" && pwd)/pkg}; HERE=$(cd "$(dirname "$0")" && pwd); W=$(mktemp -d); trap 'free; rm -rf "$W"' EXIT
 free() { chattr -i $W/settings/* 2>/dev/null; } # NEMESIS keeps the values file from being written past it
-mkdir -p $W/bin $W/apps/korea.tbt $W/settings $W/epp/switches; cp -r $PKG/NEMESIS.data $PKG/scripts $PKG/svc $W/apps/korea.tbt/; mkdir -p $W/apps/korea.tbt/files; echo map-1 > $W/apps/korea.tbt/files/osm.map; echo boot-1 > $W/boot
+mkdir -p $W/bin $W/apps/korea.tbt $W/settings $W/epp/switches; cp -r $PKG/NEMESIS.data $PKG/scripts $PKG/svc $W/apps/korea.tbt/; echo boot-1 > $W/boot
 (cd "$NEM" && gcc -w -Itests/stub -I. -DR="\"$W\"" -o $W/bin/nemesis $HERE/nem.c native/util.c native/db.c native/ini.c native/meta.c) || exit 1
 mv $W/bin/nemesis $W/bin/nemset
 printf '#!/bin/sh\n[ "$1" = service ] && { echo "$*" >> %s/service; exit 0; }\nexec %s/bin/nemset "$@"\n' $W $W > $W/bin/nemesis; chmod +x $W/bin/nemesis
@@ -28,40 +28,39 @@ for x in "projection.turn-by-turn 1.8.2 conflict" "projection.turn-by-turn 1.4.6
 echo "-- 2. a first install in a car without any settings"
 fresh; ck "installs" install
 ck "no settings file is made up" '[ ! -e $S ]'
-ck "the Manager's page: five on, the records, one phone alone and the opener of the phone's screen off, no sizes, nothing of the offer (1.2.0, approvals 364-366)" 'N list --read korea.tbt > $W/l; [ $(grep -c "^type=checkbox" $W/l) = 7 ] && [ $(grep -c "^value=1" $W/l) = 5 ] && [ "$(V tbt_record) $(V tbt_offset) $(V tbt_one) $(V tbt_auto) $(V tbt_osm)" = "0 0 0 0 1" ] && ! grep -q "scale\|화면 크기\|tbt_offer" $W/l'
+ck "the Manager's page: four on, the records, one phone alone and the opener of the phone's screen off, no sizes, nothing of the offer (1.2.0, approvals 364-366)" 'N list --read korea.tbt > $W/l; [ $(grep -c "^type=checkbox" $W/l) = 7 ] && [ $(grep -c "^value=1" $W/l) = 4 ] && [ "$(V tbt_record) $(V tbt_offset) $(V tbt_one) $(V tbt_auto)" = "0 0 0 0" ] && ! grep -q "scale\|화면 크기\|tbt_offer\|tbt_osm\|OpenStreetMap" $W/l'
 ck "nothing changed, nothing waits for a restart" '! grep -q "^changed=\|^pending=" $W/l'
-ck "nine switch files, all naming this package" '[ $(ls $W/epp/switches | wc -l) = 9 ] && [ $(grep -l "^package=korea.tbt$" $W/epp/switches/* | wc -l) = 9 ]'
+ck "eight switch files, all naming this package" '[ $(ls $W/epp/switches | wc -l) = 8 ] && [ $(grep -l "^package=korea.tbt$" $W/epp/switches/* | wc -l) = 8 ]'
 # 0.0.2 (approval 163): the same names, texts, defaults, choices and "applies" in post.sh's files and on the Manager's page
-said() { sed -n "/^key=$1\$/,/^\$/p" $W/apps/korea.tbt/NEMESIS.data | grep -E "^(title|summary|default|choices|applies)=" | sed "s/^title=/name=/; /^choices=/{s/[0-9]:\([^|]*\)/\1/g; s/^choices=자동|이 지도만|쓰지 않음$/choices=쓰지 않음|자동|이 지도만/}" | { [ $1 != tbt_offset ] || echo default=0; cat; } | sort; } # in the files the choices stand by their numbers
+said() { sed -n "/^key=$1\$/,/^\$/p" $W/apps/korea.tbt/NEMESIS.data | grep -E "^(title|summary|default|choices|applies)=" | sed "s/^title=/name=/; /^choices=/s/[0-9]:\([^|]*\)/\1/g" | { [ $1 != tbt_offset ] || echo default=0; cat; } | sort; } # in the files the choices stand by their numbers
 ck "the switch files say what the page says" 'for k in $(ls $W/epp/switches); do said $k > $W/a; grep -v "^package=" $W/epp/switches/$k | sort > $W/b; [ $(wc -l < $W/b) -ge 4 ] && cmp -s $W/a $W/b || { echo "   $k"; diff $W/a $W/b; exit 1; }; done'
 
 # 0.4.0 (approvals 247, 248): seven rows on the first screen (1.2.0); the others on their pages; without sizes that page is not there
 rows() { awk -v p="$1" '/^\[/{if(k!=""&&g==p&&t!="hidden")print k; k=substr($0,2,length($0)-2); g=t=""} /^page=/{g=substr($0,6)} /^type=/{t=substr($0,6)} END{if(k!=""&&g==p&&t!="hidden")print k}' $W/l | tr "\n" " "; }
 ck "the first screen without sizes" '[ "$(rows "")" = "tbt tbt_offset tbt_lane_words tbt_auto p_one p_turn p_logs " ]'
-ck "the pages" '[ "$(rows p_turn)" = "tbt_map tbt_osm tbt_angle " ] && [ "$(rows p_logs)" = "tbt_record logs_clear " ] && [ "$(rows p_one)" = "tbt_one one_reg one_now " ]'
+ck "the pages" '[ "$(rows p_turn)" = "tbt_map tbt_angle " ] && [ "$(rows p_logs)" = "tbt_record logs_clear " ] && [ "$(rows p_one)" = "tbt_one one_reg one_now " ]'
 
 echo "-- 3. a first install where EPP and 1.8.2 had been: the values in use come over, the lines of the settings that are gone go (0.4.0, approval 247), the others stay as they were"
-fresh; sizes 3 "$SEV"; printf 'logging=0\ntbt=1\ntbt_units=2\ntbt_map=0\ntbt_lane_ahead=0\nprojection_net=1\ntbt_side=0\ncarplay_scale=5\naa_scale=0\ntbt_one=0\ntbt_record=1\r\n' > $S; grep -v 'tbt_units\|tbt_side\|tbt_lane_ahead' $S > $W/was; touch $W/epp/switches/tbt_units $W/epp/switches/tbt_side
-ck "installs" install; ck "the file as it was but for those three; their switch files gone" 'cmp -s $S $W/was && [ "$(stat -c %a $S)" = 644 ] && ! ls $W/epp/switches/tbt_units $W/epp/switches/tbt_side 2>/dev/null'
-ck "the page has them at once, also before it is opened" '[ "$(V tbt) $(V tbt_map) $(V tbt_record) $(V tbt_osm) $(V carplay_scale) $(V aa_scale)" = "1 0 1 1 120 70" ]'
+fresh; sizes 3 "$SEV"; printf 'logging=0\ntbt=1\ntbt_units=2\ntbt_map=0\ntbt_lane_ahead=0\nprojection_net=1\ntbt_side=0\ntbt_osm=2\ncarplay_scale=5\naa_scale=0\ntbt_one=0\ntbt_record=1\r\n' > $S; grep -v 'tbt_units\|tbt_side\|tbt_lane_ahead\|tbt_osm' $S > $W/was; touch $W/epp/switches/tbt_units $W/epp/switches/tbt_side $W/epp/switches/tbt_osm; echo map-0 > $W/epp/osm.map
+ck "installs" install; ck "the file as it was but for those three and tbt_osm (1.3.0 beta, approval 390); their switch files gone, and the map" 'cmp -s $S $W/was && [ "$(stat -c %a $S)" = 644 ] && ! ls $W/epp/switches/tbt_units $W/epp/switches/tbt_side $W/epp/switches/tbt_osm $W/epp/osm.map 2>/dev/null'
+ck "the page has them at once, also before it is opened" '[ "$(V tbt) $(V tbt_map) $(V tbt_record) $(V carplay_scale) $(V aa_scale)" = "1 0 1 120 70" ]'
 N list --read korea.tbt > $W/l; ck "the sizes show; nothing waits for a restart" '[ $(grep -c "^type=slider" $W/l) = 2 ] && grep -q "화면 크기" $W/l && ! grep -q "^pending=" $W/l'
 
-ck "the first screen's rows, the sizes on their page; no OSM without tbt_map" '[ "$(rows "")" = "tbt tbt_offset tbt_lane_words tbt_auto p_one p_turn p_size p_logs " ] && [ "$(rows p_turn)" = "tbt_map tbt_angle " ] && [ "$(rows p_size)" = "carplay_scale aa_scale " ]'
+ck "the first screen's rows, the sizes on their page" '[ "$(rows "")" = "tbt tbt_offset tbt_lane_words tbt_auto p_one p_turn p_size p_logs " ] && [ "$(rows p_turn)" = "tbt_map tbt_angle " ] && [ "$(rows p_size)" = "carplay_scale aa_scale " ]'
 
 echo "-- 4. a change in the Manager goes into the file, the other lines as they were"
 ck "tbt_map on" 'N set korea.tbt tbt_map 1 | grep -q ok && [ "$(tail -1 $S)" = "tbt_map=1" ] && [ $(grep -c "^tbt_map=" $S) = 1 ] && [ $(wc -l < $S) = 8 ] && grep -q "^projection_net=1$" $S && [ $(stat -c %a $S) = 644 ]'
-ck "each switch off and on" 'for k in tbt tbt_map tbt_osm tbt_lane_words tbt_angle tbt_auto tbt_one tbt_record; do N set korea.tbt $k 0 >/dev/null; N set korea.tbt $k 1 > /dev/null; N set korea.tbt $k 0 >/dev/null || { echo "  $k"; exit 1; }; grep -q "^$k=0$" $S && N set korea.tbt $k 1 >/dev/null && grep -q "^$k=1$" $S || { echo "  $k"; exit 1; }; done'
+ck "each switch off and on" 'for k in tbt tbt_map tbt_lane_words tbt_angle tbt_auto tbt_one tbt_record; do N set korea.tbt $k 0 >/dev/null; N set korea.tbt $k 1 > /dev/null; N set korea.tbt $k 0 >/dev/null || { echo "  $k"; exit 1; }; grep -q "^$k=0$" $S && N set korea.tbt $k 1 >/dev/null && grep -q "^$k=1$" $S || { echo "  $k"; exit 1; }; done'
 ck "the distance's shift by its number, no other" 'for i in 4 1 2 3; do N set korea.tbt tbt_offset $i >/dev/null; grep -q "^tbt_offset=$i$" $S || exit 1; done; ! N set korea.tbt tbt_offset 5 2>/dev/null && N set korea.tbt tbt_offset 0 >/dev/null && grep -q "^tbt_offset=0$" $S'
-ck "the map of the forks: three choices by their numbers (1.2.0, approval 364)" 'for i in 0 2 1; do N set korea.tbt tbt_osm $i >/dev/null; grep -q "^tbt_osm=$i$" $S && N list --read korea.tbt >/dev/null && [ "$(V tbt_osm)" = $i ] || exit 1; done; ! N set korea.tbt tbt_osm 3 2>/dev/null && grep -q "^tbt_osm=1$" $S'
 ck "each size by its place in the list" 'i=0; for p in 70 80 90 100 110 120 130; do N set korea.tbt carplay_scale $p >/dev/null; grep -q "^carplay_scale=$i$" $S || { echo "  $p"; exit 1; }; i=$((i+1)); done; N set korea.tbt aa_scale 100 >/dev/null; grep -q "^aa_scale=3$" $S'
 ck "changed here: waits for a restart" 'N list --read korea.tbt > $W/l; sed -n "/^\[carplay_scale\]/,/^\[/p" $W/l | grep -q "^pending=1"'
-ck "a value that is none: refused, the file as it was" 'cp $S $W/was; ! N set korea.tbt tbt_units 1 2>/dev/null && ! N set korea.tbt tbt_offer 1 2>/dev/null && ! sh $W/apps/korea.tbt/scripts/settings.sh tbt_offer 1 >/dev/null && ! sh $W/apps/korea.tbt/scripts/settings.sh tbt_osm 3 >/dev/null && ! sh $W/apps/korea.tbt/scripts/settings.sh one_reg x >/dev/null && ! N set korea.tbt tbt_one 2 2>/dev/null && ! sh $W/apps/korea.tbt/scripts/settings.sh tbt_units 1 >/dev/null && ! sh $W/apps/korea.tbt/scripts/settings.sh tbt_side 0 >/dev/null && ! N set korea.tbt carplay_scale 75 2>/dev/null && ! N set korea.tbt tbt 2 2>/dev/null && cmp -s $S $W/was'
+ck "a value that is none: refused, the file as it was" 'cp $S $W/was; ! N set korea.tbt tbt_units 1 2>/dev/null && ! N set korea.tbt tbt_offer 1 2>/dev/null && ! sh $W/apps/korea.tbt/scripts/settings.sh tbt_offer 1 >/dev/null && ! sh $W/apps/korea.tbt/scripts/settings.sh tbt_osm 1 >/dev/null && ! N set korea.tbt tbt_osm 1 2>/dev/null && ! sh $W/apps/korea.tbt/scripts/settings.sh one_reg x >/dev/null && ! N set korea.tbt tbt_one 2 2>/dev/null && ! sh $W/apps/korea.tbt/scripts/settings.sh tbt_units 1 >/dev/null && ! sh $W/apps/korea.tbt/scripts/settings.sh tbt_side 0 >/dev/null && ! N set korea.tbt carplay_scale 75 2>/dev/null && ! N set korea.tbt tbt 2 2>/dev/null && cmp -s $S $W/was'
 
 echo "-- 5. a change made elsewhere shows in the Manager"
 sed -i '/^tbt_angle=/d; /^carplay_scale=/d' $S; printf 'tbt_angle=0\ncarplay_scale=1\n' >> $S; N list --read korea.tbt > $W/l
 ck "when it is opened" '[ "$(V tbt_angle) $(V carplay_scale)" = "0 80" ] && sed -n "/^\[tbt_angle\]/,/^\[/p" $W/l | grep -q "^value=0"'
-printf 'tbt_offset=7\ntbt_map=x\ntbt_osm=7\ncarplay_scale=99\n' > $S; N list --read korea.tbt > /dev/null
-ck "numbers there is no choice for: the default, as the apps take them" '[ "$(V tbt_offset) $(V tbt_map) $(V tbt_osm) $(V carplay_scale)" = "0 1 1 100" ]'
+printf 'tbt_offset=7\ntbt_map=x\ncarplay_scale=99\n' > $S; N list --read korea.tbt > /dev/null
+ck "numbers there is no choice for: the default, as the apps take them" '[ "$(V tbt_offset) $(V tbt_map) $(V carplay_scale)" = "0 1 100" ]'
 printf 'tbt=0' > $S; N set korea.tbt tbt_angle 0 >/dev/null; ck "a last line without its end is kept" '[ "$(cat $S)" = "tbt=0
 tbt_angle=0" ]'
 
@@ -149,10 +148,8 @@ ck "turned on: saved, started; nothing of the system log" ': > $W/service; N set
 ck "turned off: saved, stopped" ': > $W/service; N set korea.tbt tbt_auto 0 | grep -q ok && grep -q "^tbt_auto=0$" $S && [ "$(cat $W/service)" = "service stop korea.tbt/auto" ]'
 A=$W/apps/korea.tbt/svc/auto.sh; mv $A $A.x; N set korea.tbt tbt_auto 1 > $W/o 2>&1; ck "it cannot be started: saved, told" 'grep -q "재시동하면 적용됩니다" $W/o && grep -q "^tbt_auto=1$" $S'; mv $A.x $A
 
-echo "-- 10b. the map of the forks (0.4.0, approvals 242, 245)"
-M=$W/epp/osm.map; ck "installed where the navigation app can read it" '[ "$(cat $M)" = map-1 ] && [ $(stat -c %a $M) = 644 ] && [ ! -e $M.new ]'
-echo map-2 > $W/apps/korea.tbt/files/osm.map; ck "an update brings the new one" 'install && [ "$(cat $M)" = map-2 ]'
-rm $W/apps/korea.tbt/files/osm.map; ck "none in the package or no room: the install goes on without the map, not with the old one" 'install && [ ! -e $M ] && [ ! -e $M.new ]'
+echo "-- 10b. the map of the forks is gone (1.3.0 beta, approval 390)"
+M=$W/epp/osm.map; echo map-1 > $M; echo half > $M.new; ck "an older version's is deleted, none is put there" 'install && [ ! -e $M ] && [ ! -e $M.new ] && [ ! -e $PKG/files/osm.map ]'
 
 touch "$(dirname $M)/tbt-roads" "$(dirname $M)/tbt-roads.new"; ck "0.4.1 (approval 254): the roads registered by name go with the update" 'install && ! ls "$(dirname $M)"/tbt-roads* 2>/dev/null'
 
