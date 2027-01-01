@@ -71,8 +71,16 @@ final class StockStreets {
         return arms.size() <= MOST;
     }
 
+    /** 1.3.0 beta (trial 387): false = the answer without the way known from the map (383), for the record only */
+    private boolean byWay = true;
+
     static StockStreets of(CompoundJunction.Plain p, Reader reader) {
+        return of(p, reader, true);
+    }
+
+    static StockStreets of(CompoundJunction.Plain p, Reader reader, boolean byWay) {
         StockStreets s = new StockStreets();
+        s.byWay = byWay;
         long[] a = reader.read(p.parcel, p.link, p.direction);
         if (!ok(a)) return s.no("not read " + (a == null || a.length == 0 ? -99 : a[0]));
         long self = a[1];
@@ -160,6 +168,42 @@ final class StockStreets {
         return true;
     }
 
+    /** 1.3.0 beta (trial 387): the arm our way goes along, -1 not known */
+    private int way(CompoundJunction.Plain p, Reader reader) {
+        if (p.outLink == 0) return -1;
+        for (int i = 0; i < arms.size(); i++) if (arms.get(i).parcel == p.outParcel && arms.get(i).link == p.outLink) return i;
+        if (!"one node".equals(path) || p.bend != 0) return -1;
+        int at = -1, least = 9;
+        boolean two = false;
+        for (int i = 0; i < arms.size(); i++) {
+            int n = leads(arms.get(i), p, reader);
+            if (n == 0 || n > least) continue;
+            two = n == least;
+            least = n;
+            at = i;
+        }
+        return at < 0 || two || arms.get(at).angle * p.requested <= 0 || Math.abs(arms.get(at).angle) <= 12 ? -1 : at;
+    }
+
+    /** 1.3.0 beta (trial 387): the picture with arm i as the way out, as the engine moves roads that share a sector */
+    private StockStreets drawn(CompoundJunction.Plain p, ArrayList<Double> angles, int i, int bits) {
+        int[] e = StockMapJunction.engine(angles, i, p.requested);
+        engineRoads = e[0];
+        engineDir = e[1];
+        chosen = arms.get(i).angle;
+        if (arms.get(i).bit == 0) return no("no sector for the way out");
+        if (p.bend != 0) {
+            roads = StockMapJunction.bent(angles, p.bend, true);
+            if (roads == 0) return no("a road without a sector with the bend");
+            direction = PhoneJunction.displayAngle(PhoneJunction.roadBit((int) Math.round(chosen + p.bend)));
+            return this;
+        }
+        boolean side = p.left ? e[1] > 24 : !p.right || e[1] > 0 && e[1] < 24;
+        roads = side ? e[0] : bits;
+        direction = side ? e[1] * 7.5 : PhoneJunction.displayAngle(arms.get(i).bit);
+        return this;
+    }
+
     /** the way out as CompoundJunction chooses it, the picture's sectors as there, and the engine's maths beside them */
     private StockStreets choose(CompoundJunction.Plain p, Reader reader) {
         if (arms.size() < 2) return no("fewer than two roads");
@@ -180,6 +224,9 @@ final class StockStreets {
                 at = i;
             } else if (err < second) second = err;
         }
+        // 1.3.0 beta (trial 387): the road of our way out itself, or the one that leads round the loop to it: the way is known, no need to guess it by the angle
+        int known = byWay ? way(p, reader) : -1;
+        if (known >= 0) return drawn(p, angles, known, bits);
         if (best > (p.hasExit ? 35 : 60) || !p.hasExit && (p.left || p.right) && sides.size() != 1) return no("no way out");
         Arm out = arms.get(at);
         if (second - best < 15)

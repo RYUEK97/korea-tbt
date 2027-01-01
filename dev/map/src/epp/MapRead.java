@@ -1258,20 +1258,45 @@ final class MapRead {
     private static float[] streets(Ask a, float[] f) {
         CompoundJunction.Plain p = CompoundJunction.plain;
         // the diagnostic is the compound junction's own: a plain one in this lookup leaves an old Plain behind
-        if (p == null || !CompoundJunction.reason.equals(StockMapJunction.diagnostic())) return f;
+        // 1.3.0 beta (trial 387): and the junctions of one node
+        if (StockMapJunction.plain != null) p = StockMapJunction.plain;
+        else if (p == null || !CompoundJunction.reason.equals(StockMapJunction.diagnostic())) return f;
         if (guard.streetsOff()) return f;
-        StockStreets s = StockStreets.of(p, new StockStreets.Reader() {
+        StockStreets.Reader reader = new StockStreets.Reader() {
             @Override
             public long[] read(long parcel, long link, int direction) {
                 return outs(parcel, link, direction);
             }
-        });
+        };
+        StockStreets s = StockStreets.of(p, reader);
         note(a.id, "merged turn " + a.id + " type " + a.type + " ", s.note((int) f[1], f[2]));
-        if (s.roads == 0) return f;
         float[] n = f.clone();
-        n[1] = s.roads;
-        n[2] = (float) s.direction;
+        if (s.roads != 0) {
+            n[1] = s.roads;
+            n[2] = (float) s.direction;
+        }
+        trial(a, p, reader, f, n);
         return n;
+    }
+
+    /**
+     * 1.3.0 beta (trial 387), for the record only: where the picture is another one than without 387: "trial387 turn N type T was ROADS/DIR|none now ROADS/DIR
+     * at the car's place". Once for a turn and pair of pictures; reads nothing that was not read for the picture itself but the same kept answers
+     */
+    private static void trial(Ask a, CompoundJunction.Plain p, StockStreets.Reader reader, float[] f, float[] n) {
+        String was = (int) f[1] + "/" + Math.round(f[2] / 7.5);
+        if (p == StockMapJunction.plain) {
+            if (StockMapJunction.two) was = "none";
+        } else {
+            StockStreets o = StockStreets.of(p, reader, false);
+            if (o.roads != 0) was = o.roads + "/" + Math.round(o.direction / 7.5);
+        }
+        String now = (int) n[1] + "/" + Math.round(n[2] / 7.5);
+        if (was.equals(now)) return;
+        String s = "trial387 turn " + a.id + " type " + a.type + " was " + was + " now " + now;
+        if (NOTED.put(s, Boolean.TRUE) != null) return;
+        if (NOTED.size() > 128) NOTED.remove(NOTED.keySet().iterator().next());
+        Log.i("EPP-MAP", s + " m " + Math.round(a.meters) + at());
     }
 
     /** MapLib.outs under its guard; what was read is kept: the map does not change on a drive */
