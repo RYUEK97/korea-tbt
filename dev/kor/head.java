@@ -563,6 +563,7 @@ public final class KorTbt {
                             enter(i.getIntExtra("id", 0), i.getIntExtra("far", 0), System.nanoTime() / 1000000L);
                             next(i.getIntExtra("nid", 0), i.getIntExtra("ntype", 0), i.getIntExtra("ndir", 0), i.getIntExtra("nfar", 0),
                                     i.getIntExtra("nroad", -1), i.getIntExtra("nlink", -1), i.getIntExtra("nroads", 0), System.nanoTime() / 1000000L);
+                            both(i.getIntExtra("nid", 0), i.getIntExtra("nboth", 0));
                             third(i.getIntExtra("tid", 0), i.getIntExtra("ttype", 0), i.getIntExtra("tdir", 0), i.getIntExtra("tfar", 0),
                                     System.nanoTime() / 1000000L);
                             big(i.getIntExtra("id", 0), i.getIntExtra("big", 0), i.getIntExtra("arrow", 0));
@@ -659,6 +660,8 @@ public final class KorTbt {
     private static int cKey = -1, cSide, cJunction, cExit, cRemain;
     private static String cText;
     private static boolean cMine;
+    /** 1.2.1 (approval 371): the distance that stood in for the turn's own at its last update (0: its own, or none) */
+    private static int cFill;
     /** the question that goes on (carriedFrom) as carried since carriedAt; open: the map has not answered the new one yet */
     private static int carried, carriedFrom;
     private static long carriedAt;
@@ -877,7 +880,8 @@ public final class KorTbt {
         // fork (gradeFork) alone within ASK_GRADE (K7: the next keep left 1,900 m on, the phone's 71 for 2.8 s); beyond
         // ASK_FAR the map answers as for the turn ahead (approval 36: the stock's coded way in only, one coded fork)
         if (nextOf != jKey || nextType < 0 || !nextPlain || nextSide != 0 || nextJunction != 0 || nextDist <= 0
-                || remain + nextDist > ASK_FAR && !(remain <= NEXT_NEAR && nextDist <= (gradeFork(nextType) ? ASK_GRADE : ASK_FAR))) return;
+                || remain + nextDist > ASK_FAR && !(comboOf == jKey && comboFork != 0 && mapId == askId && (mapType == EXIT_RIGHT || mapType == EXIT_LEFT))
+                        && !(remain <= NEXT_NEAR && nextDist <= (gradeFork(nextType) ? ASK_GRADE : ASK_FAR))) return;
         if (!(mayBeGrade(nextType) || motorway(nextType) || enters(nextType))) return;
         int[] q = question(nextType, 0, 0, nextExit);
         if (q == null) return;
@@ -1561,7 +1565,7 @@ public final class KorTbt {
         holdEnd();
         nodeId = 0;
         none();
-        comboOf = -1;
+        comboOf = bothOf = -1;
         KorLanes.clear();
         jMay = false;
         bigId = upId = 0;
@@ -1685,6 +1689,7 @@ public final class KorTbt {
                 // 1.6.5 (N2/N3): for the motorway exit's combined picture; stands until the next read for another turn
                 comboOf = jKey;
                 comboNext = dist >= 0 && dist <= COMBO_M ? turnDir(type, side) : 0;
+                comboFork = comboNext == 0 && dist > 0 && dist <= COMBO_M && side == 0 && junction == 0 ? forkDir(type) : 0;
                 nextName = w.length() > 0 ? w : d;
             } else {
                 thirdPlain = f == picture(icon, type, side, junction, exit) && side == 0 && junction == 0;
@@ -2315,6 +2320,10 @@ public final class KorTbt {
         boolean same = cText != null && state == 1 && cMine && k / 64 != cKey / 64 && k % 64 == cKey % 64 && side == cSide && junction == cJunction
                 && exit == cExit && cRemain > LAST_M && remain <= cRemain && cRemain - remain <= CARRY_M && betweenM > 0
                 && cRemain - betweenM <= CARRY_M && text.trim().length() > 0 && text.equals(cText);
+        // 1.2.1 (approval 371): the same turn under a new number before it had a distance of its own
+        boolean early = !same && cText != null && state == 1 && !cMine && cFill > 0 && fillKey == cKey && now - fillAt <= ANSWER_MS && k / 64 != cKey / 64
+                && k % 64 == cKey % 64 && side == cSide && junction == cJunction && exit == cExit && betweenM > 0 && Math.abs(betweenM - cFill) <= CARRY_M
+                && text.trim().length() > 0 && text.equals(cText);
         if (same) {
             KorFork.same(index);
             KorWay.same(index);
@@ -2323,14 +2332,19 @@ public final class KorTbt {
         // a turn comes up: whether it is the one the map was asked about ahead of time. Two turns in a row can have the same name and kind:
         // only now, and only when the turn before was nearly at its end by its own last distance (the same turn under a new number is not)
         if (state == 1 && k / 64 != cKey / 64) {
-            paKey = same ? (paKey == cKey ? k : paKey) : asked(type, side, junction, exit, road, now) && key == cKey && last >= 0 && (last <= PASSED_M || leapAt > 0 && remain == leapM && now - leapAt <= LEAP_MS)
+            paKey = same || early ? (paKey == cKey ? k : paKey) : asked(type, side, junction, exit, road, now) && key == cKey && last >= 0 && (last <= PASSED_M || leapAt > 0 && remain == leapM && now - leapAt <= LEAP_MS)
                     && (!metres(paText) || remain <= paDist + 15 && remain >= paDist - 60) ? k : -1;
             // 1.7.0 (approval 44): this turn under a new number still has the same next turn; another turn: a kept answer was not about it
             if (same && paOf == cKey / 64) paOf = index;
             else if (!same && paKey != k) paKept = false;
+            if (early) {
+                if (comboOf == cKey / 64) comboOf = index;
+                Log.i("EPP-TBT", "same turn " + cKey / 64 + " -> " + index + " before its own distance, " + cFill + " " + betweenM);
+            }
         }
         if (same) {
             carry(wasAsk, id(k, junction, exit), now);
+            if (bothOf == cKey / 64) bothOf = index;
             if (comboOf == cKey / 64) comboOf = index; // 1.6.5: the next turn read for it stands under the new number
             Log.i("EPP-TBT", "same turn " + cKey / 64 + " -> " + index + " at " + remain + (carried != 0 ? " with the map's answer" : ""));
         }
@@ -2680,6 +2694,7 @@ public final class KorTbt {
         cRemain = remain;
         cText = state == 1 ? text : null;
         cMine = mine;
+        cFill = waits ? fill : 0;
         cStop = jStop;
         return prev = log(index, type, side, junction, exit, remain, state, desc, road, text, far, r, toll && r[3] > 0 ? 1 : 0);
     }
@@ -2971,7 +2986,7 @@ public final class KorTbt {
 
     /** 1.8.2 (approval 123): no turn is shown now (a search, no distance yet, the route's start): what was kept of the last one goes */
     private static void drop() {
-        comboOf = -1;
+        comboOf = bothOf = -1;
         cText = null;
         leave();
         key = last = putKey = -1;
@@ -3113,6 +3128,15 @@ public final class KorTbt {
     static final int COMBO_M = 300;
     /** the turn the next turn's direction was read for (comboOf), and that direction: -1 left, 1 right, 0 none or too far */
     private static int comboOf = -1, comboNext;
+    /** 1.2.1 (approval 370): as comboNext where the next turn is a fork (forkDir) */
+    private static int comboFork;
+    /** 1.2.1 (approval 370): the turn (as comboOf) for which the map says that the exit and the fork after it go together */
+    private static int bothOf = -1;
+
+    /** 1.2.1 (approval 370): the map's word on the exit ahead and the fork after it: 1 apart, 2 together, 0 not known (the last word stands) */
+    static synchronized void both(int nid, int v) {
+        if (nid != 0 && nid == pId && v != 0) bothOf = v == 2 ? jKey : -1;
+    }
 
     /**
      * 1.6.5 (N2/N3): the engine's SetCaseExpExit with IsCombinationCondition (engine code): an exit to the right with the next turn at
@@ -3120,15 +3144,21 @@ public final class KorTbt {
      * turn going left 20 direction 36, going right 20 direction 0; a next turn straight on or farther: the exit as it was. The engine
      * also wants a general road (its road type 2 and up) after the exit or after the next turn and no destination or stopover next: here
      * the next turn must be a plain left or right turn or a U-turn (Naver kinds 1, 2, 4, 20, 21, 26, 47 to 50), which are turns on general
-     * roads (a guess: the phone does not say the road); keeps, forks, motorway kinds, roundabouts and stopovers make no combination.
+     * roads (a guess: the phone does not say the road); motorway kinds, roundabouts and stopovers make no combination.
+     * 1.2.1 (approval 370): a keep or a fork does where the car's map gives the two roads (bothOf); a drive record of the stock's guidance has one such 19.
      * The next turn is the one ahead() last read for this turn (comboOf): it stands also when the HUD's list is not read again (none()
      * empties the list's own copy), until a search or the end of the route (comboOf -1) or a read for another turn.
      */
     private static int[] exitCombo(int[] r) {
-        int n = comboOf == jKey ? comboNext : 0;
+        int n = comboOf != jKey ? 0 : comboNext != 0 ? comboNext : bothOf == jKey ? comboFork : 0;
         if (n == 0) return r;
         boolean right = r[0] == EXIT_RIGHT;
         return new int[] {right ? COMBO_RIGHT : COMBO_LEFT, r[1], right ? (n > 0 ? 12 : 0) : (n < 0 ? 36 : 0), r[3]};
+    }
+
+    /** 1.2.1 (approval 370): a fork's side: keep or motorway fork, -1 left, 1 right */
+    static int forkDir(int type) {
+        return type == 13 || type == 52 ? -1 : type == 14 || type == 53 ? 1 : 0;
     }
 
     /** a plain turn's side as the engine's RGUGetDirByRgCode gives it: -1 left (a U-turn too), 1 right, 0 any other kind */

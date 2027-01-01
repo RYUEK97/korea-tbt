@@ -81,17 +81,19 @@ lc() { # 새 logcat은 버퍼에 있던 줄부터 다시 적는다: 파일이 �
 begin() { next; lc; }
 pack() { # 1.2.0 (승인 359): 줄인 것이 저장 장치에 적히고 풀어서 원본과 같을 때만 원본을 지운다. 1.1.3까지는 줄이자마자 지워서, 그 뒤 몇 초 안에
     # 전원이 꺼지면 줄인 것의 뒷부분이 비고 원본도 없었다. 언제 꺼져도 원본이나 온전한 .gz가 남는다. 원본이 있으면 그 .gz는 믿지 않고 새로 만든다
+    # 1.2.1 (승인 369): 견주는 일은 KorMask가 한다. 차의 cmp와 gzip -t로는 되지 않아 1.2.0은 한 번도 묶지 못했다
     local n="$1.gz.new"
-    if gzip < "$1" > "$n" 2>/dev/null && sync && { gzip -d < "$n" 2>/dev/null | cmp -s - "$1" 2>/dev/null || gzip -t < "$n" 2>/dev/null; } &&
+    if gzip < "$1" > "$n" 2>/dev/null && sync && jmask same "$n" "$1" >/dev/null 2>&1 </dev/null &&
         mv -f "$n" "$1.gz" 2>/dev/null; then
         sync; rm -f "$1"
     else
-        rm -f "$n" # 다음에 다시
+        rm -f "$n"; NOPACK=1 # 다음 시동에 다시(1.2.1, 승인 369): 그동안은 파일이 바뀔 때마다 모두 다시 해 보지 않는다
     fi
 }
 tidy() { # 다 찬 것은 줄이고, 합이 한도를 넘으면 오래된 것부터 지운다
     local f s=0
     for f in "$D"/kor-*.log; do
+        [ -z "$NOPACK" ] || break
         [ -f "$f" ] && [ "$f" != "$SEG" ] || continue
         pack "$f"
     done

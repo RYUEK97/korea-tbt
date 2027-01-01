@@ -24,7 +24,9 @@ X
 chmod +x $W/snap
 for c in gzip mv rm cmp; do printf '#!/bin/bash\n%s "$@"; r=$?; %s/snap %s; exit $r\n' "$(command -v $c)" $W $c > $W/bin/$c; done
 printf '#!/bin/bash\nPATH=/usr/bin:/bin; rm -f %s/disk/*; for f in %s/d/*; do [ -f "$f" ] && cp "$f" "%s/disk/$(stat -c %%i "$f")@$(basename "$f")"; done; %s/snap sync\n' $W $W $W $W > $W/bin/sync; chmod +x $W/bin/*
-sed -n '/^pack() {/,/^}/p' $R/dev/package/svc/syslog.sh > $W/pack.sh; echo 'pack "$1"' >> $W/pack.sh
+mkdir -p $W/k; javac -encoding UTF-8 --release 8 -nowarn -Xlint:-options -d $W/k $R/dev/wifi/KorMask.java || exit 1
+printf '#!/bin/bash\n%s -cp %s/k KorMask "$@"; r=$?; [ -n "$NOSNAP" ] || %s/snap same; exit $r\n' "$(command -v java)" $W $W > $W/jmask; chmod +x $W/jmask
+{ echo "jmask() { $W/jmask \"\$@\"; }"; sed -n '/^pack() {/,/^}/p' $R/dev/package/svc/syslog.sh; } > $W/pack.sh; echo 'pack "$1"' >> $W/pack.sh
 printf 'rm -f "$1.gz"; gzip "$1" 2>/dev/null\n' > $W/was.sh
 seq 100000 | sed 's/$/ I EPP-MAP: a line of the log/' > $W/full
 whole() { cmp -s $1/kor-1.log $W/full || gzip -dc $1/kor-1.log.gz 2>/dev/null | cmp -s - $W/full; }
@@ -32,11 +34,11 @@ run() { rm -rf $W/d $W/disk $W/cut; mkdir -p $W/d $W/disk $W/cut; echo 10 > $W/n
     lost=; for c in $W/cut/*; do whole $c || lost="$lost $(basename $c)"; done; }
 run pack; ck "packed: the .gz alone, the same content" '[ "$(ls $W/d)" = kor-1.log.gz ] && whole $W/d'
 ck "the power goes after any step ($(ls $W/cut | wc -l) cuts): the log or a whole .gz is there" '[ -z "$lost" ] && [ $(ls $W/cut | wc -l) -ge 12 ]'; [ -z "$lost" ] || echo "   lost at:$lost"
-left=; for c in $W/cut/*; do [ -f $c/kor-1.log ] || continue; PATH=/usr/bin:/bin $SH $W/pack.sh $c/kor-1.log; [ "$(ls $c)" = kor-1.log.gz ] && whole $c || left="$left $(basename $c)"; done
+left=; for c in $W/cut/*; do [ -f $c/kor-1.log ] || continue; NOSNAP=1 PATH=/usr/bin:/bin $SH $W/pack.sh $c/kor-1.log; [ "$(ls $c)" = kor-1.log.gz ] && whole $c || left="$left $(basename $c)"; done
 ck "the next start: the .gz alone from each of them" '[ -z "$left" ]'; [ -z "$left" ] || echo "   left:$left"
 run pack broken; ck "a broken .gz beside the log: made anew" '[ "$(ls $W/d)" = kor-1.log.gz ] && whole $W/d && [ -z "$lost" ]'
 run was; ck "1.1.3's way loses it (this test can tell)" '[ -n "$lost" ]'; echo "   lost at:$lost"
 printf '#!/bin/bash\n[ "$1" = -d ] || [ "$1" = -t ] || { head -c 3000; exit 1; }\n%s "$@"\n' "$(command -v gzip)" > $W/bin/gzip; run pack; ck "no room for the .gz: the log stays, nothing else" '[ "$(ls $W/d)" = kor-1.log ] && whole $W/d'
 printf '#!/bin/bash\n[ "$1" = -d ] || [ "$1" = -t ] || { %s | head -c 3000; exit 0; }\n%s "$@"\n' "$(command -v gzip)" "$(command -v gzip)" > $W/bin/gzip; run pack; ck "cut short without a word: found out, the log stays" '[ "$(ls $W/d)" = kor-1.log ] && whole $W/d'
-printf '#!/bin/bash\n[ "$1" = -t ] && exit 1\n%s "$@"\n' "$(command -v gzip)" > $W/bin/gzip; run pack; ck "a gzip without -t: packed all the same" '[ "$(ls $W/d)" = kor-1.log.gz ]'
+printf '#!/bin/bash\n[ "$1" = -t ] && exit 1\n%s "$@"\n' "$(command -v gzip)" > $W/bin/gzip; printf '#!/bin/bash\nexit 1\n' > $W/bin/cmp; run pack; ck "the car's tools (approval 369: no gzip -t, a cmp that takes nothing): packed all the same" '[ "$(ls $W/d)" = kor-1.log.gz ]'
 echo "$ok ok, $bad failed"; [ $bad = 0 ]
