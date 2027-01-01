@@ -1055,6 +1055,7 @@ final class MapRead {
             int od = GuideFork.outDir;
             String why = GuideFork.why;
             boolean plainCode = GuideFork.plainCode;
+            int side = GuideFork.sideRoads << 6 | GuideFork.sideDir;
             String pn2 = GuideFork.node;
             double pm = GuideFork.nodeAt;
             // 1.1.2 (approval 345): a fork found while the car is, for the map, still on the old road counts for nothing either (approval 341 does so for plain junctions)
@@ -1085,6 +1086,18 @@ final class MapRead {
             }
             if (f != null && way != null && stable()) big(a, way);
             ahead(a, lo, la);
+            // 1.2.2 (approvals 376 to 378): no picture of the map's own at a keep or slight turn: the plain fork there as the stock's engine draws it, where that is not the
+            // fixed one; within SIDE_FAR, the same in two lookups in a row, then for the whole turn
+            if (a.id != sideId) {
+                sideId = a.id;
+                sideSeen = sideFix = 0;
+            }
+            if (f != null) sideSeen = -1; // the map had a picture of its own for this turn: nothing in its place when it is lost
+            else if (sideSeen >= 0 && sideSeen < 2 && a.meters <= SIDE_FAR) {
+                sideSeen = side == 0 ? 0 : side == sideFix ? sideSeen + 1 : 1;
+                sideFix = side;
+            }
+            if (f == null && sideSeen >= 2 && !old(a, road)) f = new float[] {13, sideFix >> 6, (sideFix & 63) * 7.5f, a.meters, 0, 0, 0, 0, 0};
             return done(a, f, why + " / " + DISPLAY.state);
         }
         int kind = (a.junction == 1 || a.type == 6 || a.type == 7) ? 1 : 0;
@@ -1185,6 +1198,17 @@ final class MapRead {
         // no walk in this lookup (a roundabout, a junction that is no plain turn): one of its own while the road into it is not known
         if (!walked) into(a, road, lo, la);
         ahead(a, lo, la);
+        // 1.2.2 (approval 358): a roundabout with the phone's own angle: its ways out by the map as side streets, the way taken by the phone
+        if (a.junction == 1 && a.hasExit) {
+            float[] r = rounds(a);
+            if (r != null) {
+                f = r;
+                why += " / ring";
+            } else if (rpTries == 0 && rpRounds > 0) {
+                f = null; // not read to its end yet: nothing that would change a moment later
+                why += " / ring being read";
+            }
+        }
         return done(a, f, why + " / " + DISPLAY.state);
     }
 
@@ -1513,6 +1537,8 @@ final class MapRead {
         both = v;
     }
 
+    private static int sideId, sideSeen, sideFix;
+    private static final int SIDE_FAR = 1000;
     private static int preId, preNear, preDir, preFar, preSeen;
     private static long preAt = -100000L, preAsked = -100000L;
     private static String preNode = "", preLogged = "";
@@ -2102,6 +2128,68 @@ final class MapRead {
             }
             return v;
         }
+    }
+
+    /** 1.2.2 (approval 358): the roundabout's picture by the map for the turn rpId, or null; the tries without one, the lookups of the try now, the time of the last try */
+    private static int rpId, rpTries, rpRounds;
+    private static long rpAt;
+    private static float[] rpShape;
+    private static final int RP_TRIES = 6, RP_APART = 20;
+    private static final long RP_MS = 3000L;
+
+    private static float[] rounds(Ask a) {
+        if (a.id != rpId) {
+            rpId = a.id;
+            rpTries = rpRounds = 0;
+            rpShape = null;
+        }
+        if (rpShape != null || a.wait || !onRoad || guard.ringsOff() || rpTries >= RP_TRIES || rpTries > 0 && rpRounds == 0 && now() - rpAt < RP_MS) return rpShape;
+        // what is read here the record's own look (ring) finds read already
+        if (a.id != ringId) {
+            ringId = a.id;
+            ringRuns = 0;
+            ringFresh();
+        }
+        long at = now();
+        try {
+            long[] p = placeRead();
+            if (p == null || p.length != 6 || p[0] != 0 || p[3] != 0 && p[3] != 1 || p[4] < 0 || p[4] > p[5]) return null;
+            RingExit x = new RingExit(new RingReader());
+            double m = Math.max(1, a.meters - Math.max(0, kmh()) * (at - a.at) / 3600.0);
+            if (x.find(p[1], p[2], (int) p[3], p[5] - p[4], m)) rpShape = ringShape(x, a.exit, a.meters);
+            note(a.id, "ring shape turn " + a.id + " ", rpShape == null ? "none" + (x.why.length() > 0 ? " (" + x.why + ")" : "") : (int) rpShape[1] + " dir " + rpShape[2]);
+        } catch (Later e) {
+            if (++rpRounds < RING_ROUNDS && ringReads < RING_MOST) return null;
+        }
+        rpRounds = 0;
+        rpTries++;
+        rpAt = now();
+        return rpShape;
+    }
+
+    /** the phone's angle and the ring's other ways out; null: none of them lies near that angle */
+    static float[] ringShape(RingExit x, int ask, double meters) {
+        boolean u = Math.abs(RingExit.turn(ask)) > 168;
+        RingExit.Exit own = null;
+        double least = 36;
+        for (RingExit.Exit e : x.exits) {
+            double t = e.back && u ? 0 : Math.abs(RingExit.turn(e.angle - ask));
+            if (t < least) {
+                least = t;
+                own = e;
+            }
+        }
+        if (own == null && !u) return null;
+        int mine = ringBit(ask), roads = mine;
+        for (RingExit.Exit e : x.exits)
+            if (!e.back && e != own && (own == null || own.back || Math.abs(RingExit.turn(e.angle - own.angle)) > RP_APART)) roads |= ringBit((int) Math.round(e.angle));
+        return new float[] {32, roads, PhoneJunction.displayAngle(mine), (float) meters, 0, 0, 0, 0, 0};
+    }
+
+    /** the stock takes a roundabout's angles in steps of 45 degrees, its own way and the others (the record: streets 0, 2, 4, 6, 9, 11, 13 only), 180 at 202.5 */
+    private static int ringBit(int angle) {
+        int c = (((angle % 360) + 360) % 360 + 22) / 45 % 8 * 45;
+        return c == 180 ? 1 << 8 : PhoneJunction.roadBit(c);
     }
 
     private static void ring(Ask a) {

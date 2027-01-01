@@ -46,6 +46,12 @@ final class GuideFork {
      */
     static Road nearOut;
     static final int NEAR_M = 25, CLEAR_M = 25;
+    /**
+     * 1.2.2 (approvals 376, 377, 378 and 380): at a keep, slight turn or straight on without a picture of its own, the plain fork nearest to the phone's distance (SIDE_M at most):
+     * {side streets, direction in 7.5 degrees} as the engine's maths draws it, 0 when it is the fixed picture or none was found
+     */
+    static int sideRoads, sideDir;
+    static final int SIDE_M = 45;
     /** 1.7.0 (approval 49): what walk() saw of plain forks beside the coded underpass or overpass fork it took, "" none */
     static String plainNote = "";
     static int plainNear;
@@ -498,6 +504,8 @@ final class GuideFork {
         out = null;
         entered = 0;
         plainOut = nearOut = null;
+        sideRoads = sideDir = 0;
+        double sideBest = 1e9;
         double nearBest = 1e9, nearSecond = 1e9;
         Exit nearPick = null;
         plainNode = null;
@@ -619,6 +627,18 @@ final class GuideFork {
                 if (p == 0 && side != 0 && entry == 0) p = leave(exits, side);
                 if (p != 0) coded++;
                 // 1.6.9 (approval 40): a plain fork on the straight way; one of more than two ways makes the phone's side unclear
+                if (p == 0 && !aside && entry == 0 && grade && w.bends == 0 && off <= SIDE_M && (type == 3 || off < sideBest)) {
+                    int[] k = plainShape(type, w.r, w.dir, exits);
+                    // straight on goes through every junction there: two that look different (a wide road's two halves), no one picture
+                    if (type == 3 && k != null && sideBest < 1e9 && k[0] != sideRoads) {
+                        sideRoads = 0;
+                        sideBest = -1;
+                    } else if (k != null && sideBest >= 0) {
+                        sideBest = off;
+                        sideRoads = k[0];
+                        sideDir = k[1];
+                    }
+                }
                 if (p == 0 && !aside && entry == 0 && (side == -1 || side == 1) && w.bends == 0) {
                     int ways = 0;
                     for (Exit x : exits) if (Math.abs(x.angle) <= 80) ways++;
@@ -916,6 +936,89 @@ final class GuideFork {
         int[] r = engine(a, left ? 42 : 6, 0);
         return s.append(" eng ").append(r[0]).append('/').append(r[1]).toString();
     }
+
+    /** 1.2.2 (approvals 376 to 378): {side streets, direction in 7.5 degrees} of the engine for this fork, {0, 0} the fixed picture stands, null no such fork */
+    static int[] plainShape(int type, Road in, int dir, ArrayList<Exit> exits) {
+        if (type == 3) return straightOn(in, dir, exits);
+        boolean left = side(type, NO_EXIT) < 0, keep = type != 49 && type != 50;
+        if (keep && exits.size() != 2 || exits.size() > 14) return null;
+        Exit main = null;
+        int fit = 0;
+        for (Exit e : exits) {
+            if (keep) {
+                if (main == null || (left ? e.angle < main.angle : e.angle > main.angle)) main = e;
+            } else if (left ? e.angle <= -SLIGHT_MIN && e.angle >= -SLIGHT_MAX : e.angle >= SLIGHT_MIN && e.angle <= SLIGHT_MAX) {
+                main = e;
+                fit++;
+            }
+        }
+        if (main == null || !keep && fit != 1) return null;
+        double back = bearing(in, dir != 1, 0.01, false);
+        if (Double.isNaN(back)) return null;
+        int[] a = new int[exits.size() + 1];
+        a[0] = 180;
+        int n = 2, own = 0;
+        for (Exit e : exits) {
+            double g = bearing(e.r, e.dir == 1, 0.01, true);
+            if (Double.isNaN(g)) return null;
+            int v = (int) Math.round(turn(g - back));
+            if (e == main) own = v;
+            a[e == main ? 1 : n++] = (v + 360) % 360;
+            if (keep && Math.abs(e.angle) > 60) return null;
+        }
+        if (keep) {
+            // 1.2.2 (approval 384): a fork by its first 50 m (60 degrees at most); its first metres, which the engine draws, may turn more
+            int o = turnOf(a[2]);
+            if (Math.abs(own) > KEEP_MOST || Math.abs(o) > KEEP_MOST || (left ? o - own : own - o) < 5) return null;
+        } else if (left ? own > -12 || own < -80 : own < 12 || own > 80) return null;
+        int[] r = engine(a, keep ? left ? 42 : 6 : 1, 0);
+        int d = r[1];
+        if (Integer.bitCount(r[0]) < 2) return null;
+        if (!keep) return left ? d > 24 && d < 48 ? new int[] {r[0], d} : null : d > 0 && d < 24 ? new int[] {r[0], d} : null;
+        if (left ? d < 33 || d > 45 : d < 3 || d > 15) return null;
+        return r[0] == (left ? 1 << 14 | 1 << 1 : 1 << 1 | 1) ? new int[] {0, 0} : new int[] {r[0], d};
+    }
+
+    /** 1.2.2 (approval 380): the same for straight on: the ways passed by at a junction whose way nearest to straight on is clear; {0, 0} none of them shows */
+    private static int[] straightOn(Road in, int dir, ArrayList<Exit> exits) {
+        if (exits.size() > 14) return null;
+        Exit main = null;
+        double least = 999, next = 999;
+        for (Exit e : exits) {
+            double v = Math.abs(e.angle);
+            if (v < least) {
+                next = least;
+                least = v;
+                main = e;
+            } else if (v < next) next = v;
+        }
+        if (main == null || least > AHEAD_MAX || next - least < AHEAD_APART) return null;
+        double back = bearing(in, dir != 1, 0.01, false);
+        if (Double.isNaN(back)) return null;
+        int[] a = new int[exits.size() + 1];
+        a[0] = 180;
+        int n = 2;
+        for (Exit e : exits) {
+            double g = bearing(e.r, e.dir == 1, 0.01, true);
+            if (Double.isNaN(g)) return null;
+            int v = (int) Math.round(turn(g - back));
+            if (e == main && Math.abs(v) > 45) return null;
+            a[e == main ? 1 : n++] = (v + 360) % 360;
+        }
+        int[] r = engine(a, 0, 0);
+        if (r[1] != 0 || (r[0] & 1) == 0) return null;
+        return Integer.bitCount(r[0]) < 2 ? new int[] {0, 0} : new int[] {r[0], 0};
+    }
+
+    private static int turnOf(int a) {
+        return a > 180 ? a - 360 : a;
+    }
+
+    /** the most that the first metres of a fork's ways turn (approval 384); the way a slight turn (Naver Map's 49, 50) takes, by its first 50 m */
+    private static final int KEEP_MOST = 100, SLIGHT_MIN = 15, SLIGHT_MAX = 75;
+
+    /** the way straight on, by its first 50 m, and how much farther from straight on the next one lies */
+    private static final int AHEAD_MAX = 30, AHEAD_APART = 10;
 
     /** the side streets of three sectors and more that one way can fill (the engine's 15 of 22.5 degrees, the back one left out) */
     private static final int SECTORS = 15, BACK = 7;

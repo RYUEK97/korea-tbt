@@ -1061,7 +1061,7 @@ public final class KorTbt {
     private static int[] question(int type, int side, int junction, int exit) {
         if (side != 0) return null;
         boolean has = exit != 0;
-        if (junction == 1) return has || type == 0 ? new int[] {type, 1} : null;
+        if (junction == 1) return has || type == 0 || type >= 28 && type <= 46 ? new int[] {type, 1} : null; // 1.2.2 (approval 358): straight on round it (0) too
         if (junction != 0) return null;
         switch (type) {
             case 0: case 3: case 5: return new int[] {3, has ? 1 : 0};
@@ -1125,6 +1125,12 @@ public final class KorTbt {
 
     private static boolean mayBeGrade(int type) {
         return type == 0 || type == 5 || gradeFork(type);
+    }
+
+    /** 1.2.2 (approvals 376 to 378): a keep or slight turn at a plain fork that the map knows (MapRead): its streets, and a slight turn's direction, take the fixed ones' place */
+    private static boolean sideOn(int type) {
+        return (type == 13 || type == 52 ? mapDir >= 33 && mapDir <= 45 : type == 14 || type == 53 ? mapDir >= 3 && mapDir <= 15 : type == 49 ? mapDir > 24 : type == 50 ? mapDir > 0 && mapDir < 24 : ahead(type) && mapDir == 0) // 1.2.2 (approval 380): straight on
+                && askId != 0 && mapId == askId && mapType == NEAR_TURN && mapRoads != 0;
     }
 
     /**
@@ -1565,6 +1571,7 @@ public final class KorTbt {
         holdEnd();
         nodeId = 0;
         none();
+        rowsOff();
         comboOf = bothOf = -1;
         KorLanes.clear();
         jMay = false;
@@ -2445,7 +2452,7 @@ public final class KorTbt {
             // at once, also beside more than the old turn's last metres: the old distance stood beside the new picture for 0.5 to 0.9 s
             // otherwise (K7, 11 turns given up on the way, each with the right distance between the turns; in thirteen
             // drives once 3.9 km for 385 m, for 0.1 s)
-            if (betweenM > 0 && betweenM < 100000 && !spent && since <= FILL_MS)
+            if (betweenM > 0 && betweenM < (rowMoved ? 1000000 : 100000) && !spent && since <= FILL_MS)
                 fill = est;
             else if (since > FILL_MS && remain <= LAST_M && heading >= 0 && !arrives(type) && (stood(now) || !wasAway && !going(now))) {
                 // 1.7.1 (approval 59): the old turn's last metres stand still for FILL_MS. The car stands, or its speed is
@@ -2633,9 +2640,10 @@ public final class KorTbt {
                 else {
                     int bits = disp[1] < 0 ? 0 : sideBits(angles, disp[1]);
                     if (rest) bits = restStreets(type);
+                    else if (sideOn(type)) bits = mapRoads;
                     else if (fork(type) || type == 52 || type == 53) bits |= forkNear(type == 13 || type == 52)[1];
                     else if (type == 9) bits |= onRampNear(rampSide(exit, side))[1];
-                    r = new int[] {disp[0], bits, disp[2], barK7(remain, d)};
+                    r = new int[] {disp[0], bits, !rest && sideOn(type) ? mapDir : disp[2], barK7(remain, d)};
                 }
                 // 1.6.5 (N2/N3): a motorway exit with the next turn close after it: the stock's combined exit picture
                 if (r[0] == EXIT_RIGHT || r[0] == EXIT_LEFT) r = exitCombo(r);
@@ -2896,7 +2904,118 @@ public final class KorTbt {
 
     /** the turn's distance from the turn before it (Naver: mDistanceBetweenManeuver), from the glue just before turn() */
     public static synchronized void between(int m) {
-        betweenM = m;
+        betweenM = rowMoved ? rowBetween : m;
+    }
+
+    // ---- 1.2.2 (approvals 379 and 381): what the phone guides and the car only passes by (a rest area, the way into a tunnel) is no turn for the stock navigation:
+    // the turn after it stands as the turn ahead, with the way to it: to the point passed by, and from there on as the phone's list has it
+
+    /** the phone's list from its turn ahead on, without what is only passed by: at most ROWS turns, each {number, metres from the turn before it here} */
+    private static final int ROWS = 3, FAR_MOST = 10000000;
+    private static final int[] rowNo = new int[ROWS], rowM = new int[ROWS];
+    private static int rows, rowRaw = -1, rowSum, rowBetween;
+    private static boolean rowMoved, toldSkip, toldOwn;
+    /** the phone's turn ahead and distance as they came last; that distance is this turn's own; since when it is ahead; when the distance leapt before the number */
+    private static int rawNo = -1, rawM;
+    private static boolean rawOwn;
+    private static long rawAt, rawLeapAt;
+    /** the turn told for it last, with its distance; that distance was its own (toldOwn) */
+    private static int toldNo = -1, toldM;
+    /** what the turn told for it is (kind and road), and the list's first turn now: Naver Map gives the same turn a new number each time it sends its list */
+    private static String toldIs = "", rowIs = "";
+    /** for the glue: the metres to the turn moved() names */
+    public static int movedM;
+
+    /** the turn ahead by the phone's list; before row() */
+    public static synchronized void rows(int raw) {
+        rows = rowSum = rowBetween = 0;
+        rowIs = "";
+        rowRaw = raw;
+        rowMoved = false;
+    }
+
+    /** the next row of the list, from the turn ahead on; false: no more of them needed */
+    public static synchronized boolean row(int no, int type, int side, int junction, int between, String desc, String road) {
+        if (rows >= ROWS) return false;
+        if (no == rowRaw) rowBetween = Math.max(between, 0);
+        else {
+            if (between <= 0) return false;
+            rowSum = Math.min(rowSum + Math.min(between, FAR_MOST), FAR_MOST);
+        }
+        if (passedBy(type, side, junction, desc == null ? "" : desc, road == null ? "" : road)) return true;
+        if (rows == 0) rowIs = type + " " + (road != null && road.trim().length() > 0 ? road.trim() : desc == null ? "" : desc);
+        rowNo[rows] = no;
+        rowM[rows] = rowSum;
+        rowSum = 0;
+        return ++rows < ROWS;
+    }
+
+    static boolean passedBy(int type, int side, int junction, String desc, String road) {
+        if (side != 0 || junction != 0 || !ahead(type)) return false;
+        return rest(type, junction, desc + " " + road) || tunnel(desc) && (road.trim().length() == 0 || tunnel(road)) || tunnel(road) && desc.trim().length() == 0;
+    }
+
+    private static boolean tunnel(String s) {
+        return s.replace(" ", "").equals("터널진입");
+    }
+
+    /** the turn that stands as the turn ahead (movedM: its distance) for the phone's with metres left; -1: the phone's own, as it is */
+    public static synchronized int moved(int metres) {
+        long now = System.nanoTime() / 1000000L;
+        if (rawLeapAt > 0 && now - rawLeapAt > LEAP_MS) rawLeapAt = 0;
+        if (rowRaw != rawNo) {
+            rawOwn = metres > 0 && (metres != rawM || rawLeapAt > 0);
+            rawAt = now;
+            rawLeapAt = 0;
+        } else {
+            boolean own = rawOwn;
+            if (metres > 0 && (metres != rawM || metres > LAST_M && now - rawAt > PUT_MS)) rawOwn = true;
+            if (own && rawM > 0 && rawM <= QUICK_M && metres > rawM + 20) rawLeapAt = now;
+        }
+        int extra = rows == 0 ? 0 : rowM[0], to = rows == 0 ? rowRaw : rowNo[0];
+        boolean skip = to != rowRaw, over = toldSkip || skip, goes = toldOwn && (to == toldNo || over && rowIs.length() > 0 && rowIs.equals(toldIs));
+        int m = metres;
+        if (skip && rawLeapAt > 0 && goes) m = toldM; // the next turn's distance before its number
+        else if (skip && rawOwn) m = Math.min(metres, FAR_MOST) + extra;
+        else if (!rawOwn && goes && toldM > 0) m = toldM; // the number has gone on, its distance not yet: what stands goes on
+        if (rowRaw != rawNo && skip) Log.i("EPP-TBT", "turn " + rowRaw + " is only passed by: turn " + to + " ahead, " + extra + " m after it");
+        rawM = metres;
+        rawNo = rowRaw;
+        toldNo = to;
+        toldM = m;
+        movedM = m;
+        rowMoved = skip;
+        rowBetween += extra;
+        if (!rawOwn && goes && over && toldM > 0) { // its way as it was told last, until the phone's next distance
+            rowMoved = true;
+            rowBetween = toldM;
+        }
+        toldIs = rowIs;
+        toldOwn = rawOwn || goes;
+        toldSkip = skip || toldSkip && !rawOwn;
+        return skip || m != metres ? to : -1;
+    }
+
+    /** the guidance is over, or its list is another app's: nothing is moved */
+    public static synchronized void rowsOff() {
+        rows = 0;
+        rowRaw = rawNo = toldNo = -1;
+        rowMoved = rawOwn = toldSkip = toldOwn = false;
+        rawM = toldM = 0;
+        rawLeapAt = 0;
+    }
+
+    /** the number of the n-th turn after turn no, without those only passed by; -1 none */
+    public static synchronized int rowAt(int no, int n) {
+        rowHit = rows > 0 && rowNo[0] == no;
+        return !rowHit ? no + n : n >= 0 && n < rows ? rowNo[n] : -1;
+    }
+
+    private static boolean rowHit;
+
+    /** the metres to the turn rowAt() named, from the turn before it; m: by the phone's list */
+    public static synchronized int rowDist(int n, int m) {
+        return rowHit && n >= 0 && n < rows ? rowM[n] : m;
     }
 
     /**

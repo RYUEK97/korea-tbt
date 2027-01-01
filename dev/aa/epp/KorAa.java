@@ -53,7 +53,7 @@ public final class KorAa {
     /** waiting for the distance that decides; a name change held at most, from the turn's last event */
     private static final long PEND_MS = 2000L, HOLD_MS = 8000L;
     /** a distance down by more than SLACK and SPEED (m/s) while a name change is held is not the turn's, unless it goes on so long */
-    private static final int SLACK_M = 20, SPEED = 40;
+    private static final int SLACK_M = 20, SPEED = 40, OWN_FROM_M = 100;
     private static final long LOW_MS = 3000L;
     /** and one up by more than SLACK this far before the turn */
     private static final int HIGH_FROM_M = 30;
@@ -528,7 +528,9 @@ public final class KorAa {
             }
             sameText = null;
         }
-        boolean up = !isFirst && metres >= 0 && m > metres + WOBBLE_M;
+        // 1.2.2 (approval 375): the turn's own distance is back after the nearer point's while that one's name waits: less than before the name, so nothing is passed
+        boolean own = change != null && changeBase >= OWN_FROM_M && m <= changeBase && m >= changeBase - SLACK_M - SPEED * Math.max(0L, now - pendAt) / 1000L && !over(now);
+        boolean up = !isFirst && metres >= 0 && m > metres + WOBBLE_M && !own;
         if (up && turnAt >= 0) passed = true;
         if (change != null && !held) {
             if (changeBase < 0) {
@@ -581,8 +583,8 @@ public final class KorAa {
         // 1.2.0 (approval 354): from 1,000 m on the distance changes in steps of 100 m: in slow traffic the same one comes again for longer than STALE_MS,
         // and it is as good as new each time. Nearer, one that does not change for so long is no measure any more (movedAt)
         // 1.2.1 (approval 368): also while only a name (a tunnel) is ahead
-        boolean waiting = change == null ? (turn.event == NAME_CHANGE || turnAt >= 0 && turn.event >= SLIGHT_TURN && turn.event <= STRAIGHT) && sameText == null && metres >= LOW_FROM_M && m < metres / 2 && now - (metres >= 1000 ? metresAt : movedAt) < STALE_MS : (held || changeBase >= 0) && turnAt >= 0 && !over(now);
-        if (!waiting || metres < 0 || metres - m <= (metres >= 1000 ? 120 : SLACK_M) + SPEED * Math.max(0L, now - metresAt) / 1000L) {
+        boolean waiting = change == null ? (turn.event == NAME_CHANGE || turnAt >= 0 && turn.event >= SLIGHT_TURN && turn.event <= STRAIGHT) && (sameText == null || metres >= 1000) && metres >= LOW_FROM_M && (metres >= 1000 || m < metres / 2) && now - (metres >= 1000 ? metresAt : movedAt) < STALE_MS : (held || changeBase >= 0) && turnAt >= 0 && !over(now);
+        if (!waiting || metres < 0 || metres - m <= (metres >= 10000 ? 1020 : metres >= 1000 ? 120 : SLACK_M) + SPEED * Math.max(0L, now - metresAt) / 1000L) {
             lowAt = -1;
             return false;
         }

@@ -524,7 +524,7 @@ public final class KorTurn {
         // the map goes first, and the phone's own word of an underpass or overpass: the lanes only tell of a plain fork
         Row then = rows[1];
         boolean two = then != null && then.junction == 0 && KorFork.rightExit(then.type) && then.between != APART && then.between <= KorFork.TWO_M;
-        int[] fork = KorFork.at(k, r.type, r.junction, two, KorMap.knows(k), own, metre, KorFork.last());
+        int[] fork = KorFork.at(k, r.type, r.junction, two, KorMap.knows(k, r.type), own, metre, KorFork.last());
         // a keep in town has none (approval 150), and it does not come before the map's answer (approval 156)
         int[] road = KorMap.road(k);
         boolean town = (r.type == 13 || r.type == 14) && !KorWay.motorway(road == null ? -1 : road[0], then == null ? -1 : then.type,
