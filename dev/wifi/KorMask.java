@@ -366,6 +366,8 @@ public final class KorMask {
     public static void main(String[] a) throws Exception {
         // 0.4.1 (approval 257): the room alone, for the drive record (svc/record.sh), whether the masking works or not
         if (a.length == 2 && a[0].equals("room")) System.exit(new File(a[1]).getUsableSpace() < ROOM ? 4 : 0);
+        // 1.2.1 (approval 369): whether the packed file is the whole log (svc/syslog.sh's pack(): the car's cmp and gzip -t can't tell)
+        if (a.length == 3 && a[0].equals("same")) System.exit(same(new File(a[1]), new File(a[2])) ? 0 : 1);
         if (!works()) System.exit(3);
         if (a.length == 2 && a[0].equals("check")) System.exit(new File(a[1]).getUsableSpace() < ROOM ? 4 : 0);
         if (a.length != 3 || !a[0].equals("run")) System.exit(1);
@@ -389,6 +391,30 @@ public final class KorMask {
             w.write(l + "\n");
         } finally {
             w.close();
+        }
+    }
+
+    static boolean same(File gz, File log) {
+        InputStream p = null;
+        java.io.DataInputStream q = null;
+        try {
+            p = new java.util.zip.GZIPInputStream(new java.io.FileInputStream(gz), 65536);
+            q = new java.io.DataInputStream(new java.io.FileInputStream(log));
+            byte[] x = new byte[65536], y = new byte[65536];
+            for (int n; (n = p.read(x)) >= 0;) {
+                q.readFully(y, 0, n);
+                for (int i = 0; i < n; i++) if (x[i] != y[i]) return false;
+            }
+            return q.read() < 0;
+        } catch (IOException e) {
+            return false;
+        } finally {
+            try {
+                if (p != null) p.close();
+                if (q != null) q.close();
+            } catch (IOException e) {
+                // read only
+            }
         }
     }
 

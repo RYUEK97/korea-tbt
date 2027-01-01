@@ -580,7 +580,8 @@ public final class KorAa {
         // also without a name change: some phones send the other point's distance a second before its message
         // 1.2.0 (approval 354): from 1,000 m on the distance changes in steps of 100 m: in slow traffic the same one comes again for longer than STALE_MS,
         // and it is as good as new each time. Nearer, one that does not change for so long is no measure any more (movedAt)
-        boolean waiting = change == null ? turnAt >= 0 && turn.event >= SLIGHT_TURN && turn.event <= STRAIGHT && sameText == null && metres >= LOW_FROM_M && m < metres / 2 && now - (metres >= 1000 ? metresAt : movedAt) < STALE_MS : (held || changeBase >= 0) && turnAt >= 0 && !over(now);
+        // 1.2.1 (approval 368): also while only a name (a tunnel) is ahead
+        boolean waiting = change == null ? (turn.event == NAME_CHANGE || turnAt >= 0 && turn.event >= SLIGHT_TURN && turn.event <= STRAIGHT) && sameText == null && metres >= LOW_FROM_M && m < metres / 2 && now - (metres >= 1000 ? metresAt : movedAt) < STALE_MS : (held || changeBase >= 0) && turnAt >= 0 && !over(now);
         if (!waiting || metres < 0 || metres - m <= (metres >= 1000 ? 120 : SLACK_M) + SPEED * Math.max(0L, now - metresAt) / 1000L) {
             lowAt = -1;
             return false;

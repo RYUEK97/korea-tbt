@@ -281,7 +281,9 @@ final class MapRead {
         // 1.6.9 (approval 37): also the next turn alone within 1200 m once the turn ahead is within NEXT_NEAR (as epp/KorTbt asks).
         // 1.7.0 (approval 45): a next turn that can be an underpass or overpass fork (GuideFork.grade) alone within FAR_CODE_MAX
         if (a.ntype < 0 || a.nm <= 0 || a.meters + a.nm > 1200
-                && !(a.meters <= NEXT_NEAR && a.nm <= (GuideFork.grade(a.ntype) ? GuideFork.FAR_CODE_MAX : 1200))) a.nid = 0;
+                && !(a.meters <= NEXT_NEAR && a.nm <= (GuideFork.grade(a.ntype) ? GuideFork.FAR_CODE_MAX : 1200))
+                // 1.2.1 (approval 370): a fork close after an exit, asked about as soon as the exit is known (epp/KorTbt.askNext)
+                && !(a.nm <= COMBO_M && (a.ntype == 13 || a.ntype == 14 || a.ntype == 52 || a.ntype == 53))) a.nid = 0;
         a.tid = a.nid == 0 ? 0 : i.getIntExtra("tid", 0);
         a.ttype = i.getIntExtra("ttype", -1);
         a.texit = i.getIntExtra("texit", 0);
@@ -1489,6 +1491,28 @@ final class MapRead {
      * row for the second. What was found goes with every answer until it is AHEAD_MS old.
      */
     private static final MapJunctionDisplay AHEAD = new MapJunctionDisplay();
+    /**
+     * 1.2.1 (approval 370): whether an exit and the fork at most COMBO_M after it are drawn in one (19, 20), as the engine's IsCombinationCondition has it: not when
+     * the road after the exit and the road after the fork are both of the motorway class (road type 0 or 1). For the next turn bothId: 0 not
+     * known, 1 no, 2 yes.
+     */
+    static final int COMBO_M = 300;
+    private static int bothId, both;
+
+    private static void both(Ask a, GuideFork.Road after) {
+        if (bothId != a.nid) {
+            bothId = a.nid;
+            both = 0;
+        }
+        if (outPlain || after == null || a.nm > COMBO_M || a.ntype != 13 && a.ntype != 14 && a.ntype != 52 && a.ntype != 53) return;
+        long[] x = kindOk(outRoad.parcel, outRoad.link), y = kindOk(after.parcel, after.link);
+        if (x == null || y == null) return;
+        int v = x[1] <= 1 && y[1] <= 1 ? 1 : 2;
+        if (v != both) Log.i("EPP-MAP", "roads after turn " + a.id + " type " + x[1] + " link " + x[6] + ", after next " + a.nid + " type " + y[1] + " link " + y[6]
+                + " -> " + (v == 2 ? "together" : "apart"));
+        both = v;
+    }
+
     private static int preId, preNear, preDir, preFar, preSeen;
     private static long preAt = -100000L, preAsked = -100000L;
     private static String preNode = "", preLogged = "";
@@ -1538,6 +1562,7 @@ final class MapRead {
                 String why = GuideFork.why;
                 o = GuideFork.out;
                 od = GuideFork.outDir;
+                both(a, o != null ? o : GuideFork.plainOut);
                 // 1.6.9 (approval 40): from a plain fork's way only an underpass or overpass picture
                 if (outPlain && f != null && (f[0] < 43 || f[0] > 46)) {
                     f = null;
@@ -2364,6 +2389,7 @@ final class MapRead {
         i.putExtra("nfar", n ? preFar : 0);
         i.putExtra("nroad", n ? preRoad : -1);
         i.putExtra("nlink", n ? preLink : -1);
+        i.putExtra("nboth", a.nid != 0 && bothId == a.nid ? both : 0);
         // 1.5.9.11: and the one after that
         boolean th = a.tid != 0 && tooId == a.tid && now() - tooAt <= AHEAD_MS;
         i.putExtra("tid", a.tid);
