@@ -969,6 +969,7 @@ final class MapRead {
 
     /** one lookup, as StockGraphNative.collect and CpTurns.turn of HMG_Phone_Projection_TBT do it */
     static float[] look(Ask a) throws Exception {
+        StockMapLookahead.enter = entries();
         roadType = roadLink = -1;
         onRoad = false;
         walked = false;
@@ -1126,6 +1127,8 @@ final class MapRead {
         StockMapLookahead.side = a.type == 1 || a.type == 20 || a.type == 47 ? -1 : a.type == 2 || a.type == 21 || a.type == 48 ? 1 : 0;
         long[] g = StockMapLookahead.find(geometry(road), (int) road[3], lo, la, a.meters, a.id, kind, reader);
         String why = StockMapLookahead.lastReason + StockMapLookahead.unread + StockMapLookahead.bend;
+        long[][] close = g == null && "multiple-nearby-target-nodes".equals(StockMapLookahead.lastReason) ? StockMapLookahead.close : null;
+        boolean far = g == null && "target-distance-not-found".equals(StockMapLookahead.lastReason); // approval 411
         // 1.0.99 (approval 299): the walk could not read on: its junction is confirmed as a provisional one (MapJunctionDisplay)
         // 1.2.0 (approval 361): and one that was picked where the way parts
         boolean cut = StockMapLookahead.unread.length() > 0, branch = "matched-branch".equals(StockMapLookahead.lastReason);
@@ -1226,7 +1229,82 @@ final class MapRead {
                 why += " / ring being read";
             }
         }
+        if (close != null && g == null && kind == 0 && enters(a.type) && places() && !shadowed) close(a, f, close, "", lo, la, he, at, reader);
+        if (far && g == null && kind == 0 && a.junction == 0 && enters(a.type) && places() && !shadowed) wide(a, f, geometry(road), (int) road[3], lo, la, he, at, reader);
         return done(a, f, why + " / " + DISPLAY.state);
+    }
+
+    /**
+     * approval 407, for the record only: two junctions as near to the phone's distance, none was taken: "close turn N type T m M road R a SHAPE b SHAPE now SHAPE at NODE
+     * NODE": R the link type of the road between them (8: inside a junction, -2 none, -1 not known), SHAPE the streets/direction each one would give, the nearer
+     * first (406 would take it where R is 8), now what is shown. Once for a turn and pair, CLOSE_MOST times for a turn.
+     * approval 411: "... m M next road R ...": a is the junction at the phone's distance, without a road to the side of the turn, b the next one, that has one
+     */
+    private static final int CLOSE_MOST = 4;
+    private static int closeId, closeTries;
+    private static String closeSet = "";
+
+    /** approval 411, for the record only: the look for such a pair, every WIDE_M of the phone's distance */
+    private static final float WIDE_M = 40;
+    private static int wideId;
+    private static float wideAt;
+
+    private static void wide(Ask a, float[] now, long[] from, int dir, double lo, double la, double he, long at, StockMapLookahead.Reader in) {
+        if (a.id == wideId && Math.abs(a.meters - wideAt) < WIDE_M) return;
+        wideId = a.id;
+        wideAt = a.meters;
+        long[][] two = StockMapLookahead.wide(from, dir, lo, la, a.meters, a.id, 0, in);
+        if (two != null) close(a, now, two, " next", lo, la, he, at, in);
+    }
+
+    private static void close(Ask a, float[] now, long[][] two, String what, double lo, double la, double he, long at, StockMapLookahead.Reader in) {
+        if (a.id != closeId) {
+            closeId = a.id;
+            closeTries = 0;
+            closeSet = "";
+        }
+        String k = " " + two[0][7] + ":" + two[0][8] + "+" + two[1][7] + ":" + two[1][8];
+        if (closeTries >= CLOSE_MOST || closeSet.contains(k)) return;
+        closeSet += k;
+        closeTries++;
+        Object[] was = StockMapJunction.keep();
+        try {
+            StringBuilder s = new StringBuilder("close turn ").append(a.id).append(" type ").append(a.type).append(" m ").append(Math.round(a.meters)).append(what).append(" road ")
+                    .append(StockMapLookahead.between(two[0], two[1]));
+            String nodes = "";
+            for (int i = 0; i < 2; i++) {
+                long[] c = CompoundRoadGraph.expand(two[i], 0, in);
+                StringBuilder e = new StringBuilder().append(at);
+                for (long v : c != null ? c : two[i]) e.append(',').append(v);
+                float[] f = StockMapJunction.drawTarget(e.toString(), now(), lo, la, he, "", a.type, a.junction, a.hasExit, a.exit, what.length() > 0 && i == 1 ? two[1][5] : a.meters, a.limit, a.id);
+                s.append(i == 0 ? " a " : " b ").append(two[i][5]).append(' ');
+                if (f == null || f[0] != 13) s.append("none (").append(StockMapJunction.diagnostic()).append(')');
+                else {
+                    nodes += " " + StockMapJunction.node();
+                    int roads = (int) f[1];
+                    double dir = f[2];
+                    CompoundJunction.Plain p = StockMapJunction.plain != null ? StockMapJunction.plain : CompoundJunction.reason.equals(StockMapJunction.diagnostic()) ? CompoundJunction.plain : null;
+                    StockMapLookahead.Reader e2 = entries();
+                    if (p != null && e2 != null) {
+                        StockStreets o = StockStreets.of(p, new StockStreets.Reader() {
+                            @Override
+                            public long[] read(long parcel, long link, int direction) {
+                                return outs(parcel, link, direction);
+                            }
+                        });
+                        if (o.roads != 0) {
+                            roads = o.roads;
+                            dir = o.direction;
+                        }
+                    }
+                    s.append(roads).append('/').append(Math.round(dir / 7.5));
+                }
+            }
+            s.append(" now ").append(now == null ? "none" : (int) now[0] + "/" + (int) now[1] + "/" + Math.round(now[2] / 7.5));
+            Log.i("EPP-MAP", s + at() + nodes);
+        } finally {
+            StockMapJunction.back(was);
+        }
     }
 
     /**
@@ -1361,6 +1439,17 @@ final class MapRead {
      * out of the loop; without a result the old ones stand. Both in the record with every change. 0.4.0 (approval 247): no switch any more.
      */
     private static final HashMap<String, long[]> OUTS = new HashMap<String, long[]>();
+
+    /** approval 404: which roads may be entered, for the walk where the way parts; null when these reads are off */
+    private static StockMapLookahead.Reader entries() {
+        if (guard.streetsOff()) return null;
+        return new StockMapLookahead.Reader() {
+            @Override
+            public long[] read(long parcel, long link, int direction) {
+                return outs(parcel, link, direction);
+            }
+        };
+    }
 
     private static float[] streets(Ask a, float[] f) {
         CompoundJunction.Plain p = CompoundJunction.plain;

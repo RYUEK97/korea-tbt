@@ -26,6 +26,41 @@ final class StockMapLookahead {
   if(candidate==null)return fail(reason);
   unread=" unread "+what;return finishCompound(candidate,alternate,best,second,kind,reader);
  }
+ /** approval 407, for the record: the two junctions of a "multiple-nearby-target-nodes", the nearer one first; else null */
+ static long[][] close;
+ /** approval 407: the link type of the road that goes straight from the one junction to the other; -2 none does, -1 not known */
+ static int between(long[] one,long[] two){int t=road(one,two);return t>=0?t:Math.max(t,road(two,one));}
+ private static int road(long[] from,long[] to){
+  List<Row> f=frameRows(from),t=frameRows(to);if(enter==null||f==null||t==null)return -1;Row in=f.get(0),r=t.get(0);int is=-2;
+  if(in.parcel==r.parcel&&in.link==r.link)return is;
+  for(int d=0;d<2;d++){long[] n=in.points[d==1?in.points.length-1:0];if(!Arrays.equals(n,r.points[0])&&!Arrays.equals(n,r.points[r.points.length-1]))continue;
+   long[] a=enter.read(in.parcel,in.link,d);if(a==null||a.length<6||a[0]!=0||a.length!=6+11*a[5]){is=-1;continue;}
+   for(int i=6;i<a.length;i+=11)if(a[i]==r.parcel&&a[i+1]==r.link)return (int)a[i+5];}
+  return is;
+ }
+ /** approval 411, for the record: on the way straight on, the junction the phone's distance leads to, when none there has a road to the side of the turn, and the next one within NEXT_M of it
+  *  that has one and is too far on to be looked at; else null */
+ static final double NEXT_M=35;
+ static long[][] wide(long[] initial,int direction,double lon,double lat,float target,int token,int kind,Reader reader){
+  List<Row> first=rows(initial);if(first==null||direction<0||direction>1||side==0)return null;
+  double distance=remaining(first.get(0),direction,lon,lat),tolerance=Math.max(15,Math.min(40,target*.1)),at=-1;if(distance<0)return null;
+  long[] bare=null,current=initial;Set<String> visited=new HashSet<String>();long end=System.nanoTime()+300000000L;
+  for(int hop=0;hop<32&&System.nanoTime()<end;hop++){
+   List<Row> data=rows(current);if(data==null)return null;Row in=data.get(0);
+   if(!visited.add(in.parcel+":"+in.link+":"+direction)||distance>target+tolerance&&(bare==null||distance-at>NEXT_M))return null;
+   if(data.size()>=3&&distance>=target-tolerance){
+    long[] f=frame(current,distance,token);
+    if(fits(f,kind,reader))return bare!=null&&distance>target+tolerance?new long[][]{bare,f}:null;
+    if(distance<=target+tolerance){bare=f;at=distance;}
+   }
+   int[] to=new int[3];Row next=on(data,direction,to);if(next==null||to[1]==2||next.length<=0)return null;
+   distance+=next.length;direction=to[0];current=reader.read(next.parcel,next.link,direction);
+  }
+  return null;
+ }
+ /** approval 407: the kept directions of bend(), so that a look for the record alone changes nothing */
+ static Map<String,double[]> far(){return new LinkedHashMap<String,double[]>(FAR);}
+ static void far(Map<String,double[]> was){FAR.clear();FAR.putAll(was);}
  static long[] finish(long[] candidate,double best,double second) {
   if(candidate!=null && second-best>=8){lastReason="matched-nearest-node";return candidate;}
   return fail(candidate==null?"target-distance-not-found":"multiple-nearby-target-nodes");
@@ -45,6 +80,7 @@ final class StockMapLookahead {
     }
    }
   }
+  if(candidate!=null&&alternate!=null&&second-best<8)close=new long[][]{candidate,alternate};
   return finish(candidate,best,second);
  }
  static List<Row> frameRows(long[] frame){
@@ -100,7 +136,7 @@ final class StockMapLookahead {
   out[5]=Math.round(distance);out[6]=token;System.arraycopy(node,5,out,7,node.length-5);return out;
  }
  static long[] find(long[] initial,int direction,double lon,double lat,float target,int token,int kind,Reader reader) {
-  lastReason="searching";nodes=unread="";reached=-1;
+  lastReason="searching";nodes=unread="";reached=-1;close=null;
   List<Row> first=rows(initial);if(first==null||direction<0||direction>1||target<=0||target>1200)return fail("incomplete-current-node-or-request");
   double distance=remaining(first.get(0),direction,lon,lat);if(distance<0)return fail("vehicle-off-current-polyline");
   return walk(initial,direction,distance,target,token,kind,reader);
@@ -108,7 +144,7 @@ final class StockMapLookahead {
  // Added here (K7 package, 1.7.3, approval 82): the same walk from the beginning of a road the car is not on yet (the way the turn
  // ahead takes), target metres from there: the junction of the turn after it.
  static long[] findFrom(long[] initial,int direction,float target,int token,int kind,Reader reader) {
-  lastReason="searching";nodes=unread="";reached=-1;
+  lastReason="searching";nodes=unread="";reached=-1;close=null;
   List<Row> first=rows(initial);if(first==null||direction<0||direction>1||target<=0||target>1200)return fail("incomplete-current-node-or-request");
   double distance=first.get(0).length;if(distance<=0)return fail("vehicle-off-current-polyline");
   return walk(initial,direction,distance,target,token,kind,reader);
@@ -220,12 +256,30 @@ final class StockMapLookahead {
  private static boolean fits(long[] f,int kind,Reader reader){
   List<Row> d=frameRows(f);if(d==null)return true;
   Row in=d.get(0);
-  for(int e=0;e<2;e++){long[] node=in.points[e==0?0:in.points.length-1],before=in.points[e==0?1:in.points.length-2];boolean all=true;double lat=node[1]/SCALE;boolean yes=false;
+  for(int e=0;e<2;e++){long[] node=in.points[e==0?0:in.points.length-1],before=in.points[e==0?1:in.points.length-2];boolean all=true;double lat=node[1]/SCALE;boolean yes=false;Set<String> shut=shutAt(in.parcel,in.link,e);
    for(int i=1;i<d.size();i++){Row q=d.get(i);long[] a=q.points[0],b=q.points[1];if(!Arrays.equals(a,node)){a=q.points[q.points.length-1];b=q.points[q.points.length-2];}if(!Arrays.equals(a,node)){all=false;break;}
     double t=Math.toDegrees(Math.atan2(dx(a[0],b[0],lat),dy(a[1],b[1]))-Math.atan2(dx(before[0],node[0],lat),dy(before[1],node[1])));t%=360;if(t>180)t-=360;if(t<-180)t+=360;t*=side;
-    if(t>=30&&t<=150)yes=true;}
+    if(t>=30&&t<=150&&!shut.contains(q.parcel+":"+q.link))yes=true;}
    if(all&&yes)return true;}
   return CompoundRoadGraph.expand(f,kind,reader)!=null;
+ }
+ /** approval 404: the roads at a road's end as MapLib.outs gives them, null: not asked. Where the way parts, a road that may not be entered from here (the other side of a divided road) is no way on */
+ static Reader enter;
+ /** approval 405: the roads at the end of this one that may not be entered ("parcel:link"); empty when that is not known */
+ static Set<String> shutAt(long parcel,long link,int direction){
+  Set<String> out=new HashSet<String>();if(enter==null)return out;
+  long[] a=enter.read(parcel,link,direction);if(a==null||a.length<6||a[0]!=0||a[5]<1||a.length!=6+11*a[5])return out;
+  for(int i=6;i<a.length;i+=11)if(a[i+4]==0)out.add(a[i]+":"+a[i+1]);
+  return out;
+ }
+ /** the roads at the end of this one that may not be entered; empty when that is not known, or when no way ahead would be left */
+ private static Set<String> shut(List<Row> data,Row in,int direction,long[] node,double ix,double iy,double il){
+  Set<String> none=new HashSet<String>(),out=new HashSet<String>();if(enter==null)return none;
+  long[] a=enter.read(in.parcel,in.link,direction);if(a==null||a.length<6||a[0]!=0||a[5]<1||a.length!=6+11*a[5])return none;
+  for(int i=6;i<a.length;i+=11)if(a[i+4]==0)out.add(a[i]+":"+a[i+1]);
+  for(int i=1;i<data.size();i++){Row r=data.get(i);if(out.contains(r.parcel+":"+r.link)||r.length<=0)continue;int n=r.points.length;long[] p=Arrays.equals(r.points[0],node)?r.points[1]:Arrays.equals(r.points[n-1],node)?r.points[n-2]:null;if(p==null)continue;
+   double lat=node[1]/SCALE,ox=dx(node[0],p[0],lat),oy=dy(node[1],p[1]),ol=Math.hypot(ox,oy);if(ol>0&&Math.toDegrees(Math.acos(Math.max(-1,Math.min(1,(ix*ox+iy*oy)/(il*ol)))))<=BRANCH_MAX)return out;}
+  return none;
  }
  private static long[] branches(List<Row> data,Row in,long[] node,double ix,double iy,double il,double distance,float target,int token,int kind,Reader reader,Set<String> visited){
   if(depth>=BRANCH_DEPTH)return fail("ambiguous-forward-continuation");
@@ -283,7 +337,16 @@ final class StockMapLookahead {
    long[] node=in.points[end],before=in.points[previous];double nodeLat=node[1]/SCALE;
    double ix=dx(before[0],node[0],nodeLat),iy=dy(before[1],node[1]);
    double il=Math.hypot(ix,iy);if(il==0)return cut("zero","zero-incoming-vector",candidate,alternate,candidateError,secondError,kind,reader);
-   Row bestRow=null;int bestDir=0;double best=999,second=999;
+   Row bestRow=null;int bestDir=0;double best=999,second=999;boolean bent=false;
+   for(int pass=0;pass<2;pass++){
+   if(pass==1){
+    // approval 404: not clear: once more without the roads that may not be entered
+    if(bent||bestRow!=null&&best<=30&&second-best>=15||kind==1||side==0||candidate!=null||data.size()<3)break;
+    Set<String> shut=shut(data,in,direction,node,ix,iy,il);List<Row> left=new ArrayList<Row>();
+    for(Row r:data)if(r==in||!shut.contains(r.parcel+":"+r.link))left.add(r);
+    if(left.size()==data.size())break;
+    bend+=" shut "+(data.size()-left.size());data=left;bestRow=null;best=second=999;
+   }
    for(int i=1;i<data.size();i++) {
     Row r=data.get(i);int from=-1,near=-1,dir=0;
     if(Arrays.equals(r.points[0],node)){from=0;near=1;dir=1;}
@@ -294,7 +357,8 @@ final class StockMapLookahead {
     double angle=Math.toDegrees(Math.acos(Math.max(-1,Math.min(1,(ix*ox+iy*oy)/(il*ol)))));
     if(angle<best){second=best;best=angle;bestRow=r;bestDir=dir;}else if(angle<second)second=angle;
    }
-   boolean bent=kind!=1&&candidate==null&&bestRow!=null&&best>30&&best<=BEND_MAX&&second-best>=BEND_CLEAR&&bestRow.length>0;
+   bent=kind!=1&&candidate==null&&bestRow!=null&&best>30&&best<=BEND_MAX&&second-best>=BEND_CLEAR&&bestRow.length>0;
+   }
    if(bestRow!=null&&(best>30||second-best<15))bend+=" bend "+Math.round(best)+"/"+(second>360?"-":""+Math.round(second))+(bent?"":" stop");
    if(!bent&&(bestRow==null||best>30||second-best<15||bestRow.length<=0)){
     if(kind!=1&&candidate==null&&side!=0)return bestRow==null||best>BRANCH_MAX?fail(depth>0?"dead-end":"ambiguous-forward-continuation"):branches(data,in,node,ix,iy,il,distance,target,token,kind,reader,visited);

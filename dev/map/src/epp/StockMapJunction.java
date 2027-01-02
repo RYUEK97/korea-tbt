@@ -18,6 +18,10 @@ public final class StockMapJunction {
  public static long[] out(){return OUT.get();}
  // 1.3.0 beta (trial 387): the plain junction just drawn, for the stock's own order of side streets (StockStreets)
  static CompoundJunction.Plain plain;
+ /** approval 407: what the last junction left behind, to be put back after a look for the record alone */
+ static Object[] keep(){return new Object[]{DIAGNOSTIC.get(),NODE.get(),OUT.get(),STREETS.get(),REFUSED.get(),BEND.get(),ARMS.get(),plain,two,CompoundJunction.plain,CompoundJunction.reason,StockMapLookahead.far()};}
+ @SuppressWarnings("unchecked") static void back(Object[] k){DIAGNOSTIC.set((String)k[0]);NODE.set((String)k[1]);OUT.set((long[])k[2]);STREETS.set((String)k[3]);REFUSED.set((String)k[4]);BEND.set((String)k[5]);ARMS.set((long[][])k[6]);
+  plain=(CompoundJunction.Plain)k[7];two=(Boolean)k[8];CompoundJunction.plain=(CompoundJunction.Plain)k[9];CompoundJunction.reason=(String)k[10];StockMapLookahead.far((java.util.Map<String,double[]>)k[11]);}
  // two of its roads in one sector: no picture of the map before the 1.3.0 beta (trial 387)
  static boolean two;
  public static String diagnostic(){return DIAGNOSTIC.get();}
@@ -155,6 +159,7 @@ public final class StockMapJunction {
     long[] selectedRoad=null;
     ArrayList<Double> angles=new ArrayList<Double>();ArrayList<long[]> ways=new ArrayList<long[]>();int chosen=-1;
     int roads=0,count=0;boolean overlapping=false,shared=false;double best=999,second=999,selected=0;int coarseChoices=0;
+    java.util.Set<String> shut=!ramp&&(left||right)?StockMapLookahead.shutAt(current[0],current[1],end):new HashSet<String>();
     for(long[] r:rows) {
      int near=-1;
      if(same(r[5],r[6],x,y))near=7;
@@ -170,6 +175,7 @@ public final class StockMapJunction {
      // 1.3.0 beta (trial 387): two roads in one sector: the engine moves one of them aside
      if((roads&bit)!=0)shared=true;
      roads|=bit;
+     if(shut.contains(r[0]+":"+r[1]))continue; // approval 405: a side street, but not the way out
      if(!hasExit && ((left&&relative< -12&&relative>=-157.5)||(right&&relative>12&&relative<=157.5)))coarseChoices++;
      double error=ramp&&!hasExit?((left&&relative< -12)||(right&&relative>12)?0:999):Math.abs(angle(relative-requested));
      if(error<best){second=best;best=error;selected=PhoneJunction.displayAngle(bit);selectedRoad=r;chosen=angles.size()-1;}else if(error<second)second=error;

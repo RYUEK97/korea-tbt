@@ -360,6 +360,8 @@ final class GuideFork {
     }
 
     private static final class Exit {
+        /** approval 408: may not be entered from here */
+        boolean shut;
         double angle;
         Road r;
         int dir, pic;
@@ -611,12 +613,14 @@ final class GuideFork {
                 }
                 exits.add(e);
             }
+            ArrayList<Exit> all = exits;
+            exits = open(w, all);
             double off = Math.abs(w.at - meters);
             if (off <= (side == 0 ? tolerance : reach) && exits.size() > 1) {
                 StringBuilder s = new StringBuilder();
                 s.append("at ").append(Math.round(w.at)).append(" bends ").append(w.bends);
-                for (Exit e : exits)
-                    s.append(' ').append(Math.round(e.angle)).append(':').append(e.c == null ? "-" : e.c.code + "/" + e.c.clock + "/" + Integer.toHexString(e.c.raw))
+                for (Exit e : all)
+                    s.append(' ').append(Math.round(e.angle)).append(e.shut ? "x:" : ":").append(e.c == null ? "-" : e.c.code + "/" + e.c.clock + "/" + Integer.toHexString(e.c.raw))
                             .append(e.mixed ? "*" : "").append(e.r.under != 0 ? "u" : "").append(e.r.over != 0 ? "o" : "");
                 if (type == 13 || type == 14 || type == 52 || type == 53) s.append(segments(w.r, w.dir, exits, type == 13 || type == 52));
                 int p = entry != 0 ? (farIn ? 0 : way(exits, entry)) : grade && off <= tolerance ? choose(exits, side) : 0;
@@ -649,7 +653,7 @@ final class GuideFork {
                 if (p != 0) coded++;
                 // 1.6.9 (approval 40): a plain fork on the straight way; one of more than two ways makes the phone's side unclear
                 if (p == 0 && !aside && entry == 0 && grade && w.bends == 0 && off <= SIDE_M && (type == 3 || off < sideBest)) {
-                    int[] k = plainShape(type, w.r, w.dir, exits);
+                    int[] k = plainShape(type, w.r, w.dir, all);
                     // straight on goes through every junction there: two that look different (a wide road's two halves), no one picture
                     if (type == 3 && k != null && sideBest < 1e9 && k[0] != sideRoads) {
                         sideRoads = 0;
@@ -991,6 +995,7 @@ final class GuideFork {
         Exit main = null;
         int fit = 0;
         for (Exit e : exits) {
+            if (e.shut) continue;
             if (keep) {
                 if (main == null || (left ? e.angle < main.angle : e.angle > main.angle)) main = e;
             } else if (left ? e.angle <= -SLIGHT_MIN && e.angle >= -SLIGHT_MAX : e.angle >= SLIGHT_MIN && e.angle <= SLIGHT_MAX) {
@@ -1251,6 +1256,21 @@ final class GuideFork {
     private static final int NEXT_TO = 17;
 
     /** the picture of the way out on the phone's side; a way without a code beside one that has it is the other half of the pair */
+    /**
+     * approval 408: the ways out of a fork without those that may not be entered (the other side of a divided road), which are marked; one with a code of the stock's stays. All of them
+     * when that is not known, when only one goes ahead anyway, or when none would be left ahead
+     */
+    private static ArrayList<Exit> open(Way w, ArrayList<Exit> exits) {
+        if (ahead(exits) < 2) return exits;
+        java.util.Set<String> shut = StockMapLookahead.shutAt(w.r.parcel, w.r.link, w.dir);
+        if (shut.isEmpty()) return exits;
+        ArrayList<Exit> o = new ArrayList<Exit>();
+        for (Exit e : exits) if (e.pic != 0 || !shut.contains(e.r.parcel + ":" + e.r.link)) o.add(e);
+        if (ahead(o) == 0) return exits;
+        for (Exit e : exits) e.shut = !o.contains(e);
+        return o;
+    }
+
     private static int choose(ArrayList<Exit> exits, int side) {
         ArrayList<Exit> ways = new ArrayList<Exit>();
         boolean any = false;
