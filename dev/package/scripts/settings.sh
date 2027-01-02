@@ -52,7 +52,7 @@ put() { # <이름> <번호>
 if [ -n "$1" ]; then
     v=$2
     case "$1=$2" in
-        tbt=[01]|tbt_map=[01]|tbt_lane_words=[01]|tbt_angle=[01]|tbt_auto=[01]|tbt_one=[01]|tbt_record=[01]|tbt_offset=[0-4]) ;;
+        tbt=[01]|tbt_map=[01]|tbt_lane_words=[01]|tbt_lane_ahead=[01]|tbt_angle=[01]|tbt_auto=[01]|tbt_one=[01]|tbt_record=[01]|tbt_offset=[0-4]) ;;
         carplay_scale=*|aa_scale=*)
             size_no "$1" "$2"; v=$V
             [ -n "$v" ] || { print -r -- "이 크기는 쓸 수 없습니다"; exit 1; } ;;
@@ -83,7 +83,7 @@ if [ -n "$1" ]; then
     esac
     exit 0
 fi
-for k in tbt tbt_map tbt_lane_words tbt_angle; do
+for k in tbt tbt_map tbt_lane_words tbt_lane_ahead tbt_angle; do
     field "$S" $k
     [ "${V%%[!0-9]*}" = 0 ] && print -r -- "$k=0" || print -r -- "$k=1"
 done

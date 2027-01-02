@@ -74,7 +74,9 @@ public class V1099{static int bad;static long t=9000000;static Intent ask;static
   up(100,2,160,0,"가길",700);ck("  for 1.6 s: the turn's own",(Boolean)fb("ownSure"),"");s=words(100,2,159,"가길");ck("  \"우회전 4차로\"",s.equals("우회전 4차로"),s);
   KorTbt.carLanes(0,-1,t);s=words(100,2,150,"가길");ck("  and they stay so when the car's lanes end",s.equals("우회전 4차로"),s);
   KorTbt.carLanes(4,90,t);s=words(100,2,140,"가길");ck("  or are another crossroad's",s.equals("우회전 4차로"),s);
-  lanes(4,4,3,0);s=words(100,2,130,"가길");ck("  another set from the phone: decided anew",s.equals("전방교차로 4차로"),s);
+  KorLanes.aheadOn=Boolean.FALSE;s=words(100,2,135,"가길");ck("  399: with the junction ahead switched off the turn's own stay",s.equals("우회전 4차로"),s);
+  lanes(4,4,3,0);up(100,2,134,0,"가길",1000);s=words(100,2,133,"가길");ck("  and another set's junction ahead is not shown",s.equals(""),s);KorLanes.aheadOn=Boolean.TRUE;
+  lanes(7,4,3,0);s=words(100,2,130,"가길");ck("  another set from the phone: decided anew",s.equals("전방교차로 4차로"),s);
   fresh();for(int m=300;m>=200;m-=20){y=-m-3;up(110,2,m,0,"가길",900);}lanes(5,4,3,0);KorTbt.carLanes(5,190,t);s=words(110,2,195,"가길");
   ck("the car tells five lanes for the phone's four: a crossroad ahead",s.equals("전방교차로 4차로")&&!(Boolean)fb("ownSure"),s);
   fresh();for(int m=300;m>=200;m-=20){y=-m-3;up(120,2,m,0,"가길",900);}lanes(6,4,3,0);KorTbt.carLanes(4,90,t);s=words(120,2,195,"가길");

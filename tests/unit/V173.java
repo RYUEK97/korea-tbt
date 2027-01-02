@@ -70,7 +70,9 @@ public class V173{static int bad;static long t=9000000;static int hold=-1;static
   // every lane good: no words (as for the turn's own lanes)
   KorLanes.begin();KorLanes.one(2,new int[]{0},null);KorLanes.one(2,new int[]{0},null);KorLanes.end(9);KorTbt.junction(c,true,9);
   n2=KorLanes.say("가운대로",t0+25200);ck("   all lanes to take: no words",n2.equals("가운대로"),n2);
-  // the switch
+  // the switches
+  KorLanes.aheadOn=Boolean.FALSE;KorTbt.junction(c,true,5);n2=KorLanes.say("가운대로",t0+32200);ck("399 the junction ahead switched off: the name alone",n2.equals("가운대로"),n2);
+  KorTbt.junction(c,true,6);n2=KorLanes.say("가운대로",t0+39200);ck("   the turn's own lanes as before",n2.equals("우회전 3차로"),n2);KorLanes.aheadOn=Boolean.TRUE;t0+=14000;
   KorLanes.wordsOn=Boolean.FALSE;KorTbt.junction(c,true,5);n2=KorLanes.say("가운대로",t0+32200);ck("247 lane words off: none for the junction ahead",n2.equals("가운대로"),n2);
   KorTbt.junction(c,true,6);n2=KorLanes.say("가운대로",t0+39200);ck("   nor for the turn's own",n2.equals("가운대로"),n2);
   KorLanes.wordsOn=Boolean.TRUE;

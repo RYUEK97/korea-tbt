@@ -25,7 +25,12 @@ choices=끔|-20 m|-10 m|+10 m|+20 m
 package=korea.tbt
 applies=restart" || exit 1
 addsw tbt_lane_words "name=차로를 글자로 보여 주기
-summary=카플레이의 차로 안내를 좌회전 2,3차로 모양으로 도로 이름과 번갈아 보여 줍니다. 회전 전에 직진으로 지나는 교차로는 전방교차로 2,3차로로 나옵니다. 계기판이 차로 화살표를 그리는 차에서는 꺼도 됩니다. 끄면 도로 이름만 나옵니다.
+summary=카플레이의 차로 안내를 좌회전 2,3차로 모양으로 도로 이름과 번갈아 보여 줍니다. 계기판이 차로 화살표를 그리는 차에서는 꺼도 됩니다. 끄면 도로 이름만 나옵니다.
+default=1
+package=korea.tbt
+applies=restart" || exit 1
+addsw tbt_lane_ahead "name=전방교차로 차로 보여 주기
+summary=회전 전에 직진으로 지나는 교차로의 차로도 전방교차로 2,3차로 모양으로 보여 줍니다. 끄면 회전할 교차로의 차로만 나옵니다.
 default=1
 package=korea.tbt
 applies=restart" || exit 1
@@ -57,14 +62,14 @@ applies=restart" || exit 1
 S=$D/settings
 # 1.3.0 beta (approval 390): the map of the forks (OpenStreetMap) and its setting tbt_osm are gone, with what was chosen: epp/MapRead would leave the car's
 # own map alone with tbt_osm=2. Its code stays, and without the map's file does nothing.
-# 0.4.0 (approval 247): three settings are gone. What was chosen for them goes too: the distances are always in the car's unit, the side streets of a
-# merged junction in the stock's order, the crossroad ahead's lanes go with tbt_lane_words. tbt_syslog never stood in the file.
-if grep -q '^tbt_units=' $S 2>/dev/null || grep -q '^tbt_side=' $S 2>/dev/null || grep -q '^tbt_lane_ahead=' $S 2>/dev/null || grep -q '^tbt_osm=' $S 2>/dev/null; then
+# 0.4.0 (approval 247): two settings are gone. What was chosen for them goes too: the distances are always in the car's unit, the side streets of a
+# merged junction in the stock's order. tbt_lane_ahead is back (1.3.3 beta, approval 399). tbt_syslog never stood in the file.
+if grep -q '^tbt_units=' $S 2>/dev/null || grep -q '^tbt_side=' $S 2>/dev/null || grep -q '^tbt_osm=' $S 2>/dev/null; then
     while IFS= read -r l || [ -n "$l" ]; do
-        case $l in tbt_units=*|tbt_side=*|tbt_lane_ahead=*|tbt_osm=*) ;; *) print -r -- "$l" || exit 1 ;; esac
+        case $l in tbt_units=*|tbt_side=*|tbt_osm=*) ;; *) print -r -- "$l" || exit 1 ;; esac
     done < $S > $S.new && chmod 644 $S.new && mv $S.new $S || exit 1
 fi
-rm -f $D/switches/tbt_units $D/switches/tbt_side $D/switches/tbt_lane_ahead $D/switches/tbt_osm
+rm -f $D/switches/tbt_units $D/switches/tbt_side $D/switches/tbt_osm
 rm -f $D/osm.map $D/osm.map.new
 # tbt_one is off without a line (approval 278). A car with a registered phone and no line had it on (until 1.0.0): it stays on
 if ! grep -q '^tbt_one=' $S 2>/dev/null; then

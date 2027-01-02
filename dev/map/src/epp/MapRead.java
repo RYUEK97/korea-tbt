@@ -157,7 +157,7 @@ final class MapRead {
         float meters;
         long at;
         /** the turn after it (KorTbt.askNext), nid 0 none: its question type, exit angle and metres after this turn */
-        int nid, ntype, nexit;
+        int nid, ntype, nexit, njunction;
         boolean nhas;
         float nm;
         /** 1.5.9.11: and the one after that (tid 0 none), metres after the turn before it: looked up only where the map has the next one */
@@ -280,6 +280,7 @@ final class MapRead {
         a.ntype = i.getIntExtra("ntype", -1);
         a.nexit = i.getIntExtra("nexit", 0);
         a.nhas = i.getBooleanExtra("nhas", false);
+        a.njunction = i.getIntExtra("njunc", 0);
         a.nm = i.getIntExtra("nm", -1);
         // 1.6.9 (approval 37): also the next turn alone within 1200 m once the turn ahead is within NEXT_NEAR (as epp/KorTbt asks).
         // 1.7.0 (approval 45): a next turn that can be an underpass or overpass fork (GuideFork.grade) alone within FAR_CODE_MAX
@@ -1705,6 +1706,11 @@ final class MapRead {
             preNear = preDir = preFar = 0;
             preRoad = preLink = -1;
         }
+        // 1.3.3 beta (approval 402): a roundabout next: its ways out alone, by the way this turn is left by
+        if (a.njunction == 1) {
+            ringAhead(a);
+            return;
+        }
         if (outId != a.id || outRoad == null || now() - outAt > OUT_MS) return;
         // 1.6.9 (approval 40): after a plain fork only a turn that can be an underpass or overpass fork
         if (outPlain && !GuideFork.grade(a.ntype)) return;
@@ -1878,6 +1884,70 @@ final class MapRead {
         if (!s.equals(shLogged)) {
             shLogged = s;
             Log.i("EPP-MAP", s + " took " + (now() - t) + " ms turn " + a.id + " m " + (int) a.meters + " + " + (int) a.nm);
+        }
+    }
+
+    /**
+     * 1.3.3 beta (approval 402): the roundabout that follows the turn ahead within AHEAD_TURN_M: its ways out read as rounds() reads those of the turn ahead, from the way
+     * the turn ahead takes (outRoad; at a roundabout its own way out, rpOut). Found once it is sent with every answer about this turn (epp/KorTbt.next),
+     * and stands for the roundabout as it comes up until its own look has read the ring (rpAhead).
+     */
+    private static final int RA_TRIES = 6;
+    private static int raId, raOf, raTries, raRounds, raReads, raExit;
+    private static float[] raShape;
+    private static long raAt = -100000L;
+    private static String raLogged = "";
+
+    private static void ringAhead(Ask a) {
+        if (a.nid != raId) {
+            raId = a.nid;
+            raTries = raRounds = raReads = 0;
+            raShape = null;
+            raLogged = "";
+        }
+        raOf = a.id;
+        raExit = a.nexit;
+        raAt = now();
+        if (raShape != null || raTries >= RA_TRIES || a.wait || guard.ringsOff() || a.nm > AHEAD_TURN_M || a.nm <= 0 || now() - lookAt > THIRD_MS) return;
+        long p, l;
+        int d;
+        if (a.junction == 1) {
+            if (rpId != a.id || rpOut == null) return;
+            p = rpOut.parcel;
+            l = rpOut.link;
+            d = rpOut.dir;
+        } else {
+            if (outId != a.id || outRoad == null || now() - outAt > OUT_MS || outPlain || DISPLAY.provisional()) return;
+            p = outRoad.parcel;
+            l = outRoad.link;
+            d = outDir;
+        }
+        long t = now();
+        // what is read here does not count for the roundabout ahead's own look
+        int kept = ringReads;
+        String s;
+        try {
+            RingReader r = new RingReader();
+            RingExit x = new RingExit(r);
+            double len = r.length(p, l, d);
+            if (len > 0 && x.find(p, l, d, len, a.nm)) raShape = ringShape(x, a.nexit, a.nm);
+            raTries++;
+            raRounds = 0;
+            s = raShape == null ? "none (" + (len <= 0 ? "way out not read" : x.why) + ")" : (int) raShape[1] + " dir " + raShape[2];
+        } catch (Later e) {
+            raReads += ringReads - kept;
+            if (++raRounds < RING_ROUNDS && raReads < RING_MOST) return;
+            raTries = RA_TRIES;
+            s = "none (too much to read)";
+        } catch (RuntimeException e) {
+            raTries = RA_TRIES;
+            s = "error " + e.getClass().getSimpleName() + KorErr.at(e);
+        } finally {
+            ringReads = kept;
+        }
+        if (!s.equals(raLogged)) {
+            raLogged = s;
+            Log.i("EPP-MAP", "ring ahead " + a.nid + " type " + a.ntype + " -> " + s + " took " + (now() - t) + " ms turn " + a.id + " m " + (int) a.meters + " + " + (int) a.nm);
         }
     }
 
@@ -2265,6 +2335,9 @@ final class MapRead {
     private static int rpId, rpTries, rpRounds;
     private static long rpAt;
     private static float[] rpShape;
+    /** 1.3.3 beta (approval 402): the shape read before this roundabout came up (ringAhead), and the way out it is left by, null not known */
+    private static float[] rpAhead;
+    private static RingExit.Way rpOut, ringOwn;
     private static final int RP_TRIES = 6, RP_APART = 20;
     private static final long RP_MS = 3000L;
 
@@ -2273,7 +2346,14 @@ final class MapRead {
             rpId = a.id;
             rpTries = rpRounds = 0;
             rpShape = null;
+            rpOut = null;
+            rpAhead = raShape != null && raOf != a.id && raExit == a.exit && now() - raAt <= OUT_MS ? raShape : null;
         }
+        float[] r = rings(a);
+        return r != null ? r : rpAhead;
+    }
+
+    private static float[] rings(Ask a) {
         if (rpShape != null || a.wait || !onRoad || guard.ringsOff() || rpTries >= RP_TRIES || rpTries > 0 && rpRounds == 0 && now() - rpAt < RP_MS) return rpShape;
         // what is read here the record's own look (ring) finds read already
         if (a.id != ringId) {
@@ -2287,7 +2367,10 @@ final class MapRead {
             if (p == null || p.length != 6 || p[0] != 0 || p[3] != 0 && p[3] != 1 || p[4] < 0 || p[4] > p[5]) return null;
             RingExit x = new RingExit(new RingReader());
             double m = Math.max(1, a.meters - Math.max(0, kmh()) * (at - a.at) / 3600.0);
-            if (x.find(p[1], p[2], (int) p[3], p[5] - p[4], m)) rpShape = ringShape(x, a.exit, a.meters);
+            if (x.find(p[1], p[2], (int) p[3], p[5] - p[4], m)) {
+                rpShape = ringShape(x, a.exit, a.meters);
+                if (rpShape != null) rpOut = ringOwn;
+            }
             note(a.id, "ring shape turn " + a.id + " ", rpShape == null ? "none" + (x.why.length() > 0 ? " (" + x.why + ")" : "") : (int) rpShape[1] + " dir " + rpShape[2]);
         } catch (Later e) {
             if (++rpRounds < RING_ROUNDS && ringReads < RING_MOST) return null;
@@ -2310,6 +2393,7 @@ final class MapRead {
                 own = e;
             }
         }
+        ringOwn = own == null ? null : own.way;
         if (own == null && !u) return null;
         int mine = ringBit(ask), roads = mine;
         for (RingExit.Exit e : x.exits)
@@ -2602,9 +2686,10 @@ final class MapRead {
         // 1.7.3 (approval 82): the next turn's junction read ahead (shape()), unless a picture or a way in was found for it
         boolean sh = a.nid != 0 && shId == a.nid && shDone && !(n && (preNear != 0 || preFar != 0));
         i.putExtra("nid", a.nid);
-        i.putExtra("ntype", sh ? 13 : n ? preNear : 0);
-        i.putExtra("ndir", sh ? shDir : n ? preDir : 0);
-        i.putExtra("nroads", sh ? shRoads : 0);
+        boolean ra = a.nid != 0 && a.njunction == 1 && raId == a.nid && raShape != null;
+        i.putExtra("ntype", ra ? 32 : sh ? 13 : n ? preNear : 0);
+        i.putExtra("ndir", ra ? Math.round(raShape[2] / 7.5f) : sh ? shDir : n ? preDir : 0);
+        i.putExtra("nroads", ra ? (int) raShape[1] : sh ? shRoads : 0);
         i.putExtra("nfar", n ? preFar : 0);
         i.putExtra("nroad", n ? preRoad : -1);
         i.putExtra("nlink", n ? preLink : -1);
