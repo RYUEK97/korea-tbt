@@ -19,9 +19,10 @@
 - K7 TBT (`k7.tbt`)
 - Enhanced Phone Projection (`enhanced.projection`)
 - 내 폰만 카플레이 (`korea.onephone`). 이 기능은 1.2.0부터 Korea TBT에 들어 있습니다. **지우면 등록한 폰도 지워지니** Korea TBT를 설치한 뒤 [설정](settings.md#내-폰만-카플레이)에서 다시 등록하세요
+- AA DPI and CarPlay (`toucheat.aa.dpi`). Korea TBT보다 나중에 설치하면 Korea TBT의 설정이 처음 값으로 돌아갑니다. 1.3.1 beta부터 함께 설치할 수 없습니다. 둘 다 쓰던 차는 이 패키지를 지워야 Korea TBT를 업데이트할 수 있습니다
 - ccNC Gen5W LivePatch (`ccnc.gen5w-livepatch`, 1.1.25에서 확인)
 
-앞의 네 가지는 남아 있으면 NEMESIS가 설치를 막습니다. ccNC Gen5W LivePatch는 미리 막지 못하고, 몇 분 뒤 `Conflicts with ccNC Gen5W LivePatch: ...`로 멈춥니다. 둘이 순정 내비 앱의 같은 곳을 고치기 때문입니다. 지우면 그 패키지가 바꾸던 화면(음량 표시 등)은 순정으로 돌아갑니다. ccNC의 다른 패키지와 함께 쓸 수 있는지는 확인하지 못했습니다.
+앞의 다섯 가지는 남아 있으면 NEMESIS가 설치를 막습니다. ccNC Gen5W LivePatch는 미리 막지 못하고, 몇 분 뒤 `Conflicts with ccNC Gen5W LivePatch: ...`로 멈춥니다. 둘이 순정 내비 앱의 같은 곳을 고치기 때문입니다. 지우면 그 패키지가 바꾸던 화면(음량 표시 등)은 순정으로 돌아갑니다. ccNC의 다른 패키지와 함께 쓸 수 있는지는 확인하지 못했습니다.
 
 Enhanced Phone Projection처럼 Turn-by-Turn을 필요로 하는 패키지는 Turn-by-Turn보다 먼저 지웁니다.
 
@@ -37,7 +38,7 @@ Korea TBT에는 [HMG-API](https://github.com/Open-HMG/HMG-API)가 필요 없습�
 
 ## 설치
 
-1. [Releases](../../../releases)에서 `Korea-TBT-<버전>-USB.zip`을 받습니다. 1.3.0 beta는 3 MB쯤이고, 지도 자료가 든 0.4.0부터 1.2.2까지는 12 MB쯤입니다.
+1. [Releases](../../../releases)에서 `Korea-TBT-<버전>-USB.zip`을 받습니다. 1.3.0 beta부터는 3 MB쯤이고, 지도 자료가 든 0.4.0부터 1.2.2까지는 12 MB쯤입니다.
 2. 압축을 USB 맨 위에 풉니다. USB를 열었을 때 `NEMESIS.data`와 `packages` 폴더가 바로 보여야 합니다. `source` 폴더는 이 판의 소스이고 설치에는 쓰이지 않습니다.
 3. USB를 차에 꽂고 NEMESIS에서 설치합니다.
 4. 헤드유닛을 다시 켭니다.

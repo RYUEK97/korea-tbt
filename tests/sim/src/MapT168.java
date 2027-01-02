@@ -30,10 +30,10 @@ public class MapT168{static int bad,idx=0;static Intent lastAnswer,ask;static lo
   System.out.println("code from "+KorTbt.class.getProtectionDomain().getCodeSource().getLocation().getPath());String s;int f;
   System.out.println("-- 누리: one underpass-marked way almost straight on, keep left");
   seobyeon(true);idx=3;s=drive(idx,13,1500,300,MapT168::naver);f=firstOf(s,91);
-  ck("E1 91 from the second clean 100 m step above 1 km (about 1.15 km; until 1.6.7: 650 m), never back to 71 before the near picture",f>=1100&&f<=1200&&s.indexOf("71@",s.indexOf("91@"))<0&&s.contains("near@"),s+" |"+early);
+  ck("E1 91 from the second clean 100 m step above 1 km (about 1.3 km; until 1.3.0 beta only within 1.2 km), never back to 71 before the near picture",f>=1100&&f<=1300&&s.indexOf("71@",s.indexOf("91@"))<0&&s.contains("near@"),s+" |"+early);
   ck("E1 judged once a step: one marked fork at the first clean step, taken at the next",early.trim().split(" taken")[0].contains("/1 ")&&early.contains(" taken")&&early.indexOf("taken")>early.indexOf("/1 "),early.trim());
   rest();seobyeon(false);idx=6;s=drive(idx,13,1500,300,MapT168::naver);f=firstOf(s,88);
-  ck("E2 the same with an overpass mark: 88 early",f>=1100&&f<=1200,s);
+  ck("E2 the same with an overpass mark: 88 early",f>=1100&&f<=1300,s);
   System.out.println("-- not early");
   rest();clear();MapLib.node("ma",0,-30);MapLib.node("m1",0,0);MapLib.road("m0","ma");MapLib.road("ma","m1");MapLib.node("O",-78,260);MapLib.road("ma","O",1,0,0,0);MapLib.node("L",-78,290);MapLib.node("U",5,300);MapLib.node("R",88,287);
   MapLib.road("m1","L");MapLib.road("m1","U",0,1,0,0);MapLib.road("m1","R");idx=9;s=drive(idx,13,1500,300,MapT168::naver);
@@ -41,7 +41,7 @@ public class MapT168{static int bad,idx=0;static Intent lastAnswer,ask;static lo
   rest();seobyeon(true);idx=12;s=drive(idx,13,1500,300,r->r>=1000?(r+100)/200*200:r);f=firstOf(s,91);
   ck("N2 the phone's distance in steps of 200 m above 1 km (no clean steps): nothing early there; below 1 km by its exact distance (about 850 m)",f<1000&&f>650,s+" |"+early);
   rest();seobyeon(true);idx=15;s=drive(idx,14,1500,300,MapT168::naver);
-  ck("E4 keep right there (14): beside the underpass on the right (84, as marks() gives it at 650 m) early",firstOf(s,84)>=1100&&firstOf(s,84)<=1200,s+" |"+early);
+  ck("E4 keep right there (14): beside the underpass on the right (84, as marks() gives it at 650 m) early",firstOf(s,84)>=1100&&firstOf(s,84)<=1300,s+" |"+early);
   System.out.println("-- the same turn under a new number after it was taken (the phone's list sent again at 1000 m)");
   rest();seobyeon(true);idx=18;String seq="";int pf=-1,c1=0,c2=0;for(int real=1500;real>=600;real-=10){int k=real>1000?idx:idx+1;int n=naver(real);
    int[] r=frame(k,13,real,n,"가 방면",real>1000?0:n);if(r[3]==0&&KorTbt.far!=pf){seq+=" "+KorTbt.far+"@"+real;pf=KorTbt.far;}
