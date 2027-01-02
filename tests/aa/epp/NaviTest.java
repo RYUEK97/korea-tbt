@@ -86,6 +86,14 @@ public final class NaviTest {
         is("one without: none", ask(q), "2 7 0 0 0 0 0 0 -1 -1 0 0 0 0 0 0");
         reply = new Object[] {"type", 46, "dir", 36, "roads", 5, "big", 10193, "arrow", 10194, "ntype", 17, "ndir", 12};
         is("into the underpass on the left, then an exit", ask(q), "2 7 91 46 0 36 10193 10194 -1 -1 164 17 0 12 0 0");
+        // 1.2.2 (approval 358): a roundabout with its way out known is asked about as one, its ways out come back as side streets
+        reply = new Object[] {"type", 32, "roads", 2065, "dir", 36};
+        is("a roundabout", ask("30 0 1 -90 1 300 1 0 -1 0 0 0 0 0"), "2 7 0 32 2065 36 0 0 -1 -1 0 0 0 0 0 0");
+        is("its question", of(last(), "type", "junction", "exit", "limit"), "30 1 -90 650");
+        ask("30 0 1 0 0 300 1 0 -1 0 0 0 0 0");
+        is("its way out not known: the road alone", of(last(), "type", "junction"), "63 0");
+        ask("30 0 1 -90 1 700 1 0 -1 0 0 0 0 0");
+        is("too far yet: the road alone", of(last(), "type", "junction"), "63 0");
         for (int[] p : new int[][] {{46, 12, 84}, {45, 36, 85}, {45, 12, 90}, {44, 36, 88}, {44, 12, 81}, {43, 36, 82}, {43, 12, 87}, {17, 12, 164}, {18, 36, 165}})
             is("near " + p[0] + " to " + p[1], KorNavi.far(p[0], p[1]), p[2]);
         reply = new Object[] {"far", 161};

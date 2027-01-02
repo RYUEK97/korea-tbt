@@ -195,7 +195,8 @@ public final class KorLanes {
      * they are not that turn's) as "전방교차로 2,3차로", in turn with the road's name as the turn's own lanes. Only a set whose lanes to
      * take all lead straight on and nowhere else (K7: 147 of the 176 sets refused, 24 of them with every lane good, so
      * without words; the other 29 have a lane to take that turns, mostly to the other side: refused as before). THROUGH: the kind that
-     * stands for it in now() and lead(). 0.4.0 (approval 247): goes with tbt_lane_words, no switch of its own any more
+     * stands for it in now() and lead(). 0.4.0 (approval 247): goes with tbt_lane_words; 1.3.3 beta (approval 399): with a
+     * switch of its own again, tbt_lane_ahead
      */
     static final int THROUGH = KorSay.THROUGH;
     /** 0.0.2 (approval 155): tbt_lane_words, on without a line: off, the road's name alone; the lanes' frames and the fork's picture stay */
@@ -204,6 +205,14 @@ public final class KorLanes {
     static synchronized boolean wordsOn() {
         if (wordsOn == null) wordsOn = !"0".equals(KorSet.value("tbt_lane_words"));
         return wordsOn;
+    }
+
+    /** 1.3.3 beta (approval 399): tbt_lane_ahead, on without a line: off, no words for the lanes of a crossroad ahead; the turn's own stay */
+    static Boolean aheadOn;
+
+    static synchronized boolean aheadOn() {
+        if (aheadOn == null) aheadOn = !"0".equals(KorSet.value("tbt_lane_ahead"));
+        return aheadOn;
     }
 
     /** whether the lanes to take of this set all lead straight on only: those of a crossroad passed straight */
@@ -247,7 +256,7 @@ public final class KorLanes {
         boolean ok = l == null || fits(type, l[0], l[1] != 0, l[2] != 0);
         long k = ok ? -1 : index * 64L + type;
         if (k != refused && !ok) Log.i("EPP-TBT", "lanes index " + index + " are not for type " + type
-                + (l[0] == AHEAD ? wordsOn() ? ": straight on, the junction ahead" : ": straight on, switched off" : ""));
+                + (l[0] == AHEAD ? wordsOn() && aheadOn() ? ": straight on, the junction ahead" : ": straight on, switched off" : ""));
         refused = k;
         return ok;
     }

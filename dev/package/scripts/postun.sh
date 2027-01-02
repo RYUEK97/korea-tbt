@@ -1,6 +1,6 @@
 #!/system/bin/sh
 # The switches go; what was chosen (the tbt lines in /data/nemesis/epp/settings) stays, so that it comes back with the package.
-for k in tbt tbt_offset tbt_map tbt_osm tbt_lane_words tbt_angle tbt_auto tbt_one tbt_record; do rm -f /data/nemesis/epp/switches/$k; done
+for k in tbt tbt_offset tbt_map tbt_osm tbt_lane_words tbt_lane_ahead tbt_angle tbt_auto tbt_one tbt_record; do rm -f /data/nemesis/epp/switches/$k; done
 # the page's optimised copy (app_process makes it)
 rm -f /data/dalvik-cache/*k7logs.jar@classes.dex
 # The drive records, the system log, the map of the forks, the registered phone (approval 366), the note of the phone that has the link and what older versions left of the registered roads are deleted when the package is removed, never when it is updated. NEMESIS runs this script from a copy

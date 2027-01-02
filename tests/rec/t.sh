@@ -320,11 +320,11 @@ echo 4 > $W/car/.why; rm -f /tmp/rt/ap; echo tbt_record=0 > $W/settings; RT_ROOM
 unset RT_ROOM; rm $B/app_process
 
 echo "-- 0.1.1 (approvals 189, 192, 193): the settings in log.txt, the one-phone lines, Android Auto's turns counted"
-S1="settings tbt=1 tbt_map=1 tbt_lane_words=1 tbt_angle=1 tbt_osm=1 tbt_auto=0 tbt_one=0 tbt_record=1 tbt_offset=0"
+S1="settings tbt=1 tbt_map=1 tbt_lane_words=1 tbt_lane_ahead=1 tbt_angle=1 tbt_auto=0 tbt_one=0 tbt_record=1 tbt_offset=0"
 fresh; { nav 10:00:00.000 1; } > $W/feed; run
 ok "189 no line in the file but the recorder's: the defaults, once" '[ "$(grep "^settings" $W/car/*/log.txt)" = "$S1" ]'
 fresh; printf 'tbt_record=1\ntbt_offset=2\ntbt_units=1\ntbt_osm=0\nother_secret=x\ncarplay_scale=1\n' > $W/settings; mkdir -p $W/switches; echo 'choices=80%|90%|100%' > $W/switches/carplay_scale; { nav 10:00:00.000 1; } > $W/feed; run
-ok "189 the ones that are set, a size in percent, nothing of other packages" 'grep -qx "settings tbt=1 .*tbt_osm=0 .*tbt_offset=2 carplay_scale=90" $W/car/*/log.txt && ! grep -q "tbt_units\|secret\|has_" $W/car/*/log.txt'
+ok "189 the ones that are set, a size in percent, nothing of other packages" 'grep -qx "settings tbt=1 .*tbt_offset=2 carplay_scale=90" $W/car/*/log.txt && ! grep -q "tbt_units\|tbt_osm\|secret\|has_" $W/car/*/log.txt'
 fresh; printf 'tbt_record=1\ntbt_one=1\n' > $W/settings; printf 'AA:00:00:00:00:01\ntbt_name=secret *\n' > $W/tbt-one; { nav 10:00:00.000 1; } > $W/feed; run
 ok "366 the registered phone is not in the record" 'grep -q "^settings tbt=1.*tbt_one=1 " $W/car/*/log.txt && ! grep -q "secret\|one_\|AA:00" $W/car/*/log.txt'
 fresh; : > $W/feed; { sleep 1; echo tbt_offset=3 >> $W/settings; nav 10:00:00.000 1; } > $W/late &

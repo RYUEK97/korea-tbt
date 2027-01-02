@@ -601,10 +601,15 @@ public final class KorTbt {
             i.putExtra("route", routeNo + 1);
             i.putExtra("reroutes", reroutes);
             i.putExtra("btw", Math.max(0, betweenM));
-            // 0.3.0 (approvals 216, 219), for the drive record alone: where in the route's list, and the phone's name of the road taken
+            // 1.3.2 beta (approvals 396, 397): what tells two junctions close together apart: the phone's name of the road taken, and its next guidance
+            if (askType != ROAD_ONLY && jRoad.length() > 0) i.putExtra("name", jRoad);
+            if (nextOf == jKey && nextDist > 0 && nextPlain && nextSide == 0 && nextJunction == 0 && enters(nextType)) {
+                i.putExtra("ctype", nextType);
+                i.putExtra("cm", nextDist);
+            }
+            // 0.3.0 (approval 216), for the drive record alone: where in the route's list
             if (places()) {
                 i.putExtra("place", jKey);
-                if (askType != ROAD_ONLY && jRoad.length() > 0) i.putExtra("name", jRoad);
                 // 1.1.1 (approval 328): a roundabout ahead (6: Kakao Navi's, without its way out; 28 to 46: Naver Map's), and the phone's next two
                 // turns: the map tries to tell its way out, for the drive record alone (epp/MapRead.ring); no answer comes back
                 if (jType == 6 || jType >= 28 && jType <= 46) {
@@ -622,6 +627,7 @@ public final class KorTbt {
                 i.putExtra("ntype", pAsk);
                 i.putExtra("nexit", pExit);
                 i.putExtra("nhas", pHas);
+                if (pJunction != 0) i.putExtra("njunc", pJunction);
                 i.putExtra("nm", pDist);
                 if (tId != 0) {
                     i.putExtra("tid", tId);
@@ -733,8 +739,8 @@ public final class KorTbt {
         if (current(id) == gaId) gaId = 0;
         // 1.7.3 (approval 82): the turn's own answer takes the place of the shape read ahead; both in the record, and whether they agree
         if (preHold != 0 && current(id) == preHold) {
-            if (mapId == preHold) Log.i("EPP-TBT", "ahead shape 13 streets " + mapRoads + " dir " + mapDir + ", own " + type + " streets " + roads + " dir " + dir
-                    + ", same " + (type == NEAR_TURN && roads == mapRoads && dir == mapDir ? 1 : 0) + " after " + (now - preAt) + " ms");
+            if (mapId == preHold) Log.i("EPP-TBT", "ahead shape " + mapType + " streets " + mapRoads + " dir " + mapDir + ", own " + type + " streets " + roads + " dir " + dir
+                    + ", same " + (type == mapType && roads == mapRoads && dir == mapDir ? 1 : 0) + " after " + (now - preAt) + " ms");
             preHold = 0;
         }
         aheadId = 0;
@@ -835,7 +841,7 @@ public final class KorTbt {
     private static boolean nextPlain;
     /** the road's name is the same while the turn is the next one and when it is the turn ahead; the instruction is not (Naver Map: the distance in its place) */
     private static String nextRoad = "";
-    private static int pId, pAsk, pType, pExit, pDist;
+    private static int pId, pAsk, pType, pExit, pDist, pJunction, paJunction;
     private static boolean pHas;
     private static String pText = "";
     private static int paId, paNear, paDir, paFar, paType, paExit, paDist, paRoad = -1, paLink = -1;
@@ -879,21 +885,25 @@ public final class KorTbt {
         // after a turn, not asked before, the phone's 71 for 2.9 s). 1.7.0 (approval 45): a next turn that can be an underpass or overpass
         // fork (gradeFork) alone within ASK_GRADE (K7: the next keep left 1,900 m on, the phone's 71 for 2.8 s); beyond
         // ASK_FAR the map answers as for the turn ahead (approval 36: the stock's coded way in only, one coded fork)
-        if (nextOf != jKey || nextType < 0 || !nextPlain || nextSide != 0 || nextJunction != 0 || nextDist <= 0
+        // 1.3.3 beta (approval 402): a roundabout with the phone's own way out (Naver Map) too: its ways out by the map
+        boolean ring = nextJunction == 1 && nextType >= 28 && nextType <= 46 && nextDist <= AHEAD_TURN_M;
+        if (nextOf != jKey || nextType < 0 || !nextPlain || nextSide != 0 || nextJunction != 0 && !ring || nextDist <= 0
                 || remain + nextDist > ASK_FAR && !(comboOf == jKey && comboFork != 0 && mapId == askId && (mapType == EXIT_RIGHT || mapType == EXIT_LEFT))
                         && !(remain <= NEXT_NEAR && nextDist <= (gradeFork(nextType) ? ASK_GRADE : ASK_FAR))) return;
-        if (!(mayBeGrade(nextType) || motorway(nextType) || enters(nextType))) return;
-        int[] q = question(nextType, 0, 0, nextExit);
+        if (!ring && !(mayBeGrade(nextType) || motorway(nextType) || enters(nextType))) return;
+        int[] q = question(nextType, 0, nextJunction, nextExit);
         if (q == null) return;
         pAsk = q[0];
         pHas = q[1] == 1;
         pType = nextType;
         pExit = nextExit;
+        pJunction = nextJunction;
         pDist = nextDist;
         pText = nextRoad;
         // 1.7.5 (approval 88): a plain turn's shape is read anew for every turn ahead (K7: another junction's, the same kinds and metres)
-        int id = (((nextType * 31 + nextExit) * 31 + nextDist) * 31 + jType + (enters(nextType) ? jKey * 65599 : 0) + routeNo * 1000003) * 2;
+        int id = (((nextType * 31 + nextExit) * 31 + nextDist) * 31 + jType + (ring || enters(nextType) ? jKey * 65599 : 0) + routeNo * 1000003) * 2;
         pId = id == 0 ? 2 : id;
+        if (ring) return;
         // and the one after it, of the same kinds, within the same distance in all
         if (thirdOf != jKey || thirdType < 0 || !thirdPlain || thirdDist <= 0 || remain + nextDist + thirdDist > ASK_FAR) return;
         if (!(mayBeGrade(thirdType) || motorway(thirdType) || enters(thirdType))) return;
@@ -932,13 +942,16 @@ public final class KorTbt {
         boolean grade = gradePic(near), ramp = near == 17 || near == 18, in = far >= 160 && far <= 162;
         // 1.7.3 (approval 82): a plain turn's junction read ahead
         boolean junc = !in && near == NEAR_TURN && enters(pType) && pDist <= AHEAD_TURN_M && roads > 0 && (roads & ~0x7fff) == 0;
+        boolean round = near == 32 && pJunction == 1 && roads > 0 && (roads & ~0x7fff) == 0;
+        if (pJunction == 1 && !round) return;
+        junc |= round;
         // "none" does not take the last one back: it runs out
         if (!grade && !ramp && !in && !junc || dir < 0 || dir > 47) return;
         if (in && !enters(pType) || (grade || ramp) && enters(pType)) return;
         // the way onto a motorway found for this same turn stands: the shape does not take its far picture away
         if (junc && paId == nid && paNear == 0 && paFar >= 160 && paFar <= 162 && now - paAt <= ANSWER_MS) return;
-        if (junc && !(paId == nid && paNear == NEAR_TURN && paRoads == roads && paDir == dir))
-            Log.i("EPP-TBT", "next turn " + pType + "+" + pDist + ": shape ahead 13 streets " + roads + " dir " + dir);
+        if (junc && !(paId == nid && paNear == near && paRoads == roads && paDir == dir))
+            Log.i("EPP-TBT", "next turn " + pType + "+" + pDist + ": shape ahead " + near + " streets " + roads + " dir " + dir);
         paId = nid;
         paNear = grade || ramp || junc ? near : 0;
         paRoads = junc ? roads : 0;
@@ -946,6 +959,7 @@ public final class KorTbt {
         paFar = grade || ramp ? farBy(near, dir) : junc ? 0 : far;
         paType = pType;
         paExit = pExit;
+        paJunction = pJunction;
         paDist = pDist;
         paText = pText;
         paAt = now;
@@ -978,7 +992,7 @@ public final class KorTbt {
 
     /** whether the last answer about a next turn is about this one */
     private static boolean asked(int type, int side, int junction, int exit, String road, long now) {
-        return paId != 0 && (now - paAt <= ANSWER_MS || paKept) && type == paType && side == 0 && junction == 0 && exit == paExit && (road.equals(paText) || metres(paText));
+        return paId != 0 && (now - paAt <= ANSWER_MS || paKept) && type == paType && side == 0 && junction == paJunction && exit == paExit && (road.equals(paText) || metres(paText));
     }
 
     /** the phone's words of a turn further on are only its distance (Kakao Navi: 291m) */
@@ -1061,7 +1075,7 @@ public final class KorTbt {
     private static int[] question(int type, int side, int junction, int exit) {
         if (side != 0) return null;
         boolean has = exit != 0;
-        if (junction == 1) return has || type == 0 ? new int[] {type, 1} : null;
+        if (junction == 1) return has || type == 0 || type >= 28 && type <= 46 ? new int[] {type, 1} : null; // 1.2.2 (approval 358): straight on round it (0) too
         if (junction != 0) return null;
         switch (type) {
             case 0: case 3: case 5: return new int[] {3, has ? 1 : 0};
@@ -1127,6 +1141,12 @@ public final class KorTbt {
         return type == 0 || type == 5 || gradeFork(type);
     }
 
+    /** 1.2.2 (approvals 376 to 378): a keep or slight turn at a plain fork that the map knows (MapRead): its streets, and a slight turn's direction, take the fixed ones' place */
+    private static boolean sideOn(int type) {
+        return (type == 13 || type == 52 ? mapDir >= 33 && mapDir <= 45 : type == 14 || type == 53 ? mapDir >= 3 && mapDir <= 15 : type == 49 ? mapDir > 24 : type == 50 ? mapDir > 0 && mapDir < 24 : ahead(type) && mapDir == 0) // 1.2.2 (approval 380): straight on
+                && askId != 0 && mapId == askId && mapType == NEAR_TURN && mapRoads != 0;
+    }
+
     /**
      * The map's answer for this turn as {near display, streets, direction, far picture or 0}, or null.
      * 1.7.8 (approval 102): a plain junction's shape (NEAR_TURN) stands until the map's next answer or the turn's
@@ -1134,7 +1154,7 @@ public final class KorTbt {
      * for 11 s, the arrow 225 degrees was the phone's plain 270 meanwhile). Anything else runs out as before.
      */
     private static int[] fromMap(int id, int type, int junction, long now) {
-        if (id == 0 || id != mapId || now - mapAt > (aheadId == id ? AHEAD_MS : ANSWER_MS) && mapType != NEAR_TURN && !(mapCarry && id == carried)) return null;
+        if (id == 0 || id != mapId || now - mapAt > (aheadId == id ? AHEAD_MS : ANSWER_MS) && mapType != NEAR_TURN && !(mapCarry && id == carried) && !(mapType == 32 && id == preHold)) return null;
         boolean grade = gradePic(mapType);
         // straight on and "keep": the phone's picture stays unless there is an underpass or overpass
         boolean ramp = mapType == 17 || mapType == 18;
@@ -1565,6 +1585,7 @@ public final class KorTbt {
         holdEnd();
         nodeId = 0;
         none();
+        rowsOff();
         comboOf = bothOf = -1;
         KorLanes.clear();
         jMay = false;
@@ -1674,7 +1695,7 @@ public final class KorTbt {
                 nextRoad = w;
                 nextOf = jKey;
                 // 1.7.0 (approval 44): the underpass's answer stands only while this row is the turn it was about
-                if (paKept && jKey == paOf && !(nextPlain && type == paType && side == 0 && junction == 0 && exit == paExit && dist == paDist
+                if (paKept && jKey == paOf && !(nextPlain && type == paType && side == 0 && junction == paJunction && exit == paExit && dist == paDist
                         && w.equals(paText))) {
                     paKept = false;
                     Log.i("EPP-TBT", "next turn changed: the answer from before runs out");
@@ -1749,6 +1770,7 @@ public final class KorTbt {
                 fit = true;
                 through = false;
             }
+            if (through && !KorLanes.aheadOn()) through = false; // 1.3.3 beta (approval 399): switched off; the turn's own, found just above, stay
             // 1.0.99 (approvals 297, 300): no words of the lanes while the distance has leapt ahead of the turn's number, nor while another turn's picture stays
             KorLanes.now(on && routeState == 1 && !blank && !away && (fit || through) && holding != 1 && !leaping(now), index, through ? KorLanes.THROUGH : jType);
             if (holding == 1) return; // 0.4.0 (approval 131): nothing of the next turn's yet
@@ -2445,7 +2467,7 @@ public final class KorTbt {
             // at once, also beside more than the old turn's last metres: the old distance stood beside the new picture for 0.5 to 0.9 s
             // otherwise (K7, 11 turns given up on the way, each with the right distance between the turns; in thirteen
             // drives once 3.9 km for 385 m, for 0.1 s)
-            if (betweenM > 0 && betweenM < 100000 && !spent && since <= FILL_MS)
+            if (betweenM > 0 && betweenM < (rowMoved ? 1000000 : 100000) && !spent && since <= FILL_MS)
                 fill = est;
             else if (since > FILL_MS && remain <= LAST_M && heading >= 0 && !arrives(type) && (stood(now) || !wasAway && !going(now))) {
                 // 1.7.1 (approval 59): the old turn's last metres stand still for FILL_MS. The car stands, or its speed is
@@ -2546,7 +2568,7 @@ public final class KorTbt {
                         mapDir = paDir;
                         mapAt = now;
                         // 1.7.3 (approval 82): a junction's shape read ahead stands until this turn's own answer
-                        if (paNear == NEAR_TURN) {
+                        if (paNear == NEAR_TURN || paNear == 32) {
                             preHold = askId;
                             preAt = now;
                         }
@@ -2569,7 +2591,7 @@ public final class KorTbt {
                         tgtAt = now;
                     }
                     Log.i("EPP-TBT", "turn " + index + ": the map's answer from before, " + (paNear != 0 ? paNear : paFar)
-                            + (paNear == NEAR_TURN ? " streets " + paRoads + " dir " + paDir : ""));
+                            + (paNear == NEAR_TURN || paNear == 32 ? " streets " + paRoads + " dir " + paDir : ""));
                     paId = 0;
                 }
                 askNext(remain);
@@ -2633,9 +2655,10 @@ public final class KorTbt {
                 else {
                     int bits = disp[1] < 0 ? 0 : sideBits(angles, disp[1]);
                     if (rest) bits = restStreets(type);
+                    else if (sideOn(type)) bits = mapRoads;
                     else if (fork(type) || type == 52 || type == 53) bits |= forkNear(type == 13 || type == 52)[1];
                     else if (type == 9) bits |= onRampNear(rampSide(exit, side))[1];
-                    r = new int[] {disp[0], bits, disp[2], barK7(remain, d)};
+                    r = new int[] {disp[0], bits, !rest && sideOn(type) ? mapDir : disp[2], barK7(remain, d)};
                 }
                 // 1.6.5 (N2/N3): a motorway exit with the next turn close after it: the stock's combined exit picture
                 if (r[0] == EXIT_RIGHT || r[0] == EXIT_LEFT) r = exitCombo(r);
@@ -2654,7 +2677,7 @@ public final class KorTbt {
         boolean preGrade = !mine && pre && quickFork(type) && gradePic(paNear) && spoken == null;
         if (!mine && r == null && fill > 0 && state == 1 && remain <= QUICK_M && disp != null && f == null && !toll && !rest && !arrives(type)
                 && (!mayBeGrade(type) || quickFork(type)) && !motorway(type)
-                && (!(paKey == k && paNear != 0 && paNear != NEAR_TURN) || preGrade) && fill <= D_GENERAL) {
+                && (!(paKey == k && paNear != 0 && paNear != NEAR_TURN && paNear != 32) || preGrade) && fill <= D_GENERAL) {
             // 1.8.0 (approvals 110 and 113): the distance its bar counts from is set once, as the picture comes
             // up (until 1.7.9.1 anew with every update, by the speed then: K7, a bar of 5 and then 6), and by the road as the
             // turn's own near picture takes it (base(): 350, 550 or 1050 m; the car's own road, the road into the turn is not known yet),
@@ -2671,7 +2694,7 @@ public final class KorTbt {
             r = new int[] {disp[0], disp[1] < 0 ? 0 : sideBits(angles, disp[1]), disp[2], barK7(fill, d)};
             if (quickFork(type)) r[1] |= forkNear(type == 13)[1];
             // 1.7.3 (approval 82): with the junction's shape read ahead, when the map has it
-            if (pre && paNear == NEAR_TURN) r = new int[] {NEAR_TURN, paRoads, paDir, r[3]};
+            if (pre && (paNear == NEAR_TURN || paNear == 32)) r = new int[] {paNear, paRoads, paDir, r[3]};
             if (map != null) r = new int[] {map[0], map[1], map[2], r[3]};
             if (preGrade) {
                 r = new int[] {paNear, 0, paDir, r[3]};
@@ -2896,7 +2919,118 @@ public final class KorTbt {
 
     /** the turn's distance from the turn before it (Naver: mDistanceBetweenManeuver), from the glue just before turn() */
     public static synchronized void between(int m) {
-        betweenM = m;
+        betweenM = rowMoved ? rowBetween : m;
+    }
+
+    // ---- 1.2.2 (approvals 379 and 381): what the phone guides and the car only passes by (a rest area, the way into a tunnel) is no turn for the stock navigation:
+    // the turn after it stands as the turn ahead, with the way to it: to the point passed by, and from there on as the phone's list has it
+
+    /** the phone's list from its turn ahead on, without what is only passed by: at most ROWS turns, each {number, metres from the turn before it here} */
+    private static final int ROWS = 3, FAR_MOST = 10000000;
+    private static final int[] rowNo = new int[ROWS], rowM = new int[ROWS];
+    private static int rows, rowRaw = -1, rowSum, rowBetween;
+    private static boolean rowMoved, toldSkip, toldOwn;
+    /** the phone's turn ahead and distance as they came last; that distance is this turn's own; since when it is ahead; when the distance leapt before the number */
+    private static int rawNo = -1, rawM;
+    private static boolean rawOwn;
+    private static long rawAt, rawLeapAt;
+    /** the turn told for it last, with its distance; that distance was its own (toldOwn) */
+    private static int toldNo = -1, toldM;
+    /** what the turn told for it is (kind and road), and the list's first turn now: Naver Map gives the same turn a new number each time it sends its list */
+    private static String toldIs = "", rowIs = "";
+    /** for the glue: the metres to the turn moved() names */
+    public static int movedM;
+
+    /** the turn ahead by the phone's list; before row() */
+    public static synchronized void rows(int raw) {
+        rows = rowSum = rowBetween = 0;
+        rowIs = "";
+        rowRaw = raw;
+        rowMoved = false;
+    }
+
+    /** the next row of the list, from the turn ahead on; false: no more of them needed */
+    public static synchronized boolean row(int no, int type, int side, int junction, int between, String desc, String road) {
+        if (rows >= ROWS) return false;
+        if (no == rowRaw) rowBetween = Math.max(between, 0);
+        else {
+            if (between <= 0) return false;
+            rowSum = Math.min(rowSum + Math.min(between, FAR_MOST), FAR_MOST);
+        }
+        if (passedBy(type, side, junction, desc == null ? "" : desc, road == null ? "" : road)) return true;
+        if (rows == 0) rowIs = type + " " + (road != null && road.trim().length() > 0 ? road.trim() : desc == null ? "" : desc);
+        rowNo[rows] = no;
+        rowM[rows] = rowSum;
+        rowSum = 0;
+        return ++rows < ROWS;
+    }
+
+    static boolean passedBy(int type, int side, int junction, String desc, String road) {
+        if (side != 0 || junction != 0 || !ahead(type)) return false;
+        return rest(type, junction, desc + " " + road) || tunnel(desc) && (road.trim().length() == 0 || tunnel(road)) || tunnel(road) && desc.trim().length() == 0;
+    }
+
+    private static boolean tunnel(String s) {
+        return s.replace(" ", "").equals("터널진입");
+    }
+
+    /** the turn that stands as the turn ahead (movedM: its distance) for the phone's with metres left; -1: the phone's own, as it is */
+    public static synchronized int moved(int metres) {
+        long now = System.nanoTime() / 1000000L;
+        if (rawLeapAt > 0 && now - rawLeapAt > LEAP_MS) rawLeapAt = 0;
+        if (rowRaw != rawNo) {
+            rawOwn = metres > 0 && (metres != rawM || rawLeapAt > 0);
+            rawAt = now;
+            rawLeapAt = 0;
+        } else {
+            boolean own = rawOwn;
+            if (metres > 0 && (metres != rawM || metres > LAST_M && now - rawAt > PUT_MS)) rawOwn = true;
+            if (own && rawM > 0 && rawM <= QUICK_M && metres > rawM + 20) rawLeapAt = now;
+        }
+        int extra = rows == 0 ? 0 : rowM[0], to = rows == 0 ? rowRaw : rowNo[0];
+        boolean skip = to != rowRaw, over = toldSkip || skip, goes = toldOwn && (to == toldNo || over && rowIs.length() > 0 && rowIs.equals(toldIs));
+        int m = metres;
+        if (skip && rawLeapAt > 0 && goes) m = toldM; // the next turn's distance before its number
+        else if (skip && rawOwn) m = Math.min(metres, FAR_MOST) + extra;
+        else if (!rawOwn && goes && toldM > 0) m = toldM; // the number has gone on, its distance not yet: what stands goes on
+        if (rowRaw != rawNo && skip) Log.i("EPP-TBT", "turn " + rowRaw + " is only passed by: turn " + to + " ahead, " + extra + " m after it");
+        rawM = metres;
+        rawNo = rowRaw;
+        toldNo = to;
+        toldM = m;
+        movedM = m;
+        rowMoved = skip;
+        rowBetween += extra;
+        if (!rawOwn && goes && over && toldM > 0) { // its way as it was told last, until the phone's next distance
+            rowMoved = true;
+            rowBetween = toldM;
+        }
+        toldIs = rowIs;
+        toldOwn = rawOwn || goes;
+        toldSkip = skip || toldSkip && !rawOwn;
+        return skip || m != metres ? to : -1;
+    }
+
+    /** the guidance is over, or its list is another app's: nothing is moved */
+    public static synchronized void rowsOff() {
+        rows = 0;
+        rowRaw = rawNo = toldNo = -1;
+        rowMoved = rawOwn = toldSkip = toldOwn = false;
+        rawM = toldM = 0;
+        rawLeapAt = 0;
+    }
+
+    /** the number of the n-th turn after turn no, without those only passed by; -1 none */
+    public static synchronized int rowAt(int no, int n) {
+        rowHit = rows > 0 && rowNo[0] == no;
+        return !rowHit ? no + n : n >= 0 && n < rows ? rowNo[n] : -1;
+    }
+
+    private static boolean rowHit;
+
+    /** the metres to the turn rowAt() named, from the turn before it; m: by the phone's list */
+    public static synchronized int rowDist(int n, int m) {
+        return rowHit && n >= 0 && n < rows ? rowM[n] : m;
     }
 
     /**

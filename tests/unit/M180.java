@@ -52,7 +52,7 @@ public class M180{static int bad;static PrintStream real=System.out;
   fails=i.id;g=go(p(i,0,-90,-90));ck("112 the road in cannot be read: none",g.equals("none not read -5"),g);
   // ---- 107, 108: the notes, from a snapshot of one node (rows of form 2: {parcel, link, status, length, points, x y of the first, second, last but one, last})
   double[][] w={{0,-300},{100,0},{0,100},{-100,0}};g=snap(w,2);ck("107 a crossroad, right turn: ours and the engine's the same",g.equals("true | ours 2065/12 engine 2065/12 arms *90,0,-90 | null"),g);
-  g=snap(new double[][]{{0,-300},{100,0},{0,100},{12,99}},2);ck("107 two roads in one sector: refused with overlap (as before), its roads told",g.startsWith("false | null |  overlap")&&g.contains("roads 4 asked 90")&&g.contains("arms *90,0,7"),g);
+  g=snap(new double[][]{{0,-300},{100,0},{0,100},{12,99}},2);ck("387 two roads in one sector: drawn as the engine moves one aside",g.startsWith("true | ours 19/12 engine 19/12 arms *90,0,7"),g);
   g=snap(new double[][]{{0,-300},{100,0},{70,-70},{0,100}},2);ck("343 two roads to the right, 45 degrees apart: the one at 90",g.startsWith("true | ours ")&&g.contains("/12 ")&&g.contains("arms *90,135,0"),g);
   g=snap(new double[][]{{0,-300},{99,14},{98,-20},{0,100}},2);ck("108 two roads to the right, about as near to 90: refused, sides 2",g.startsWith("false")&&g.contains(" sides 2 roads 4 asked 90 "),g);
   g=snap(new double[][]{{0,-300},{0,100},{-100,0}},2);ck("108 none to the right: refused, far",g.contains(" far")&&g.contains(" sides 0 "),g);

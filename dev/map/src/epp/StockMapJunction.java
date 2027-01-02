@@ -16,6 +16,14 @@ public final class StockMapJunction {
  // Added here (K7 package): the road the matched turn takes, {parcel, link, node x, node y}, for the lookup of the turn after it.
  private static final ThreadLocal<long[]> OUT=new ThreadLocal<long[]>();
  public static long[] out(){return OUT.get();}
+ // 1.3.0 beta (trial 387): the plain junction just drawn, for the stock's own order of side streets (StockStreets)
+ static CompoundJunction.Plain plain;
+ /** approval 407: what the last junction left behind, to be put back after a look for the record alone */
+ static Object[] keep(){return new Object[]{DIAGNOSTIC.get(),NODE.get(),OUT.get(),STREETS.get(),REFUSED.get(),BEND.get(),ARMS.get(),plain,two,CompoundJunction.plain,CompoundJunction.reason,StockMapLookahead.far()};}
+ @SuppressWarnings("unchecked") static void back(Object[] k){DIAGNOSTIC.set((String)k[0]);NODE.set((String)k[1]);OUT.set((long[])k[2]);STREETS.set((String)k[3]);REFUSED.set((String)k[4]);BEND.set((String)k[5]);ARMS.set((long[][])k[6]);
+  plain=(CompoundJunction.Plain)k[7];two=(Boolean)k[8];CompoundJunction.plain=(CompoundJunction.Plain)k[9];CompoundJunction.reason=(String)k[10];StockMapLookahead.far((java.util.Map<String,double[]>)k[11]);}
+ // two of its roads in one sector: no picture of the map before the 1.3.0 beta (trial 387)
+ static boolean two;
  public static String diagnostic(){return DIAGNOSTIC.get();}
  // 1.8.0 (approvals 107, 108), for the record only: the roads of a plain junction drawn, with the engine's maths for them; or why one that
  // was found was not drawn, with its roads. (approval 109): {node x, node y, direction of the road into it} of the one drawn.
@@ -76,7 +84,7 @@ public final class StockMapJunction {
  static boolean same(long ax,long ay,long bx,long by){return ax==bx&&ay==by;}
  public static float[] drawTarget(String encoded,long now,double lon,double lat,double heading,
          String app,int type,int junction,boolean hasExit,int exit,float meters,int threshold,int targetId) {
-  DIAGNOSTIC.set("no-node-match");NODE.remove();OUT.remove();STREETS.remove();REFUSED.remove();ARMS.remove();BEND.remove();
+  DIAGNOSTIC.set("no-node-match");plain=null;NODE.remove();OUT.remove();STREETS.remove();REFUSED.remove();ARMS.remove();BEND.remove();
   if(!allowedApp(app)|| threshold<=0 || (Float.isNaN(meters)||Float.isInfinite(meters)) || meters<0 || meters>threshold
       || (Double.isNaN(lon)||Double.isInfinite(lon))||(Double.isNaN(lat)||Double.isInfinite(lat))||(Double.isNaN(heading)||Double.isInfinite(heading))
       || Math.abs(lon)>180 || Math.abs(lat)>90 || heading<0 || heading>=360
@@ -150,7 +158,8 @@ public final class StockMapJunction {
     if(rows.size()<3){DIAGNOSTIC.set("no-grade-boundary-or-junction");continue;}
     long[] selectedRoad=null;
     ArrayList<Double> angles=new ArrayList<Double>();ArrayList<long[]> ways=new ArrayList<long[]>();int chosen=-1;
-    int roads=0,count=0;boolean overlapping=false;double best=999,second=999,selected=0;int coarseChoices=0;
+    int roads=0,count=0;boolean overlapping=false,shared=false;double best=999,second=999,selected=0;int coarseChoices=0;
+    java.util.Set<String> shut=!ramp&&(left||right)?StockMapLookahead.shutAt(current[0],current[1],end):new HashSet<String>();
     for(long[] r:rows) {
      int near=-1;
      if(same(r[5],r[6],x,y))near=7;
@@ -162,8 +171,11 @@ public final class StockMapJunction {
      if(r==current)continue;
      angles.add(relative);ways.add(new long[]{r[0],r[1],Math.round(relative)});
      int bit=PhoneJunction.roadBit((int)Math.round(relative));
-     if(bit==0 || (roads&bit)!=0){overlapping=true;continue;}
+     if(bit==0){overlapping=true;continue;}
+     // 1.3.0 beta (trial 387): two roads in one sector: the engine moves one of them aside
+     if((roads&bit)!=0)shared=true;
      roads|=bit;
+     if(shut.contains(r[0]+":"+r[1]))continue; // approval 405: a side street, but not the way out
      if(!hasExit && ((left&&relative< -12&&relative>=-157.5)||(right&&relative>12&&relative<=157.5)))coarseChoices++;
      double error=ramp&&!hasExit?((left&&relative< -12)||(right&&relative>12)?0:999):Math.abs(angle(relative-requested));
      if(error<best){second=best;best=error;selected=PhoneJunction.displayAngle(bit);selectedRoad=r;chosen=angles.size()-1;}else if(error<second)second=error;
@@ -186,8 +198,14 @@ public final class StockMapJunction {
     float[] candidate={13,roads,(float)((selected+360)%360),meters,0,0,0,0,0};
     float[] mapExit=forward?MapRoadAttributes.exit(rows,current,selectedRoad,x,y,approach,selected,meters,threshold):null;
     if(mapExit!=null)candidate=mapExit;
+    else if(shared){int[] e=engine(angles,chosen,requested);if(bendLine!=null&&bent(angles,bend(StockMapLookahead.bend(targetId,current[0],current[1],x,y,approach),angles.get(chosen),requested),true)!=0){DIAGNOSTIC.set("road-arms-overlap-display-sector");continue;}roads=e[0];selected=e[1]*7.5;candidate[1]=roads;candidate[2]=(float)selected;}
     if(result!=null){OUT.remove();return reject("ambiguous-endpoints");} // Ambiguous endpoints must not draw a guessed junction.
     result=candidate;NODE.set(current[0]+":"+x+":"+y);OUT.set(new long[]{selectedRoad[0],selectedRoad[1],x,y});
+    if(mapExit==null&&!ramp&&!keep){
+     plain=new CompoundJunction.Plain();plain.parcel=current[0];plain.link=current[1];plain.direction=end;plain.approach=approach;plain.requested=requested;plain.chosen=angles.get(chosen);
+     two=shared;plain.bend=bendLine==null?0:bend(StockMapLookahead.bend(targetId,current[0],current[1],x,y,approach),plain.chosen,requested);
+     plain.left=left;plain.right=right;plain.hasExit=hasExit;plain.outParcel=selectedRoad[0];plain.outLink=selectedRoad[1];plain.loop=new HashSet<String>();
+    }
     if(mapExit==null){BEND.set(bendLine);STREETS.set(streets(roads,selected,angles,chosen,requested));}
    }
    if(result!=null)DIAGNOSTIC.set("matched");

@@ -37,7 +37,10 @@ final class MapJunctionDisplay {
  boolean replaced;
  /** a node is confirmed, but only by walks that could not read on */
  boolean provisional(){return accepted!=null&&provisional;}
- void clear(){token=null;node=null;accepted=null;candidateAt=0;candidateSeen=0;lastAccepted=0;missed=false;over=false;state="none";
+ // 1.3.2 beta (approvals 396, 397) (sure): the node that the phone's road name or its next guidance speaks for takes the place of the confirmed one at once and is not
+ // given up for another
+ private boolean proven;
+ void clear(){proven=false;token=null;node=null;accepted=null;candidateAt=0;candidateSeen=0;lastAccepted=0;missed=false;over=false;state="none";
   full=provisional=replaced=false;other=null;otherSeen=0;first=true;}
  float[] apply(String turnToken,String candidateNode,float[] candidate,long now,float distance,
          int threshold,double longitude,double latitude) {
@@ -60,6 +63,10 @@ final class MapJunctionDisplay {
  private boolean first=true;
  float[] apply(String turnToken,String candidateNode,float[] candidate,long now,float distance,
          int threshold,double longitude,double latitude,boolean partial,boolean quick,boolean branch) {
+  return apply(turnToken,candidateNode,candidate,now,distance,threshold,longitude,latitude,partial,quick,branch,false);
+ }
+ float[] apply(String turnToken,String candidateNode,float[] candidate,long now,float distance,
+         int threshold,double longitude,double latitude,boolean partial,boolean quick,boolean branch,boolean sure) {
   replaced=false;
   if(turnToken==null || !turnToken.equals(token) || distance>lastDistance+40
       || (Float.isNaN(distance)||Float.isInfinite(distance)) || distance<0 || distance>threshold) {
@@ -67,6 +74,13 @@ final class MapJunctionDisplay {
   }
   boolean valid=accepted!=null && now>=lastAccepted && now-lastAccepted<=120000
       && distance<=minDistance+30 && plausible(node,longitude,latitude,distance);
+  if(valid && sure && candidate!=null && candidateNode!=null && !candidateNode.equals(node) && !proven && (int)accepted[0]!=32 && (int)candidate[0]!=32
+      && plausible(candidateNode,longitude,latitude,distance)) {
+   node=candidateNode;accepted=candidate.clone();candidateAt=candidateSeen=lastAccepted=now;lastDistance=minDistance=distance;
+   full=true;provisional=false;replaced=true;proven=true;missed=over=false;other=null;otherSeen=0;
+   state="matched-stable";return frame(distance,threshold);
+  }
+  if(valid && sure && candidateNode!=null && candidateNode.equals(node))proven=true;
   if(valid && provisional && !partial && candidate!=null && candidateNode!=null && !candidateNode.equals(node)
       && !((int)accepted[0]==32&&candidate[0]==32) && plausible(candidateNode,longitude,latitude,distance)) {
    if(candidateNode.equals(other))otherSeen++;else{other=candidateNode;otherSeen=1;}
@@ -90,7 +104,7 @@ final class MapJunctionDisplay {
    boolean may=first;first=false;
    if(now-candidateAt<350){state="confirming-node";return may&&quick&&!partial?candidate.clone():null;}
    if(accepted==null)over=missed;
-   accepted=candidate.clone();lastAccepted=now;minDistance=distance;
+   accepted=candidate.clone();lastAccepted=now;minDistance=distance;if(sure)proven=true;
    provisional=!full;if(!provisional||branch){other=null;otherSeen=0;}
    state="matched-stable";return frame(distance,threshold);
   }

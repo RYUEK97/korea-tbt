@@ -204,6 +204,17 @@ redo('rawUnit(I)I',unit('v2','v1')); redo('sendTrip(',unit('v7','v6'))
 ah=open(D+'/kor/ahead.smali').read().rstrip('\n')
 i=t.index('\nA sendHud(I')+1; t=t[:i]+blk('ahead(Ljava/util/LinkedHashMap;[IILcom/daudio/app/dipo/e/c;)I',ah)+'\n'+t[i:]
 once('R %s aheadIcon(IIII)I\n'%U,'R %s ahead(Ljava/util/LinkedHashMap;[IILcom/daudio/app/dipo/e/c;)I\nR %s aheadIcon(IIII)I\n'%(U,U))
+# 1.2.2 (approvals 379 and 381): a rest area and the way into a tunnel, only passed by, are no turn: e/u.skip gives a() the guidance with the turn after them ahead
+C='Lcom/daudio/app/dipo/e/c;'
+sk=open(D+'/kor/skip.smali').read().rstrip('\n'); sg='skip(Ljava/lang/Integer;%s)%s'%(C,C)
+i=t.index('\nA sendHud(I')+1; t=t[:i]+blk(sg,sk)+'\n'+t[i:]
+mv='.method static moved(%sII)%s\n'%(C,C)+I('.registers 5','new-instance v0, %s'%C,'invoke-direct {v0, p0}, %s-><init>(%s)V'%(C,C),'const/4 v1, 0x1','new-array v1, v1, [I',
+    'iput-object v1, v0, %s->bd:[I'%C,'iput p2, v0, %s->ba:I'%C,'const-string p2, ""','iput-object p2, v0, %s->bb:Ljava/lang/String;'%C,'const/4 p2, 0x0','aput p1, v1, p2','return-object v0').rstrip('\n')+'\n.end method'
+once('A k(%s)Ljava/lang/String; 7\n'%C,blk('moved(%sII)%s'%(C,C),mv)+'\nA k(%s)Ljava/lang/String; 7\n'%C)
+g_='invoke-direct {p0, p2}, %s->sendTrip(%s)V\n'%(U,C); assert t.count(g_)==1
+i=t.index(g_); j=t.rindex('\nH ',0,i)+1; h=t[j:t.index('\n',j)]; y=h.split(' ')
+t=t[:j]+' '.join(y[:-1]+[str(int(y[-1])+2)])+t[j+len(h):i]+g_+'invoke-direct {p0, p1, p2}, %s->%s\nmove-result-object p2\n'%(U,sg)+t[i+len(g_):]
+once('R Lepp/KorTbt; far:I\n','R %s bb:Ljava/lang/String;\nR %s bd:[I\nR %s <init>(%s)V\nR %s moved(%sII)%s\nR %s %s\n'%(C,C,C,C,C,C,C,U,sg)+''.join('R Lepp/KorTbt; %s\n'%x for x in ('movedM:I','moved(I)I','row(IIIIILjava/lang/String;Ljava/lang/String;)Z','rowAt(II)I','rowDist(II)I','rows(I)V','rowsOff()V'))+'R Lepp/KorTbt; far:I\n')
 # 1.5.9.10: the route's count of turns (e/c.be, "mRouteGuidanceManeuverCount"), for the next turns by their numbers (ahead)
 once('A g(Lcom/daudio/app/dipo/e/c;)I 7\n','A count(Lcom/daudio/app/dipo/e/c;)I 7\n.method static synthetic count(Lcom/daudio/app/dipo/e/c;)I\n    .registers 2\n\n    iget v0, p0, Lcom/daudio/app/dipo/e/c;->be:I\n\n    return v0\n.end method\nA g(Lcom/daudio/app/dipo/e/c;)I 7\n')
 once('R Lcom/daudio/app/dipo/e/c; e(Lcom/daudio/app/dipo/e/c;)[I\n','R Lcom/daudio/app/dipo/e/c; be:I\nR Lcom/daudio/app/dipo/e/c; count(Lcom/daudio/app/dipo/e/c;)I\nR Lcom/daudio/app/dipo/e/c; e(Lcom/daudio/app/dipo/e/c;)[I\n')

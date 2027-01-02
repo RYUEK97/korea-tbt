@@ -52,7 +52,7 @@ put() { # <이름> <번호>
 if [ -n "$1" ]; then
     v=$2
     case "$1=$2" in
-        tbt=[01]|tbt_map=[01]|tbt_osm=[0-2]|tbt_lane_words=[01]|tbt_angle=[01]|tbt_auto=[01]|tbt_one=[01]|tbt_record=[01]|tbt_offset=[0-4]) ;;
+        tbt=[01]|tbt_map=[01]|tbt_lane_words=[01]|tbt_lane_ahead=[01]|tbt_angle=[01]|tbt_auto=[01]|tbt_one=[01]|tbt_record=[01]|tbt_offset=[0-4]) ;;
         carplay_scale=*|aa_scale=*)
             size_no "$1" "$2"; v=$V
             [ -n "$v" ] || { print -r -- "이 크기는 쓸 수 없습니다"; exit 1; } ;;
@@ -83,13 +83,10 @@ if [ -n "$1" ]; then
     esac
     exit 0
 fi
-for k in tbt tbt_map tbt_lane_words tbt_angle; do
+for k in tbt tbt_map tbt_lane_words tbt_lane_ahead tbt_angle; do
     field "$S" $k
     [ "${V%%[!0-9]*}" = 0 ] && print -r -- "$k=0" || print -r -- "$k=1"
 done
-field "$S" tbt_osm; V=${V%%[!0-9]*} # 1.2.0 (승인 364): 0 쓰지 않음, 1 자동(값이 없을 때도), 2 이 지도만
-case $V in 0|2) ;; *) V=1 ;; esac
-print -r -- "tbt_osm=$V"
 for k in tbt_auto tbt_one tbt_record; do # 이 셋은 값이 없으면 꺼짐
     field "$S" $k
     [ "${V%%[!0-9]*}" = 1 ] && print -r -- "$k=1" || print -r -- "$k=0"

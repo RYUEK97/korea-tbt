@@ -16,7 +16,7 @@ final class CompoundJunction {
  /** 0.3.0 (approval 219): as StockMapJunction.arms() */
  static long[][] ways;
  /** the road into it (parcel, link, travel direction), its direction, and how the way out was chosen */
- static final class Plain {long parcel,link;int direction;double approach,requested,chosen,bend;boolean left,right,hasExit;}
+ static final class Plain {long parcel,link,outParcel,outLink;Set<String> loop;int direction;double approach,requested,chosen,bend;boolean left,right,hasExit;}
  static double angle(double a){return StockMapJunction.angle(a);}
  static double bearing(long[] a,long[] b){return StockMapJunction.bearing(b[0]-a[0],b[1]-a[1],(a[1]+b[1])/720000.0);}
  static final class Arm {String id;double road;int bit;long[] way;Arm(String i,double r,double d){id=i;road=r;bit=PhoneJunction.roadBit((int)Math.round(d));}}
@@ -175,6 +175,7 @@ final class CompoundJunction {
    CompoundGeometry.Edge in=g.edges.get(g.incoming);
    plain=new Plain();plain.parcel=in.raw[0];plain.link=in.raw[1];plain.direction=in.directionFrom(in.other(g.root));plain.approach=g.approach;
    plain.requested=requested;plain.chosen=selected.road;plain.bend=turned;plain.left=left;plain.right=right;plain.hasExit=hasExit;
+   plain.outParcel=selected.way[0];plain.outLink=selected.way[1];plain.loop=new HashSet<String>();for(String id:cycle){CompoundGeometry.Edge e=g.edges.get(id);plain.loop.add(e.raw[0]+":"+e.raw[1]);} // 1.2.2 (approval 383)
   }
   reason=rotary?"physical-rotary-arms":entryCorrected?"physical-compound-entry-corrected":"physical-island-arms";
   return new float[]{rotary?32:13,roads,selectedDirection,meters,0,0,0,0,0};

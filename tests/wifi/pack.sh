@@ -40,5 +40,6 @@ run pack broken; ck "a broken .gz beside the log: made anew" '[ "$(ls $W/d)" = k
 run was; ck "1.1.3's way loses it (this test can tell)" '[ -n "$lost" ]'; echo "   lost at:$lost"
 printf '#!/bin/bash\n[ "$1" = -d ] || [ "$1" = -t ] || { head -c 3000; exit 1; }\n%s "$@"\n' "$(command -v gzip)" > $W/bin/gzip; run pack; ck "no room for the .gz: the log stays, nothing else" '[ "$(ls $W/d)" = kor-1.log ] && whole $W/d'
 printf '#!/bin/bash\n[ "$1" = -d ] || [ "$1" = -t ] || { %s | head -c 3000; exit 0; }\n%s "$@"\n' "$(command -v gzip)" "$(command -v gzip)" > $W/bin/gzip; run pack; ck "cut short without a word: found out, the log stays" '[ "$(ls $W/d)" = kor-1.log ] && whole $W/d'
-printf '#!/bin/bash\n[ "$1" = -t ] && exit 1\n%s "$@"\n' "$(command -v gzip)" > $W/bin/gzip; printf '#!/bin/bash\nexit 1\n' > $W/bin/cmp; run pack; ck "the car's tools (approval 369: no gzip -t, a cmp that takes nothing): packed all the same" '[ "$(ls $W/d)" = kor-1.log.gz ]'
+printf '#!/bin/bash\n[ "$1" = -t ] && exit 1\n%s "$@"\n' "$(command -v gzip)" > $W/bin/gzip; printf '#!/bin/bash\nexit 1\n' > $W/bin/cmp
+printf '#!/bin/bash\ncase "$1" in -*) exit 1;; esac\n%s "$@"\n' "$(command -v mv)" > $W/bin/mv; run pack; ck "the car's tools (approvals 369 and 373: no gzip -t, a cmp that takes nothing, an mv without options): packed all the same" '[ "$(ls $W/d)" = kor-1.log.gz ]'
 echo "$ok ok, $bad failed"; [ $bad = 0 ]

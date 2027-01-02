@@ -46,6 +46,12 @@ final class GuideFork {
      */
     static Road nearOut;
     static final int NEAR_M = 25, CLEAR_M = 25;
+    /**
+     * 1.2.2 (approvals 376, 377, 378 and 380): at a keep, slight turn or straight on without a picture of its own, the plain fork nearest to the phone's distance (SIDE_M at most):
+     * {side streets, direction in 7.5 degrees} as the engine's maths draws it, 0 when it is the fixed picture or none was found
+     */
+    static int sideRoads, sideDir;
+    static final int SIDE_M = 45;
     /** 1.7.0 (approval 49): what walk() saw of plain forks beside the coded underpass or overpass fork it took, "" none */
     static String plainNote = "";
     static int plainNear;
@@ -354,6 +360,8 @@ final class GuideFork {
     }
 
     private static final class Exit {
+        /** approval 408: may not be entered from here */
+        boolean shut;
         double angle;
         Road r;
         int dir, pic;
@@ -498,6 +506,8 @@ final class GuideFork {
         out = null;
         entered = 0;
         plainOut = nearOut = null;
+        sideRoads = sideDir = 0;
+        double sideBest = 1e9;
         double nearBest = 1e9, nearSecond = 1e9;
         Exit nearPick = null;
         plainNode = null;
@@ -535,7 +545,7 @@ final class GuideFork {
         String how = "", plain = "", found = null;
         Way foundWay = null, markWay = null;
         // 1.6.8 (approval 28): the forks with an underpass or overpass mark about the turn's place by the phone's last step (early())
-        boolean soon = earlyChain != 0 && grade && exit == NO_EXIT && meters > NEAR && meters <= FAR_CODE;
+        boolean soon = earlyChain != 0 && grade && exit == NO_EXIT && meters > NEAR && meters <= FAR_CODE_MAX;
         // 1.7.0 (approval 42): a way onto a motorway beyond NEAR (epp/KorTbt asks so far only when the turn after it is a motorway's):
         // only by the phone's last step as soon() does it, the one fork with such a code within EARLY_M, the same in two steps in a row
         boolean farIn = farEnter && entry != 0 && meters > NEAR && meters <= FAR_CODE_MAX;
@@ -546,6 +556,13 @@ final class GuideFork {
         forksNote = "";
         forksNear = 0;
         boolean leftOut = false;
+        // 1.3.1 beta (approval 392): the one coded fork CODED_BEFORE to CODED_BEYOND about the phone's point, when it lies outside the tolerance and no other fork is there
+        int wideForks = 0, widePic = 0;
+        double wideOff = 0;
+        Way wideWay = null;
+        Exit wideExit = null;
+        String wideHow = "";
+        earlyNext = 1e9;
         ArrayList<Soon> soonList = new ArrayList<Soon>();
         earlyNote = "";
         while (!open.isEmpty() && System.nanoTime() / 1000000L < until) {
@@ -596,15 +613,31 @@ final class GuideFork {
                 }
                 exits.add(e);
             }
+            ArrayList<Exit> all = exits;
+            exits = open(w, all);
             double off = Math.abs(w.at - meters);
             if (off <= (side == 0 ? tolerance : reach) && exits.size() > 1) {
                 StringBuilder s = new StringBuilder();
                 s.append("at ").append(Math.round(w.at)).append(" bends ").append(w.bends);
-                for (Exit e : exits)
-                    s.append(' ').append(Math.round(e.angle)).append(':').append(e.c == null ? "-" : e.c.code + "/" + e.c.clock + "/" + Integer.toHexString(e.c.raw))
+                for (Exit e : all)
+                    s.append(' ').append(Math.round(e.angle)).append(e.shut ? "x:" : ":").append(e.c == null ? "-" : e.c.code + "/" + e.c.clock + "/" + Integer.toHexString(e.c.raw))
                             .append(e.mixed ? "*" : "").append(e.r.under != 0 ? "u" : "").append(e.r.over != 0 ? "o" : "");
                 if (type == 13 || type == 14 || type == 52 || type == 53) s.append(segments(w.r, w.dir, exits, type == 13 || type == 52));
                 int p = entry != 0 ? (farIn ? 0 : way(exits, entry)) : grade && off <= tolerance ? choose(exits, side) : 0;
+                if (grade && w.bends == 0 && meters <= NEAR && w.at - meters <= CODED_BEYOND && meters - w.at <= CODED_BEFORE) {
+                    // a fork a keep could mean: two ways ahead, as choose() counts them; a cross street is none
+                    int ahead = 0;
+                    for (Exit x : exits) if (Math.abs(x.angle) <= 80) ahead++;
+                    if (ahead > 1) wideForks++;
+                    int q = off > tolerance ? choose(exits, side) : 0;
+                    if (q != 0) {
+                        widePic = q;
+                        wideOff = off;
+                        wideWay = w;
+                        wideExit = chosen;
+                        wideHow = s.toString();
+                    }
+                }
                 // 0.0.2 (approval 165): one outside its own range still counts as a second one (far, below), but is not taken
                 boolean aside = entry == 0 && p != 0 && (w.at - meters > CODED_BEYOND || meters - w.at > CODED_BEFORE);
                 if (grade && off <= tolerance) {
@@ -619,6 +652,18 @@ final class GuideFork {
                 if (p == 0 && side != 0 && entry == 0) p = leave(exits, side);
                 if (p != 0) coded++;
                 // 1.6.9 (approval 40): a plain fork on the straight way; one of more than two ways makes the phone's side unclear
+                if (p == 0 && !aside && entry == 0 && grade && w.bends == 0 && off <= SIDE_M && (type == 3 || off < sideBest)) {
+                    int[] k = plainShape(type, w.r, w.dir, all);
+                    // straight on goes through every junction there: two that look different (a wide road's two halves), no one picture
+                    if (type == 3 && k != null && sideBest < 1e9 && k[0] != sideRoads) {
+                        sideRoads = 0;
+                        sideBest = -1;
+                    } else if (k != null && sideBest >= 0) {
+                        sideBest = off;
+                        sideRoads = k[0];
+                        sideDir = k[1];
+                    }
+                }
                 if (p == 0 && !aside && entry == 0 && (side == -1 || side == 1) && w.bends == 0) {
                     int ways = 0;
                     for (Exit x : exits) if (Math.abs(x.angle) <= 80) ways++;
@@ -658,7 +703,10 @@ final class GuideFork {
                 } else if (p != pic || entry != 0)
                     second = Math.min(second, off);
             }
-            if (grade && pic == 0 && meters <= NEAR && off <= close && w.bends == 0) {
+            // 1.3.1 beta (approval 393): a keep means a fork: two ways ahead at least. A bridge or underpass that begins at a cross street or where a road joins is none
+            // (not for straight on, which the phone also says where only one way goes ahead)
+            boolean parts = side == 0 || ahead(exits) > 1;
+            if (grade && pic == 0 && meters <= NEAR && off <= close && w.bends == 0 && parts) {
                 int m = marks(exits, w.r, side, exit != NO_EXIT ? exit : side * (type == 52 || type == 53 ? 45 : 30), exit != NO_EXIT, type == 13);
                 if (m != 0 && off < bestMark) {
                     if (marked != 0 && marked != m) secondMark = bestMark;
@@ -674,7 +722,8 @@ final class GuideFork {
             // 1.8.2 (approval 123): the way onto a motorway (farIn) and the marked fork (soon, never both) are gathered alike
             if ((farIn && earlyChain != 0 || soon) && w.bends == 0 && exits.size() > 1) {
                 String key = w.r.parcel + ":" + at[0] + ":" + at[1] + ":60";
-                if (earlyM >= 0 && Math.abs(w.at - earlyM) <= EARLY_M || key.equals(eSure)) {
+                if (soon && side != 0 && earlyM >= 0 && ahead(exits) > 1) earlyNext = Math.min(earlyNext, Math.abs(w.at - earlyM));
+                if ((farIn || parts) && (earlyM >= 0 && Math.abs(w.at - earlyM) <= EARLY_M || key.equals(eSure))) {
                     Soon c = new Soon();
                     c.key = key;
                     c.pic = farIn ? way(exits, entry) : marks(exits, w.r, side, side * (type == 52 || type == 53 ? 45 : 30), false, type == 13);
@@ -705,6 +754,16 @@ final class GuideFork {
             intoParcel = near.r.parcel;
             intoLink = near.r.link;
             intoHow = 1;
+        }
+        if (pic == 0 && marked == 0 && widePic != 0 && wideForks == 1) {
+            pic = widePic;
+            best = wideOff;
+            how = "wide " + wideHow;
+            foundWay = wideWay;
+            foundExit = wideExit;
+            long[] at = wideWay.r.p[wideWay.dir == 1 ? wideWay.r.p.length - 1 : 0];
+            found = wideWay.r.parcel + ":" + at[0] + ":" + at[1] + ":60";
+            foundPair = new long[][] {pair(wideWay, wideExit.r)};
         }
         if (pic == 0 && marked != 0 && secondMark - bestMark >= 8) {
             take(markWay, foundMark, markPairs, markExit);
@@ -799,6 +858,15 @@ final class GuideFork {
         earlyM = m;
     }
 
+    /** 1.3.1 beta (approval 393): the nearest fork of any kind to the turn's place by the phone, metres off it */
+    private static double earlyNext;
+
+    private static int ahead(ArrayList<Exit> exits) {
+        int n = 0;
+        for (Exit e : exits) if (Math.abs(e.angle) <= 80) n++;
+        return n;
+    }
+
     private static Soon soon(ArrayList<Soon> list) {
         if (earlyChain != eChain) {
             eChain = earlyChain;
@@ -820,6 +888,8 @@ final class GuideFork {
             one = c;
             s.append(' ').append(Math.round(c.w.at)).append(':').append(c.pic);
         }
+        // 1.3.1 beta (approval 393): another fork, without a mark, lies nearer to the turn's place by the phone
+        if (n == 1 && Math.abs(one.w.at - earlyM) > earlyNext) n = 0;
         String got = n == 1 ? one.key : "";
         int gotPic = n == 1 ? one.pic : 0;
         boolean sure = n == 1 && got.equals(eNode) && gotPic == eNodePic && earlyStep == eStep + 1;
@@ -916,6 +986,90 @@ final class GuideFork {
         int[] r = engine(a, left ? 42 : 6, 0);
         return s.append(" eng ").append(r[0]).append('/').append(r[1]).toString();
     }
+
+    /** 1.2.2 (approvals 376 to 378): {side streets, direction in 7.5 degrees} of the engine for this fork, {0, 0} the fixed picture stands, null no such fork */
+    static int[] plainShape(int type, Road in, int dir, ArrayList<Exit> exits) {
+        if (type == 3) return straightOn(in, dir, exits);
+        boolean left = side(type, NO_EXIT) < 0, keep = type != 49 && type != 50;
+        if (keep && exits.size() != 2 || exits.size() > 14) return null;
+        Exit main = null;
+        int fit = 0;
+        for (Exit e : exits) {
+            if (e.shut) continue;
+            if (keep) {
+                if (main == null || (left ? e.angle < main.angle : e.angle > main.angle)) main = e;
+            } else if (left ? e.angle <= -SLIGHT_MIN && e.angle >= -SLIGHT_MAX : e.angle >= SLIGHT_MIN && e.angle <= SLIGHT_MAX) {
+                main = e;
+                fit++;
+            }
+        }
+        if (main == null || !keep && fit != 1) return null;
+        double back = bearing(in, dir != 1, 0.01, false);
+        if (Double.isNaN(back)) return null;
+        int[] a = new int[exits.size() + 1];
+        a[0] = 180;
+        int n = 2, own = 0;
+        for (Exit e : exits) {
+            double g = bearing(e.r, e.dir == 1, 0.01, true);
+            if (Double.isNaN(g)) return null;
+            int v = (int) Math.round(turn(g - back));
+            if (e == main) own = v;
+            a[e == main ? 1 : n++] = (v + 360) % 360;
+            if (keep && Math.abs(e.angle) > 60) return null;
+        }
+        if (keep) {
+            // 1.2.2 (approval 384): a fork by its first 50 m (60 degrees at most); its first metres, which the engine draws, may turn more
+            int o = turnOf(a[2]);
+            if (Math.abs(own) > KEEP_MOST || Math.abs(o) > KEEP_MOST || (left ? o - own : own - o) < 5) return null;
+        } else if (left ? own > -12 || own < -80 : own < 12 || own > 80) return null;
+        int[] r = engine(a, keep ? left ? 42 : 6 : 1, 0);
+        int d = r[1];
+        if (Integer.bitCount(r[0]) < 2) return null;
+        if (!keep) return left ? d > 24 && d < 48 ? new int[] {r[0], d} : null : d > 0 && d < 24 ? new int[] {r[0], d} : null;
+        if (left ? d < 33 || d > 45 : d < 3 || d > 15) return null;
+        return r[0] == (left ? 1 << 14 | 1 << 1 : 1 << 1 | 1) ? new int[] {0, 0} : new int[] {r[0], d};
+    }
+
+    /** 1.2.2 (approval 380): the same for straight on: the ways passed by at a junction whose way nearest to straight on is clear; {0, 0} none of them shows */
+    private static int[] straightOn(Road in, int dir, ArrayList<Exit> exits) {
+        if (exits.size() > 14) return null;
+        Exit main = null;
+        double least = 999, next = 999;
+        for (Exit e : exits) {
+            double v = Math.abs(e.angle);
+            if (v < least) {
+                next = least;
+                least = v;
+                main = e;
+            } else if (v < next) next = v;
+        }
+        if (main == null || least > AHEAD_MAX || next - least < AHEAD_APART) return null;
+        double back = bearing(in, dir != 1, 0.01, false);
+        if (Double.isNaN(back)) return null;
+        int[] a = new int[exits.size() + 1];
+        a[0] = 180;
+        int n = 2;
+        for (Exit e : exits) {
+            double g = bearing(e.r, e.dir == 1, 0.01, true);
+            if (Double.isNaN(g)) return null;
+            int v = (int) Math.round(turn(g - back));
+            if (e == main && Math.abs(v) > 45) return null;
+            a[e == main ? 1 : n++] = (v + 360) % 360;
+        }
+        int[] r = engine(a, 0, 0);
+        if (r[1] != 0 || (r[0] & 1) == 0) return null;
+        return Integer.bitCount(r[0]) < 2 ? new int[] {0, 0} : new int[] {r[0], 0};
+    }
+
+    private static int turnOf(int a) {
+        return a > 180 ? a - 360 : a;
+    }
+
+    /** the most that the first metres of a fork's ways turn (approval 384); the way a slight turn (Naver Map's 49, 50) takes, by its first 50 m */
+    private static final int KEEP_MOST = 100, SLIGHT_MIN = 15, SLIGHT_MAX = 75;
+
+    /** the way straight on, by its first 50 m, and how much farther from straight on the next one lies */
+    private static final int AHEAD_MAX = 30, AHEAD_APART = 10;
 
     /** the side streets of three sectors and more that one way can fill (the engine's 15 of 22.5 degrees, the back one left out) */
     private static final int SECTORS = 15, BACK = 7;
@@ -1102,6 +1256,21 @@ final class GuideFork {
     private static final int NEXT_TO = 17;
 
     /** the picture of the way out on the phone's side; a way without a code beside one that has it is the other half of the pair */
+    /**
+     * approval 408: the ways out of a fork without those that may not be entered (the other side of a divided road), which are marked; one with a code of the stock's stays. All of them
+     * when that is not known, when only one goes ahead anyway, or when none would be left ahead
+     */
+    private static ArrayList<Exit> open(Way w, ArrayList<Exit> exits) {
+        if (ahead(exits) < 2) return exits;
+        java.util.Set<String> shut = StockMapLookahead.shutAt(w.r.parcel, w.r.link, w.dir);
+        if (shut.isEmpty()) return exits;
+        ArrayList<Exit> o = new ArrayList<Exit>();
+        for (Exit e : exits) if (e.pic != 0 || !shut.contains(e.r.parcel + ":" + e.r.link)) o.add(e);
+        if (ahead(o) == 0) return exits;
+        for (Exit e : exits) e.shut = !o.contains(e);
+        return o;
+    }
+
     private static int choose(ArrayList<Exit> exits, int side) {
         ArrayList<Exit> ways = new ArrayList<Exit>();
         boolean any = false;

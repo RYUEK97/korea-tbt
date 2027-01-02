@@ -84,7 +84,7 @@ pack() { # 1.2.0 (승인 359): 줄인 것이 저장 장치에 적히고 풀어�
     # 1.2.1 (승인 369): 견주는 일은 KorMask가 한다. 차의 cmp와 gzip -t로는 되지 않아 1.2.0은 한 번도 묶지 못했다
     local n="$1.gz.new"
     if gzip < "$1" > "$n" 2>/dev/null && sync && jmask same "$n" "$1" >/dev/null 2>&1 </dev/null &&
-        mv -f "$n" "$1.gz" 2>/dev/null; then
+        mv "$n" "$1.gz" 2>/dev/null </dev/null; then
         sync; rm -f "$1"
     else
         rm -f "$n"; NOPACK=1 # 다음 시동에 다시(1.2.1, 승인 369): 그동안은 파일이 바뀔 때마다 모두 다시 해 보지 않는다

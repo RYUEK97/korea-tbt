@@ -23,7 +23,7 @@ public class MapT169{static int bad;
   ck("F2 nothing beyond 1200 m (two coded forks; the phone says 1200 m up to a real 1249 m)",f>0&&f<=1250,s);
   System.out.println("-- F3 누리 shape (no code, one underpass mark)");
   MapT168.rest();MapT168.seobyeon(true);idx+=3;s=drive(idx,13,FROM,300,MapT168::naver);f=first(s,91);
-  ck("F3 as 1.6.8: 91 about 1.1-1.2 km (#28), not earlier",f<=1200&&f>=1050,s+" |"+MapT168.early);
+  ck("F3 91 from the second clean step, as far as 5 km (approval 391; until 1.3.0 beta about 1.1-1.2 km)",f<=FROM-200&&f>=2400,s+" |"+MapT168.early);
   System.out.println("-- F4 phone 40 m longer than the map");
   MapT168.rest();coded();idx+=3;s=drive(idx,13,FROM,300,r->MapT168.naver(r+40));f=first(s,91);
   ck("F4 91 first shown at",nw?f>=FROM-80:f<=1250,s);

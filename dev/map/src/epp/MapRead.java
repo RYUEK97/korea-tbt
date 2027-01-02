@@ -142,8 +142,11 @@ final class MapRead {
         boolean hasExit, early;
         /** 1.1.0 (approval 318): the asker has this map's answer for this turn already, read ahead while it was the next one (KorTbt, paKey) */
         boolean known;
-        /** 0.3.0 (approval 219): the road the phone names for this turn, "" none; sent only while the drive recorder is on */
+        /** 0.3.0 (approval 219): the road the phone names for this turn, "" none; until 1.3.1 beta sent only while the drive recorder was on */
         String road = "";
+        /** 1.3.2 beta (approval 397): the phone's guidance after this turn, a plain turn (0 none), and its metres from this turn */
+        int ctype;
+        float cm;
         /** 0.3.0 (approval 216): which of the phone's routes, and the turn's place in its list, for TurnCheck alone; 0 not known.
          *  0.3.4 (approval 231): how often the phone has found another way (KorTbt.reroutes) */
         int route, place, reroutes;
@@ -154,7 +157,7 @@ final class MapRead {
         float meters;
         long at;
         /** the turn after it (KorTbt.askNext), nid 0 none: its question type, exit angle and metres after this turn */
-        int nid, ntype, nexit;
+        int nid, ntype, nexit, njunction;
         boolean nhas;
         float nm;
         /** 1.5.9.11: and the one after that (tid 0 none), metres after the turn before it: looked up only where the map has the next one */
@@ -277,6 +280,7 @@ final class MapRead {
         a.ntype = i.getIntExtra("ntype", -1);
         a.nexit = i.getIntExtra("nexit", 0);
         a.nhas = i.getBooleanExtra("nhas", false);
+        a.njunction = i.getIntExtra("njunc", 0);
         a.nm = i.getIntExtra("nm", -1);
         // 1.6.9 (approval 37): also the next turn alone within 1200 m once the turn ahead is within NEXT_NEAR (as epp/KorTbt asks).
         // 1.7.0 (approval 45): a next turn that can be an underpass or overpass fork (GuideFork.grade) alone within FAR_CODE_MAX
@@ -284,6 +288,8 @@ final class MapRead {
                 && !(a.meters <= NEXT_NEAR && a.nm <= (GuideFork.grade(a.ntype) ? GuideFork.FAR_CODE_MAX : 1200))
                 // 1.2.1 (approval 370): a fork close after an exit, asked about as soon as the exit is known (epp/KorTbt.askNext)
                 && !(a.nm <= COMBO_M && (a.ntype == 13 || a.ntype == 14 || a.ntype == 52 || a.ntype == 53))) a.nid = 0;
+        a.ctype = i.getIntExtra("ctype", a.nid != 0 && enters(a.ntype) ? a.ntype : 0);
+        a.cm = i.getIntExtra("cm", a.nid != 0 ? (int) a.nm : 0);
         a.tid = a.nid == 0 ? 0 : i.getIntExtra("tid", 0);
         a.ttype = i.getIntExtra("ttype", -1);
         a.texit = i.getIntExtra("texit", 0);
@@ -963,6 +969,7 @@ final class MapRead {
 
     /** one lookup, as StockGraphNative.collect and CpTurns.turn of HMG_Phone_Projection_TBT do it */
     static float[] look(Ask a) throws Exception {
+        StockMapLookahead.enter = entries();
         roadType = roadLink = -1;
         onRoad = false;
         walked = false;
@@ -1055,6 +1062,7 @@ final class MapRead {
             int od = GuideFork.outDir;
             String why = GuideFork.why;
             boolean plainCode = GuideFork.plainCode;
+            int side = GuideFork.sideRoads << 6 | GuideFork.sideDir;
             String pn2 = GuideFork.node;
             double pm = GuideFork.nodeAt;
             // 1.1.2 (approval 345): a fork found while the car is, for the map, still on the old road counts for nothing either (approval 341 does so for plain junctions)
@@ -1085,6 +1093,18 @@ final class MapRead {
             }
             if (f != null && way != null && stable()) big(a, way);
             ahead(a, lo, la);
+            // 1.2.2 (approvals 376 to 378): no picture of the map's own at a keep or slight turn: the plain fork there as the stock's engine draws it, where that is not the
+            // fixed one; within SIDE_FAR, the same in two lookups in a row, then for the whole turn
+            if (a.id != sideId) {
+                sideId = a.id;
+                sideSeen = sideFix = 0;
+            }
+            if (f != null) sideSeen = -1; // the map had a picture of its own for this turn: nothing in its place when it is lost
+            else if (sideSeen >= 0 && sideSeen < 2 && a.meters <= SIDE_FAR) {
+                sideSeen = side == 0 ? 0 : side == sideFix ? sideSeen + 1 : 1;
+                sideFix = side;
+            }
+            if (f == null && sideSeen >= 2 && !old(a, road)) f = new float[] {13, sideFix >> 6, (sideFix & 63) * 7.5f, a.meters, 0, 0, 0, 0, 0};
             return done(a, f, why + " / " + DISPLAY.state);
         }
         int kind = (a.junction == 1 || a.type == 6 || a.type == 7) ? 1 : 0;
@@ -1107,10 +1127,23 @@ final class MapRead {
         StockMapLookahead.side = a.type == 1 || a.type == 20 || a.type == 47 ? -1 : a.type == 2 || a.type == 21 || a.type == 48 ? 1 : 0;
         long[] g = StockMapLookahead.find(geometry(road), (int) road[3], lo, la, a.meters, a.id, kind, reader);
         String why = StockMapLookahead.lastReason + StockMapLookahead.unread + StockMapLookahead.bend;
+        long[][] close = g == null && "multiple-nearby-target-nodes".equals(StockMapLookahead.lastReason) ? StockMapLookahead.close : null;
+        boolean far = g == null && "target-distance-not-found".equals(StockMapLookahead.lastReason); // approval 411
         // 1.0.99 (approval 299): the walk could not read on: its junction is confirmed as a provisional one (MapJunctionDisplay)
         // 1.2.0 (approval 361): and one that was picked where the way parts
         boolean cut = StockMapLookahead.unread.length() > 0, branch = "matched-branch".equals(StockMapLookahead.lastReason);
         if (g == null) missed(0, "turn " + a.id + " type " + a.type, a.meters);
+        // 1.3.2 beta (approvals 396, 397): several junctions fit: the one the phone's road name or its next guidance speaks for
+        boolean sure = false;
+        if (kind == 0 && StockMapLookahead.side != 0 && a.junction == 0) {
+            long[] t = pair(a, geometry(road), (int) road[3], lo, la, he, at, kind, reader);
+            if (t != null) {
+                g = t;
+                why = "matched-" + pairWhy;
+                sure = true;
+                cut = branch = false;
+            }
+        }
         // 1.7.7 (approval 100): the walk's own distance to the junction it found (StockMapLookahead.frame), for the record
         double gm = g != null && g.length > 5 && (g[0] == 3 || g[0] == 5 || g[0] == 8) ? g[5] : -1;
         if (g != null && g[0] != 6) {
@@ -1162,7 +1195,7 @@ final class MapRead {
             why += " / still on the old road";
         }
         f = DISPLAY.apply(String.valueOf(a.id), StockMapJunction.node(), f, now(), a.meters, a.limit, lo, la, cut,
-                f != null && f[0] == 13 && a.junction == 0 && !a.early && gm >= 0 && Math.abs(gm - a.meters) <= Math.min(QUICK_M, Math.max(8, a.meters * 0.08)), branch); // 1.1.1 (approval 329), 8 % since 1.1.2 (approval 341)
+                f != null && f[0] == 13 && a.junction == 0 && !a.early && gm >= 0 && Math.abs(gm - a.meters) <= Math.min(QUICK_M, Math.max(8, a.meters * 0.08)), branch, sure); // 1.1.1 (approval 329), 8 % since 1.1.2 (approval 341)
         point(a, StockMapJunction.node(), gm);
         if (places() && !shadowed && f != null && f[0] == 13 && enters(a.type) && DISPLAY.node() != null && !"confirming-node".equals(DISPLAY.state))
             TurnCheck.shown(a.id, a.route, a.place, a.reroutes, DISPLAY.node(), Math.round(f[2] / 7.5f), now());
@@ -1185,7 +1218,183 @@ final class MapRead {
         // no walk in this lookup (a roundabout, a junction that is no plain turn): one of its own while the road into it is not known
         if (!walked) into(a, road, lo, la);
         ahead(a, lo, la);
+        // 1.2.2 (approval 358): a roundabout with the phone's own angle: its ways out by the map as side streets, the way taken by the phone
+        if (a.junction == 1 && a.hasExit) {
+            float[] r = rounds(a);
+            if (r != null) {
+                f = r;
+                why += " / ring";
+            } else if (rpTries == 0 && rpRounds > 0) {
+                f = null; // not read to its end yet: nothing that would change a moment later
+                why += " / ring being read";
+            }
+        }
+        if (close != null && g == null && kind == 0 && enters(a.type) && places() && !shadowed) close(a, f, close, "", lo, la, he, at, reader);
+        if (far && g == null && kind == 0 && a.junction == 0 && enters(a.type) && places() && !shadowed) wide(a, f, geometry(road), (int) road[3], lo, la, he, at, reader);
         return done(a, f, why + " / " + DISPLAY.state);
+    }
+
+    /**
+     * approval 407, for the record only: two junctions as near to the phone's distance, none was taken: "close turn N type T m M road R a SHAPE b SHAPE now SHAPE at NODE
+     * NODE": R the link type of the road between them (8: inside a junction, -2 none, -1 not known), SHAPE the streets/direction each one would give, the nearer
+     * first (406 would take it where R is 8), now what is shown. Once for a turn and pair, CLOSE_MOST times for a turn.
+     * approval 411: "... m M next road R ...": a is the junction at the phone's distance, without a road to the side of the turn, b the next one, that has one
+     */
+    private static final int CLOSE_MOST = 4;
+    private static int closeId, closeTries;
+    private static String closeSet = "";
+
+    /** approval 411, for the record only: the look for such a pair, every WIDE_M of the phone's distance */
+    private static final float WIDE_M = 40;
+    private static int wideId;
+    private static float wideAt;
+
+    private static void wide(Ask a, float[] now, long[] from, int dir, double lo, double la, double he, long at, StockMapLookahead.Reader in) {
+        if (a.id == wideId && Math.abs(a.meters - wideAt) < WIDE_M) return;
+        wideId = a.id;
+        wideAt = a.meters;
+        long[][] two = StockMapLookahead.wide(from, dir, lo, la, a.meters, a.id, 0, in);
+        if (two != null) close(a, now, two, " next", lo, la, he, at, in);
+    }
+
+    private static void close(Ask a, float[] now, long[][] two, String what, double lo, double la, double he, long at, StockMapLookahead.Reader in) {
+        if (a.id != closeId) {
+            closeId = a.id;
+            closeTries = 0;
+            closeSet = "";
+        }
+        String k = " " + two[0][7] + ":" + two[0][8] + "+" + two[1][7] + ":" + two[1][8];
+        if (closeTries >= CLOSE_MOST || closeSet.contains(k)) return;
+        closeSet += k;
+        closeTries++;
+        Object[] was = StockMapJunction.keep();
+        try {
+            StringBuilder s = new StringBuilder("close turn ").append(a.id).append(" type ").append(a.type).append(" m ").append(Math.round(a.meters)).append(what).append(" road ")
+                    .append(StockMapLookahead.between(two[0], two[1]));
+            String nodes = "";
+            for (int i = 0; i < 2; i++) {
+                long[] c = CompoundRoadGraph.expand(two[i], 0, in);
+                StringBuilder e = new StringBuilder().append(at);
+                for (long v : c != null ? c : two[i]) e.append(',').append(v);
+                float[] f = StockMapJunction.drawTarget(e.toString(), now(), lo, la, he, "", a.type, a.junction, a.hasExit, a.exit, what.length() > 0 && i == 1 ? two[1][5] : a.meters, a.limit, a.id);
+                s.append(i == 0 ? " a " : " b ").append(two[i][5]).append(' ');
+                if (f == null || f[0] != 13) s.append("none (").append(StockMapJunction.diagnostic()).append(')');
+                else {
+                    nodes += " " + StockMapJunction.node();
+                    int roads = (int) f[1];
+                    double dir = f[2];
+                    CompoundJunction.Plain p = StockMapJunction.plain != null ? StockMapJunction.plain : CompoundJunction.reason.equals(StockMapJunction.diagnostic()) ? CompoundJunction.plain : null;
+                    StockMapLookahead.Reader e2 = entries();
+                    if (p != null && e2 != null) {
+                        StockStreets o = StockStreets.of(p, new StockStreets.Reader() {
+                            @Override
+                            public long[] read(long parcel, long link, int direction) {
+                                return outs(parcel, link, direction);
+                            }
+                        });
+                        if (o.roads != 0) {
+                            roads = o.roads;
+                            dir = o.direction;
+                        }
+                    }
+                    s.append(roads).append('/').append(Math.round(dir / 7.5));
+                }
+            }
+            s.append(" now ").append(now == null ? "none" : (int) now[0] + "/" + (int) now[1] + "/" + Math.round(now[2] / 7.5));
+            Log.i("EPP-MAP", s + at() + nodes);
+        } finally {
+            StockMapJunction.back(was);
+        }
+    }
+
+    /**
+     * 1.3.2 beta (approvals 396, 397): two or more junctions close together that all fit the turn. By the phone's road name: the one whose way out alone has that name
+     * in the car's map. Else by its next guidance: the one from whose way out alone a junction with a way to that side is as far on as the phone says.
+     * Every one of them must be known (its way out found, its name or its roads read), else nothing is said. Once found it counts for the whole turn.
+     */
+    static final int PAIR_MOST = 5, PAIR_TRIES = 8, NEXT_LEAST = 100;
+    private static int pairId, pairTries;
+    private static String pairNode, pairSet, pairWhy = "";
+
+    private static long[] pair(Ask a, long[] from, int dir, double lo, double la, double he, long at, int kind, StockMapLookahead.Reader in) {
+        if (a.id != pairId) {
+            pairId = a.id;
+            pairTries = 0;
+            pairNode = pairSet = null;
+        }
+        boolean name = a.road.length() > 0 && !guard.namesOff(), next = a.cm >= NEXT_LEAST && a.cm <= 1200 && enters(a.ctype);
+        if (pairNode == null && (pairTries >= PAIR_TRIES || !name && !next)) return null;
+        java.util.List<StockMapLookahead.Near> l = StockMapLookahead.near(from, dir, lo, la, a.meters, a.id, kind, in);
+        if (pairNode != null) {
+            for (StockMapLookahead.Near n : l) if (n.node.equals(pairNode)) return n.frame;
+            return null;
+        }
+        if (l.size() < 2 || l.size() > PAIR_MOST) return null;
+        StringBuilder k = new StringBuilder();
+        for (StockMapLookahead.Near n : l) k.append(n.node).append(' ');
+        k.append(name ? a.road : "").append(next ? " " + a.ctype + " " + a.cm : "");
+        if (k.toString().equals(pairSet)) return null;
+        pairSet = k.toString();
+        pairTries++;
+        long t = now();
+        long[][] out = new long[l.size()][];
+        for (int i = 0; i < out.length; i++) {
+            long[] g = l.get(i).frame, c = CompoundRoadGraph.expand(g, kind, in);
+            StringBuilder s = new StringBuilder().append(at);
+            for (long v : c != null ? c : g) s.append(',').append(v);
+            float[] f = StockMapJunction.drawTarget(s.toString(), now(), lo, la, he, "", a.type, a.junction, a.hasExit, a.exit, a.meters, a.limit, a.id);
+            out[i] = f != null && f[0] == 13 ? StockMapJunction.out() : null;
+            if (out[i] == null) {
+                note(a.id, "pair turn " + a.id + " ", "of " + out.length + ": one has no way out (" + StockMapJunction.diagnostic() + ")");
+                return null;
+            }
+        }
+        int one = -1, many = 0;
+        StringBuilder s = new StringBuilder();
+        if (name) {
+            for (int i = 0; i < out.length; i++) {
+                String n = name(out[i][0], out[i][1]);
+                s.append(" | ").append(n);
+                if (n.startsWith("?")) {
+                    many = 9;
+                    break;
+                }
+                if (n.replace(" ", "").equals(a.road.replace(" ", ""))) {
+                    one = i;
+                    many++;
+                }
+            }
+            if (many == 1) {
+                pairNode = l.get(one).node;
+                pairWhy = "name";
+            }
+        }
+        StringBuilder r = new StringBuilder();
+        if (pairNode == null && next) {
+            many = 0;
+            for (int i = 0; i < out.length; i++) {
+                GuideFork.Road o = GuideFork.at(reader(), out[i][0], out[i][1], out[i][2], out[i][3], now());
+                int d = GuideFork.atDir;
+                int v = o == null ? -1 : StockMapLookahead.reach(in.read(o.parcel, o.link, d), d, a.cm, a.ctype == 1 || a.ctype == 20 || a.ctype == 47 ? -1 : 1, in);
+                r.append(' ').append(v);
+                if (v < 0) {
+                    many = 9;
+                    pairSet = null; // once more: what was read by now is kept
+                    break;
+                }
+                if (v == 1) {
+                    one = i;
+                    many++;
+                }
+            }
+            if (many == 1) {
+                pairNode = l.get(one).node;
+                pairWhy = "next";
+            }
+        }
+        if (places()) Log.i("EPP-MAP", "pair turn " + a.id + " of " + out.length + (pairNode == null ? " open" : " " + (one + 1) + " by " + pairWhy) + " next" + r + " in "
+                + (now() - t) + " ms road name " + a.road + s);
+        return pairNode == null ? null : l.get(one).frame;
     }
 
     /**
@@ -1231,23 +1440,59 @@ final class MapRead {
      */
     private static final HashMap<String, long[]> OUTS = new HashMap<String, long[]>();
 
-    private static float[] streets(Ask a, float[] f) {
-        CompoundJunction.Plain p = CompoundJunction.plain;
-        // the diagnostic is the compound junction's own: a plain one in this lookup leaves an old Plain behind
-        if (p == null || !CompoundJunction.reason.equals(StockMapJunction.diagnostic())) return f;
-        if (guard.streetsOff()) return f;
-        StockStreets s = StockStreets.of(p, new StockStreets.Reader() {
+    /** approval 404: which roads may be entered, for the walk where the way parts; null when these reads are off */
+    private static StockMapLookahead.Reader entries() {
+        if (guard.streetsOff()) return null;
+        return new StockMapLookahead.Reader() {
             @Override
             public long[] read(long parcel, long link, int direction) {
                 return outs(parcel, link, direction);
             }
-        });
+        };
+    }
+
+    private static float[] streets(Ask a, float[] f) {
+        CompoundJunction.Plain p = CompoundJunction.plain;
+        // the diagnostic is the compound junction's own: a plain one in this lookup leaves an old Plain behind
+        // 1.3.0 beta (trial 387): and the junctions of one node
+        if (StockMapJunction.plain != null) p = StockMapJunction.plain;
+        else if (p == null || !CompoundJunction.reason.equals(StockMapJunction.diagnostic())) return f;
+        if (guard.streetsOff()) return f;
+        StockStreets.Reader reader = new StockStreets.Reader() {
+            @Override
+            public long[] read(long parcel, long link, int direction) {
+                return outs(parcel, link, direction);
+            }
+        };
+        StockStreets s = StockStreets.of(p, reader);
         note(a.id, "merged turn " + a.id + " type " + a.type + " ", s.note((int) f[1], f[2]));
-        if (s.roads == 0) return f;
         float[] n = f.clone();
-        n[1] = s.roads;
-        n[2] = (float) s.direction;
+        if (s.roads != 0) {
+            n[1] = s.roads;
+            n[2] = (float) s.direction;
+        }
+        trial(a, p, reader, f, n);
         return n;
+    }
+
+    /**
+     * 1.3.0 beta (trial 387), for the record only: where the picture is another one than without 387: "trial387 turn N type T was ROADS/DIR|none now ROADS/DIR
+     * at the car's place". Once for a turn and pair of pictures; reads nothing that was not read for the picture itself but the same kept answers
+     */
+    private static void trial(Ask a, CompoundJunction.Plain p, StockStreets.Reader reader, float[] f, float[] n) {
+        String was = (int) f[1] + "/" + Math.round(f[2] / 7.5);
+        if (p == StockMapJunction.plain) {
+            if (StockMapJunction.two) was = "none";
+        } else {
+            StockStreets o = StockStreets.of(p, reader, false);
+            if (o.roads != 0) was = o.roads + "/" + Math.round(o.direction / 7.5);
+        }
+        String now = (int) n[1] + "/" + Math.round(n[2] / 7.5);
+        if (was.equals(now)) return;
+        String s = "trial387 turn " + a.id + " type " + a.type + " was " + was + " now " + now;
+        if (NOTED.put(s, Boolean.TRUE) != null) return;
+        if (NOTED.size() > 128) NOTED.remove(NOTED.keySet().iterator().next());
+        Log.i("EPP-MAP", s + " m " + Math.round(a.meters) + at());
     }
 
     /** MapLib.outs under its guard; what was read is kept: the map does not change on a drive */
@@ -1513,6 +1758,8 @@ final class MapRead {
         both = v;
     }
 
+    private static int sideId, sideSeen, sideFix;
+    private static final int SIDE_FAR = 1000;
     private static int preId, preNear, preDir, preFar, preSeen;
     private static long preAt = -100000L, preAsked = -100000L;
     private static String preNode = "", preLogged = "";
@@ -1547,6 +1794,11 @@ final class MapRead {
         if (now() - preAt > AHEAD_MS) {
             preNear = preDir = preFar = 0;
             preRoad = preLink = -1;
+        }
+        // 1.3.3 beta (approval 402): a roundabout next: its ways out alone, by the way this turn is left by
+        if (a.njunction == 1) {
+            ringAhead(a);
+            return;
         }
         if (outId != a.id || outRoad == null || now() - outAt > OUT_MS) return;
         // 1.6.9 (approval 40): after a plain fork only a turn that can be an underpass or overpass fork
@@ -1721,6 +1973,70 @@ final class MapRead {
         if (!s.equals(shLogged)) {
             shLogged = s;
             Log.i("EPP-MAP", s + " took " + (now() - t) + " ms turn " + a.id + " m " + (int) a.meters + " + " + (int) a.nm);
+        }
+    }
+
+    /**
+     * 1.3.3 beta (approval 402): the roundabout that follows the turn ahead within AHEAD_TURN_M: its ways out read as rounds() reads those of the turn ahead, from the way
+     * the turn ahead takes (outRoad; at a roundabout its own way out, rpOut). Found once it is sent with every answer about this turn (epp/KorTbt.next),
+     * and stands for the roundabout as it comes up until its own look has read the ring (rpAhead).
+     */
+    private static final int RA_TRIES = 6;
+    private static int raId, raOf, raTries, raRounds, raReads, raExit;
+    private static float[] raShape;
+    private static long raAt = -100000L;
+    private static String raLogged = "";
+
+    private static void ringAhead(Ask a) {
+        if (a.nid != raId) {
+            raId = a.nid;
+            raTries = raRounds = raReads = 0;
+            raShape = null;
+            raLogged = "";
+        }
+        raOf = a.id;
+        raExit = a.nexit;
+        raAt = now();
+        if (raShape != null || raTries >= RA_TRIES || a.wait || guard.ringsOff() || a.nm > AHEAD_TURN_M || a.nm <= 0 || now() - lookAt > THIRD_MS) return;
+        long p, l;
+        int d;
+        if (a.junction == 1) {
+            if (rpId != a.id || rpOut == null) return;
+            p = rpOut.parcel;
+            l = rpOut.link;
+            d = rpOut.dir;
+        } else {
+            if (outId != a.id || outRoad == null || now() - outAt > OUT_MS || outPlain || DISPLAY.provisional()) return;
+            p = outRoad.parcel;
+            l = outRoad.link;
+            d = outDir;
+        }
+        long t = now();
+        // what is read here does not count for the roundabout ahead's own look
+        int kept = ringReads;
+        String s;
+        try {
+            RingReader r = new RingReader();
+            RingExit x = new RingExit(r);
+            double len = r.length(p, l, d);
+            if (len > 0 && x.find(p, l, d, len, a.nm)) raShape = ringShape(x, a.nexit, a.nm);
+            raTries++;
+            raRounds = 0;
+            s = raShape == null ? "none (" + (len <= 0 ? "way out not read" : x.why) + ")" : (int) raShape[1] + " dir " + raShape[2];
+        } catch (Later e) {
+            raReads += ringReads - kept;
+            if (++raRounds < RING_ROUNDS && raReads < RING_MOST) return;
+            raTries = RA_TRIES;
+            s = "none (too much to read)";
+        } catch (RuntimeException e) {
+            raTries = RA_TRIES;
+            s = "error " + e.getClass().getSimpleName() + KorErr.at(e);
+        } finally {
+            ringReads = kept;
+        }
+        if (!s.equals(raLogged)) {
+            raLogged = s;
+            Log.i("EPP-MAP", "ring ahead " + a.nid + " type " + a.ntype + " -> " + s + " took " + (now() - t) + " ms turn " + a.id + " m " + (int) a.meters + " + " + (int) a.nm);
         }
     }
 
@@ -2104,6 +2420,82 @@ final class MapRead {
         }
     }
 
+    /** 1.2.2 (approval 358): the roundabout's picture by the map for the turn rpId, or null; the tries without one, the lookups of the try now, the time of the last try */
+    private static int rpId, rpTries, rpRounds;
+    private static long rpAt;
+    private static float[] rpShape;
+    /** 1.3.3 beta (approval 402): the shape read before this roundabout came up (ringAhead), and the way out it is left by, null not known */
+    private static float[] rpAhead;
+    private static RingExit.Way rpOut, ringOwn;
+    private static final int RP_TRIES = 6, RP_APART = 20;
+    private static final long RP_MS = 3000L;
+
+    private static float[] rounds(Ask a) {
+        if (a.id != rpId) {
+            rpId = a.id;
+            rpTries = rpRounds = 0;
+            rpShape = null;
+            rpOut = null;
+            rpAhead = raShape != null && raOf != a.id && raExit == a.exit && now() - raAt <= OUT_MS ? raShape : null;
+        }
+        float[] r = rings(a);
+        return r != null ? r : rpAhead;
+    }
+
+    private static float[] rings(Ask a) {
+        if (rpShape != null || a.wait || !onRoad || guard.ringsOff() || rpTries >= RP_TRIES || rpTries > 0 && rpRounds == 0 && now() - rpAt < RP_MS) return rpShape;
+        // what is read here the record's own look (ring) finds read already
+        if (a.id != ringId) {
+            ringId = a.id;
+            ringRuns = 0;
+            ringFresh();
+        }
+        long at = now();
+        try {
+            long[] p = placeRead();
+            if (p == null || p.length != 6 || p[0] != 0 || p[3] != 0 && p[3] != 1 || p[4] < 0 || p[4] > p[5]) return null;
+            RingExit x = new RingExit(new RingReader());
+            double m = Math.max(1, a.meters - Math.max(0, kmh()) * (at - a.at) / 3600.0);
+            if (x.find(p[1], p[2], (int) p[3], p[5] - p[4], m)) {
+                rpShape = ringShape(x, a.exit, a.meters);
+                if (rpShape != null) rpOut = ringOwn;
+            }
+            note(a.id, "ring shape turn " + a.id + " ", rpShape == null ? "none" + (x.why.length() > 0 ? " (" + x.why + ")" : "") : (int) rpShape[1] + " dir " + rpShape[2]);
+        } catch (Later e) {
+            if (++rpRounds < RING_ROUNDS && ringReads < RING_MOST) return null;
+        }
+        rpRounds = 0;
+        rpTries++;
+        rpAt = now();
+        return rpShape;
+    }
+
+    /** the phone's angle and the ring's other ways out; null: none of them lies near that angle */
+    static float[] ringShape(RingExit x, int ask, double meters) {
+        boolean u = Math.abs(RingExit.turn(ask)) > 168;
+        RingExit.Exit own = null;
+        double least = 36;
+        for (RingExit.Exit e : x.exits) {
+            double t = e.back && u ? 0 : Math.abs(RingExit.turn(e.angle - ask));
+            if (t < least) {
+                least = t;
+                own = e;
+            }
+        }
+        ringOwn = own == null ? null : own.way;
+        if (own == null && !u) return null;
+        int mine = ringBit(ask), roads = mine;
+        for (RingExit.Exit e : x.exits)
+            if (!e.back && e != own && (own == null || own.back || Math.abs(RingExit.turn(e.angle - own.angle)) > RP_APART)) roads |= ringBit((int) Math.round(e.angle));
+        return new float[] {32, roads, PhoneJunction.displayAngle(mine), (float) meters, 0, 0, 0, 0, 0};
+    }
+
+    /** the stock takes a roundabout's angles in steps of 45 degrees, its own way and the others (the record: streets 0, 2, 4, 6, 9, 11, 13 only), 180 at 202.5 */
+    private static int ringBit(int angle) {
+        int c = (((angle % 360) + 360) % 360 + 22) / 45 % 8 * 45;
+        return c == 180 ? 1 << 8 : PhoneJunction.roadBit(c);
+    }
+
     private static void ring(Ask a) {
         if (a.ring == 0 || a.wait || !onRoad || !places() || guard.ringsOff()) return;
         if (a.id != ringId) {
@@ -2383,9 +2775,10 @@ final class MapRead {
         // 1.7.3 (approval 82): the next turn's junction read ahead (shape()), unless a picture or a way in was found for it
         boolean sh = a.nid != 0 && shId == a.nid && shDone && !(n && (preNear != 0 || preFar != 0));
         i.putExtra("nid", a.nid);
-        i.putExtra("ntype", sh ? 13 : n ? preNear : 0);
-        i.putExtra("ndir", sh ? shDir : n ? preDir : 0);
-        i.putExtra("nroads", sh ? shRoads : 0);
+        boolean ra = a.nid != 0 && a.njunction == 1 && raId == a.nid && raShape != null;
+        i.putExtra("ntype", ra ? 32 : sh ? 13 : n ? preNear : 0);
+        i.putExtra("ndir", ra ? Math.round(raShape[2] / 7.5f) : sh ? shDir : n ? preDir : 0);
+        i.putExtra("nroads", ra ? (int) raShape[1] : sh ? shRoads : 0);
         i.putExtra("nfar", n ? preFar : 0);
         i.putExtra("nroad", n ? preRoad : -1);
         i.putExtra("nlink", n ? preLink : -1);

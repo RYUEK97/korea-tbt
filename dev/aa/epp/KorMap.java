@@ -252,8 +252,10 @@ final class KorMap {
     }
 
     /** the map has something on turn k */
-    static synchronized boolean knows(int k) {
-        return k == key && found != null;
+    static synchronized boolean knows(int k, int type) {
+        // 1.2.2 (approvals 376 and 377): the side street of a keep or a straight on is no picture of the map's own
+        return k == key && found != null && !(found.near == KorRules.NEAR_TURN && (found.dir == 45 || found.dir == 3 || found.dir == 0
+                || type == 13 || type == 14 || type == 52 || type == 53)); // 1.2.2 (approval 384)
     }
 
     /** turn k is asked about and nothing has come back yet: the lanes' own picture could give way to the map's in a moment */
