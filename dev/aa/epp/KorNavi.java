@@ -247,7 +247,7 @@ final class KorNavi {
             i.putExtra("chain", TURNS | q[1]);
         }
         String text = road(q[1]);
-        if ((plain || fork) && text.length() > 0 && !KorRaw.off()) i.putExtra("name", text);
+        if ((plain || fork) && text.length() > 0) i.putExtra("name", text); // 1.3.2 beta (approval 396): with the recorder off too
         if (q[12] != 0) {
             i.putExtra("nid", NEXT | (q[1] & 0xfff) << 16 | ((q[12] * 31 + q[13]) * 31 + q[15]) & 0xffff);
             i.putExtra("ntype", q[12]);

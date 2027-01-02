@@ -601,10 +601,15 @@ public final class KorTbt {
             i.putExtra("route", routeNo + 1);
             i.putExtra("reroutes", reroutes);
             i.putExtra("btw", Math.max(0, betweenM));
-            // 0.3.0 (approvals 216, 219), for the drive record alone: where in the route's list, and the phone's name of the road taken
+            // 1.3.2 beta (approvals 396, 397): what tells two junctions close together apart: the phone's name of the road taken, and its next guidance
+            if (askType != ROAD_ONLY && jRoad.length() > 0) i.putExtra("name", jRoad);
+            if (nextOf == jKey && nextDist > 0 && nextPlain && nextSide == 0 && nextJunction == 0 && enters(nextType)) {
+                i.putExtra("ctype", nextType);
+                i.putExtra("cm", nextDist);
+            }
+            // 0.3.0 (approval 216), for the drive record alone: where in the route's list
             if (places()) {
                 i.putExtra("place", jKey);
-                if (askType != ROAD_ONLY && jRoad.length() > 0) i.putExtra("name", jRoad);
                 // 1.1.1 (approval 328): a roundabout ahead (6: Kakao Navi's, without its way out; 28 to 46: Naver Map's), and the phone's next two
                 // turns: the map tries to tell its way out, for the drive record alone (epp/MapRead.ring); no answer comes back
                 if (jType == 6 || jType >= 28 && jType <= 46) {

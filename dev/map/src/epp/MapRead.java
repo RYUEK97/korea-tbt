@@ -142,8 +142,11 @@ final class MapRead {
         boolean hasExit, early;
         /** 1.1.0 (approval 318): the asker has this map's answer for this turn already, read ahead while it was the next one (KorTbt, paKey) */
         boolean known;
-        /** 0.3.0 (approval 219): the road the phone names for this turn, "" none; sent only while the drive recorder is on */
+        /** 0.3.0 (approval 219): the road the phone names for this turn, "" none; until 1.3.1 beta sent only while the drive recorder was on */
         String road = "";
+        /** 1.3.2 beta (approval 397): the phone's guidance after this turn, a plain turn (0 none), and its metres from this turn */
+        int ctype;
+        float cm;
         /** 0.3.0 (approval 216): which of the phone's routes, and the turn's place in its list, for TurnCheck alone; 0 not known.
          *  0.3.4 (approval 231): how often the phone has found another way (KorTbt.reroutes) */
         int route, place, reroutes;
@@ -284,6 +287,8 @@ final class MapRead {
                 && !(a.meters <= NEXT_NEAR && a.nm <= (GuideFork.grade(a.ntype) ? GuideFork.FAR_CODE_MAX : 1200))
                 // 1.2.1 (approval 370): a fork close after an exit, asked about as soon as the exit is known (epp/KorTbt.askNext)
                 && !(a.nm <= COMBO_M && (a.ntype == 13 || a.ntype == 14 || a.ntype == 52 || a.ntype == 53))) a.nid = 0;
+        a.ctype = i.getIntExtra("ctype", a.nid != 0 && enters(a.ntype) ? a.ntype : 0);
+        a.cm = i.getIntExtra("cm", a.nid != 0 ? (int) a.nm : 0);
         a.tid = a.nid == 0 ? 0 : i.getIntExtra("tid", 0);
         a.ttype = i.getIntExtra("ttype", -1);
         a.texit = i.getIntExtra("texit", 0);
@@ -1124,6 +1129,17 @@ final class MapRead {
         // 1.2.0 (approval 361): and one that was picked where the way parts
         boolean cut = StockMapLookahead.unread.length() > 0, branch = "matched-branch".equals(StockMapLookahead.lastReason);
         if (g == null) missed(0, "turn " + a.id + " type " + a.type, a.meters);
+        // 1.3.2 beta (approvals 396, 397): several junctions fit: the one the phone's road name or its next guidance speaks for
+        boolean sure = false;
+        if (kind == 0 && StockMapLookahead.side != 0 && a.junction == 0) {
+            long[] t = pair(a, geometry(road), (int) road[3], lo, la, he, at, kind, reader);
+            if (t != null) {
+                g = t;
+                why = "matched-" + pairWhy;
+                sure = true;
+                cut = branch = false;
+            }
+        }
         // 1.7.7 (approval 100): the walk's own distance to the junction it found (StockMapLookahead.frame), for the record
         double gm = g != null && g.length > 5 && (g[0] == 3 || g[0] == 5 || g[0] == 8) ? g[5] : -1;
         if (g != null && g[0] != 6) {
@@ -1175,7 +1191,7 @@ final class MapRead {
             why += " / still on the old road";
         }
         f = DISPLAY.apply(String.valueOf(a.id), StockMapJunction.node(), f, now(), a.meters, a.limit, lo, la, cut,
-                f != null && f[0] == 13 && a.junction == 0 && !a.early && gm >= 0 && Math.abs(gm - a.meters) <= Math.min(QUICK_M, Math.max(8, a.meters * 0.08)), branch); // 1.1.1 (approval 329), 8 % since 1.1.2 (approval 341)
+                f != null && f[0] == 13 && a.junction == 0 && !a.early && gm >= 0 && Math.abs(gm - a.meters) <= Math.min(QUICK_M, Math.max(8, a.meters * 0.08)), branch, sure); // 1.1.1 (approval 329), 8 % since 1.1.2 (approval 341)
         point(a, StockMapJunction.node(), gm);
         if (places() && !shadowed && f != null && f[0] == 13 && enters(a.type) && DISPLAY.node() != null && !"confirming-node".equals(DISPLAY.state))
             TurnCheck.shown(a.id, a.route, a.place, a.reroutes, DISPLAY.node(), Math.round(f[2] / 7.5f), now());
@@ -1210,6 +1226,96 @@ final class MapRead {
             }
         }
         return done(a, f, why + " / " + DISPLAY.state);
+    }
+
+    /**
+     * 1.3.2 beta (approvals 396, 397): two or more junctions close together that all fit the turn. By the phone's road name: the one whose way out alone has that name
+     * in the car's map. Else by its next guidance: the one from whose way out alone a junction with a way to that side is as far on as the phone says.
+     * Every one of them must be known (its way out found, its name or its roads read), else nothing is said. Once found it counts for the whole turn.
+     */
+    static final int PAIR_MOST = 5, PAIR_TRIES = 8, NEXT_LEAST = 100;
+    private static int pairId, pairTries;
+    private static String pairNode, pairSet, pairWhy = "";
+
+    private static long[] pair(Ask a, long[] from, int dir, double lo, double la, double he, long at, int kind, StockMapLookahead.Reader in) {
+        if (a.id != pairId) {
+            pairId = a.id;
+            pairTries = 0;
+            pairNode = pairSet = null;
+        }
+        boolean name = a.road.length() > 0 && !guard.namesOff(), next = a.cm >= NEXT_LEAST && a.cm <= 1200 && enters(a.ctype);
+        if (pairNode == null && (pairTries >= PAIR_TRIES || !name && !next)) return null;
+        java.util.List<StockMapLookahead.Near> l = StockMapLookahead.near(from, dir, lo, la, a.meters, a.id, kind, in);
+        if (pairNode != null) {
+            for (StockMapLookahead.Near n : l) if (n.node.equals(pairNode)) return n.frame;
+            return null;
+        }
+        if (l.size() < 2 || l.size() > PAIR_MOST) return null;
+        StringBuilder k = new StringBuilder();
+        for (StockMapLookahead.Near n : l) k.append(n.node).append(' ');
+        k.append(name ? a.road : "").append(next ? " " + a.ctype + " " + a.cm : "");
+        if (k.toString().equals(pairSet)) return null;
+        pairSet = k.toString();
+        pairTries++;
+        long t = now();
+        long[][] out = new long[l.size()][];
+        for (int i = 0; i < out.length; i++) {
+            long[] g = l.get(i).frame, c = CompoundRoadGraph.expand(g, kind, in);
+            StringBuilder s = new StringBuilder().append(at);
+            for (long v : c != null ? c : g) s.append(',').append(v);
+            float[] f = StockMapJunction.drawTarget(s.toString(), now(), lo, la, he, "", a.type, a.junction, a.hasExit, a.exit, a.meters, a.limit, a.id);
+            out[i] = f != null && f[0] == 13 ? StockMapJunction.out() : null;
+            if (out[i] == null) {
+                note(a.id, "pair turn " + a.id + " ", "of " + out.length + ": one has no way out (" + StockMapJunction.diagnostic() + ")");
+                return null;
+            }
+        }
+        int one = -1, many = 0;
+        StringBuilder s = new StringBuilder();
+        if (name) {
+            for (int i = 0; i < out.length; i++) {
+                String n = name(out[i][0], out[i][1]);
+                s.append(" | ").append(n);
+                if (n.startsWith("?")) {
+                    many = 9;
+                    break;
+                }
+                if (n.replace(" ", "").equals(a.road.replace(" ", ""))) {
+                    one = i;
+                    many++;
+                }
+            }
+            if (many == 1) {
+                pairNode = l.get(one).node;
+                pairWhy = "name";
+            }
+        }
+        StringBuilder r = new StringBuilder();
+        if (pairNode == null && next) {
+            many = 0;
+            for (int i = 0; i < out.length; i++) {
+                GuideFork.Road o = GuideFork.at(reader(), out[i][0], out[i][1], out[i][2], out[i][3], now());
+                int d = GuideFork.atDir;
+                int v = o == null ? -1 : StockMapLookahead.reach(in.read(o.parcel, o.link, d), d, a.cm, a.ctype == 1 || a.ctype == 20 || a.ctype == 47 ? -1 : 1, in);
+                r.append(' ').append(v);
+                if (v < 0) {
+                    many = 9;
+                    pairSet = null; // once more: what was read by now is kept
+                    break;
+                }
+                if (v == 1) {
+                    one = i;
+                    many++;
+                }
+            }
+            if (many == 1) {
+                pairNode = l.get(one).node;
+                pairWhy = "next";
+            }
+        }
+        if (places()) Log.i("EPP-MAP", "pair turn " + a.id + " of " + out.length + (pairNode == null ? " open" : " " + (one + 1) + " by " + pairWhy) + " next" + r + " in "
+                + (now() - t) + " ms road name " + a.road + s);
+        return pairNode == null ? null : l.get(one).frame;
     }
 
     /**
